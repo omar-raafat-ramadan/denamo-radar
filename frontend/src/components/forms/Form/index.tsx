@@ -18,7 +18,7 @@ export default function Form<T extends FieldValues>({
     form,
     onSubmit,
     onInvalid,
-    method = 'POST',
+    method,
     className,
     children,
     autoComplete,
@@ -28,14 +28,11 @@ export default function Form<T extends FieldValues>({
             method={method}
             className={className}
             autoComplete={autoComplete}
+            noValidate
             onSubmit={(e) => {
                 e.preventDefault();
-                void form.handleSubmit((data) => {
-                    if (onSubmit.length === 0) {
-                        (onSubmit as () => void)();
-                    } else {
-                        (onSubmit as (data: T) => void)(data);
-                    }
+                void form.handleSubmit(async (data) => {
+                    await (onSubmit as (data: T) => void | Promise<void>)(data);
                 }, onInvalid)(e);
             }}
         >

@@ -27,9 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }): JSX.E
     return (
         <html lang="en" suppressHydrationWarning>
             <body className={`${geistSans.variable} ${geistMono.variable} min-h-dvh antialiased`}>
-                <AppProviders>
-                    <Suspense fallback={null}>{children}</Suspense>
-                </AppProviders>
+                <Suspense fallback={null}>
+                    <AppProviders>{children}</AppProviders>
+                </Suspense>
             </body>
         </html>
     );

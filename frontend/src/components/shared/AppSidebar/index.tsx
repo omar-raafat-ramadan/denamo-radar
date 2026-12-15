@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 
-import { ClipboardCheck, ClipboardList, Radar } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, Loader2Icon, LogOut, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -23,6 +23,7 @@ import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
 import { currentUser } from '@/features/requests/constants/mockRequests';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
+import useLogout from '@/modules/auth/hooks/useLogout';
 
 type NavItem = {
     title: string;
@@ -52,6 +53,7 @@ const mainNav: NavItem[] = [
  */
 export default function AppSidebar(): JSX.Element {
     const pathname = usePathname();
+    const { logout, isLoggingOut, t } = useLogout();
 
     return (
         <Sidebar collapsible="icon">
@@ -95,8 +97,29 @@ export default function AppSidebar(): JSX.Element {
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarFooter>
-                <div className="flex items-center justify-end px-2 py-1 group-data-[collapsible=icon]:justify-center">
+            <SidebarFooter className="border-t border-sidebar-border/80 p-3">
+                <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:justify-center">
+                    <SidebarMenu className="flex-1">
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                type="button"
+                                size="default"
+                                tooltip={t.logout.action}
+                                disabled={isLoggingOut}
+                                onClick={() => {
+                                    void logout();
+                                }}
+                                className="h-10 justify-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 shadow-xs transition-colors hover:border-red-300 hover:bg-red-100 hover:text-red-800 active:bg-red-200/70 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300 dark:hover:border-red-800 dark:hover:bg-red-950/80 dark:hover:text-red-200 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+                            >
+                                {isLoggingOut ? (
+                                    <Loader2Icon className="size-4 shrink-0 animate-spin" />
+                                ) : (
+                                    <LogOut className="size-4 shrink-0" />
+                                )}
+                                <span className="truncate">{t.logout.action}</span>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </SidebarMenu>
                     <ThemeSwitcher />
                 </div>
             </SidebarFooter>

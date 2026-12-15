@@ -57,5 +57,7 @@ export const appConfig: AppConfig = {
     },
     routes: {
         home: '/',
+        login: '/login',
+        register: '/register',
     },
 };
