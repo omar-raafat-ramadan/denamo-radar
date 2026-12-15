@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { I18nService } from 'nestjs-i18n';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
-import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { NotificationsService } from '../notifications/notifications.service.js';
 import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { RequestAccessService } from './request-access.service.js';
@@ -15,7 +14,6 @@ import { RequestsRepository } from './requests.repository.js';
 export class RequestCommentsService {
   constructor(
     private readonly requestsRepository: RequestsRepository,
-    private readonly permissionsService: PermissionsService,
     private readonly notificationsService: NotificationsService,
     private readonly access: RequestAccessService,
     private readonly i18n: I18nService,
@@ -27,9 +25,7 @@ export class RequestCommentsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.access.getEffectivePermissions(user);
     const assignedDepartmentIds =
       await this.access.resolveAccessibleDepartmentIds(user);
     this.access.assertCanView(request, user, permissions, assignedDepartmentIds);
@@ -43,9 +39,7 @@ export class RequestCommentsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.access.getEffectivePermissions(user);
     const assignedDepartmentIds =
       await this.access.resolveAccessibleDepartmentIds(user);
     this.access.assertCanView(request, user, permissions, assignedDepartmentIds);

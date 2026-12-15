@@ -94,6 +94,7 @@ export type Request = {
     currentOwner: RequestPerson | null;
     _count?: { attachments: number };
     hodApprovedAt: string | null;
+    releaseApprovedAt?: string | null;
     submittedAt: string | null;
     createdAt: string;
     updatedAt: string;

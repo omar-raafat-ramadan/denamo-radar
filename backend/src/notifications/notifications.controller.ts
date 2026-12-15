@@ -25,11 +25,14 @@ export class NotificationsController {
   @ApiResponse({ status: 200, description: 'Notifications list' })
   list(
     @CurrentUser() user: AuthenticatedUser,
+    @Query('page') page?: string,
     @Query('limit') limit?: string,
   ) {
+    const parsedPage = page ? Number.parseInt(page, 10) : 1;
     const parsedLimit = limit ? Number.parseInt(limit, 10) : 30;
     return this.notificationsService.listForUser(
       user.id,
+      Number.isNaN(parsedPage) ? 1 : parsedPage,
       Number.isNaN(parsedLimit) ? 30 : parsedLimit,
     );
   }

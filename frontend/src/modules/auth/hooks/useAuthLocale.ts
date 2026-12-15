@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import ar from '../locales/ar.json';
 import en from '../locales/en.json';
@@ -13,13 +13,6 @@ const LOCALES: Record<AuthLocale, AuthMessages> = {
     ar,
 };
 
-function resolveLocale(): AuthLocale {
-    if (typeof document === 'undefined') return 'en';
-    const lang = document.documentElement.lang?.toLowerCase();
-    if (lang?.startsWith('ar')) return 'ar';
-    return 'en';
-}
-
 export function getAuthMessages(locale: AuthLocale = 'en'): AuthMessages {
     return LOCALES[locale] ?? LOCALES.en;
 }
@@ -31,14 +24,14 @@ export function interpolate(template: string, values: Record<string, string>): s
     );
 }
 
-/** Lightweight auth-module i18n until a global localization framework is introduced. */
+/** Reactive auth-module i18n bound to the global LocaleProvider. */
 export default function useAuthLocale(): {
     locale: AuthLocale;
     t: AuthMessages;
     interpolate: typeof interpolate;
 } {
-    const locale = useMemo(() => resolveLocale(), []);
-    const t = useMemo(() => getAuthMessages(locale), [locale]);
+    const { locale } = useLocale();
+    const t = getAuthMessages(locale);
 
     return { locale, t, interpolate };
 }

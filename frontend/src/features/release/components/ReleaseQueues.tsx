@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import type { BackendQueueTab } from '@/features/requests/components/workflow/BackendQueueView';
 import BackendQueueView from '@/features/requests/components/workflow/BackendQueueView';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
+import { Permission } from '@/modules/auth/enums/Permission';
 
 const tabs: BackendQueueTab[] = [
     {
@@ -17,8 +18,22 @@ const tabs: BackendQueueTab[] = [
         emptyTitle: 'No requests ready for release',
         emptyDescription: 'Requests approved in UAT will appear here for release approval and deployment.',
         actions: [
-            { label: 'Approve Release', modal: 'release-approve', variant: 'outline', whenStatuses: ['READY_FOR_RELEASE'] },
-            { label: 'Record Release', modal: 'record-release', variant: 'default', whenStatuses: ['READY_FOR_RELEASE'] },
+            {
+                label: 'Approve Release',
+                modal: 'release-approve',
+                variant: 'outline',
+                whenStatuses: ['READY_FOR_RELEASE'],
+                when: (request) => !request.releaseApprovedAt,
+                requiredPermissions: [Permission.REQUESTS_APPROVE_RELEASE],
+            },
+            {
+                label: 'Record Release',
+                modal: 'record-release',
+                variant: 'default',
+                whenStatuses: ['READY_FOR_RELEASE'],
+                when: (request) => Boolean(request.releaseApprovedAt),
+                requiredPermissions: [Permission.REQUESTS_APPROVE_RELEASE, Permission.REQUESTS_ASSESS_TECHNICAL],
+            },
         ],
     },
     {
@@ -30,7 +45,19 @@ const tabs: BackendQueueTab[] = [
         status: 'RELEASED',
         emptyTitle: 'No released requests yet',
         emptyDescription: 'Released requests will appear here for production verification and closure.',
-        actions: [{ label: 'Verify & Close', modal: 'close-request', variant: 'default', whenStatuses: ['RELEASED'] }],
+        actions: [
+            {
+                label: 'Verify & Close',
+                modal: 'close-request',
+                variant: 'default',
+                whenStatuses: ['RELEASED'],
+                requiredPermissions: [
+                    Permission.REQUESTS_APPROVE_RELEASE,
+                    Permission.REQUESTS_ASSESS_TECHNICAL,
+                    Permission.REQUESTS_TRIAGE_PRODUCT,
+                ],
+            },
+        ],
     },
     {
         id: 'closed',

@@ -8,7 +8,6 @@ import { type VariantProps } from 'class-variance-authority';
 import { toggleVariants } from '@/components/ui/Toggle';
 import { cn } from '@/components/utils';
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
 const ToggleGroupContext = React.createContext<
     VariantProps<typeof toggleVariants> & {
         spacing?: number;

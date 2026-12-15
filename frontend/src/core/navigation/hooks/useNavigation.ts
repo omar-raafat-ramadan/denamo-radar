@@ -1,7 +1,5 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
-
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 
 type PushOptions = {
@@ -31,91 +29,68 @@ export default function useNavigation(): UseNavigationReturn {
     const searchParams = useSearchParams();
     const searchParamsString = searchParams.toString();
 
-    const buildHref = useCallback(
-        (href: string, { query, useSameQueryParams = false }: PushOptions = {}): string => {
-            if (!query && !useSameQueryParams) return href;
+    function buildHref(href: string, { query, useSameQueryParams = false }: PushOptions = {}): string {
+        if (!query && !useSameQueryParams) return href;
 
-            const params = new URLSearchParams(useSameQueryParams ? searchParamsString : undefined);
-            if (query) {
-                Object.entries(query).forEach(([key, value]) => {
-                    if (value === '' || value == null) params.delete(key);
-                    else params.set(key, value);
-                });
-            }
-
-            const queryString = params.toString();
-            return queryString ? `${href}?${queryString}` : href;
-        },
-        [searchParamsString]
-    );
-
-    const push = useCallback(
-        (href: string, options: PushOptions = {}): void => {
-            router.push(buildHref(href, options), { scroll: options.scroll ?? true });
-        },
-        [buildHref, router]
-    );
-
-    const replace = useCallback(
-        (href: string, options: PushOptions = {}): void => {
-            router.replace(buildHref(href, options), { scroll: options.scroll ?? true });
-        },
-        [buildHref, router]
-    );
-
-    const updateQueryParams = useCallback(
-        (query: Record<string, string>): void => {
-            const params = new URLSearchParams(searchParamsString);
+        const params = new URLSearchParams(useSameQueryParams ? searchParamsString : undefined);
+        if (query) {
             Object.entries(query).forEach(([key, value]) => {
                 if (value === '' || value == null) params.delete(key);
                 else params.set(key, value);
             });
-            const queryString = params.toString();
-            router.replace(queryString ? `${pathname}?${queryString}` : pathname);
-        },
-        [pathname, router, searchParamsString]
-    );
+        }
 
-    const refresh = useCallback((): void => router.refresh(), [router]);
-    const prefetch = useCallback((href: string): void => router.prefetch(href), [router]);
-    const back = useCallback((): void => router.back(), [router]);
-    const forward = useCallback((): void => router.forward(), [router]);
-    const isActiveURL = useCallback(
-        (href: string): boolean => pathname === href || pathname.startsWith(`${href}/`),
-        [pathname]
-    );
+        const queryString = params.toString();
+        return queryString ? `${href}?${queryString}` : href;
+    }
 
-    const queryParams = useMemo(
-        () => Object.fromEntries(new URLSearchParams(searchParamsString).entries()),
-        [searchParamsString]
-    );
+    function push(href: string, options: PushOptions = {}): void {
+        router.push(buildHref(href, options), { scroll: options.scroll ?? true });
+    }
 
-    return useMemo(
-        () => ({
-            push,
-            replace,
-            updateQueryParams,
-            refresh,
-            prefetch,
-            back,
-            forward,
-            pathname,
-            searchParams,
-            queryParams,
-            isActiveURL,
-        }),
-        [
-            back,
-            forward,
-            isActiveURL,
-            pathname,
-            prefetch,
-            push,
-            queryParams,
-            refresh,
-            replace,
-            searchParams,
-            updateQueryParams,
-        ]
-    );
+    function replace(href: string, options: PushOptions = {}): void {
+        router.replace(buildHref(href, options), { scroll: options.scroll ?? true });
+    }
+
+    function updateQueryParams(query: Record<string, string>): void {
+        const params = new URLSearchParams(searchParamsString);
+        Object.entries(query).forEach(([key, value]) => {
+            if (value === '' || value == null) params.delete(key);
+            else params.set(key, value);
+        });
+        const queryString = params.toString();
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname);
+    }
+
+    function refresh(): void {
+        router.refresh();
+    }
+    function prefetch(href: string): void {
+        router.prefetch(href);
+    }
+    function back(): void {
+        router.back();
+    }
+    function forward(): void {
+        router.forward();
+    }
+    function isActiveURL(href: string): boolean {
+        return pathname === href || pathname.startsWith(`${href}/`);
+    }
+
+    const queryParams = Object.fromEntries(new URLSearchParams(searchParamsString).entries());
+
+    return {
+        push,
+        replace,
+        updateQueryParams,
+        refresh,
+        prefetch,
+        back,
+        forward,
+        pathname,
+        searchParams,
+        queryParams,
+        isActiveURL,
+    };
 }

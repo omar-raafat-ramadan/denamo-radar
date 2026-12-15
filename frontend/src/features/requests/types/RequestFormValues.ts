@@ -1,6 +1,6 @@
 import type { AffectedDepartmentOption, BusinessImpact, RequestType } from './Request';
 
-export type WorkaroundChoice = 'yes' | 'no';
+export type WorkaroundChoice = 'yes' | 'no' | 'not_sure';
 
 export type RequestFormValues = {
     // Common fields

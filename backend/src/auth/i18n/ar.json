@@ -45,6 +45,7 @@
     "workaroundDescriptionRequired": "وصف الحل البديل مطلوب عند توفر حل بديل",
     "affectedDepartmentsRequired": "يجب اختيار قسم واحد متأثر على الأقل لطلبات الميزات",
     "missingRequiredRequestFields": "يرجى استكمال جميع الحقول المطلوبة قبل إرسال الطلب",
+    "titleLengthInvalid": "يجب أن يتراوح عنوان الطلب بين 8 و 120 حرفاً",
     "hodActionForbidden": "يمكن لمدير القسم المخوّل فقط تنفيذ هذا الإجراء",
     "requestNotPendingHodApproval": "هذا الطلب ليس بانتظار موافقة مدير القسم",
     "invalidHodRejectionReason": "سبب الرفض المحدد غير صالح أو غير نشط",

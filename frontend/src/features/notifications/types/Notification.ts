@@ -10,7 +10,15 @@ export type NotificationItem = {
     createdAt: string;
 };
 
+export type PaginationMeta = {
+    total: number;
+    page: number;
+    limit: number;
+    totalPages: number;
+};
+
 export type NotificationsResponse = {
     items: NotificationItem[];
     unreadCount: number;
+    meta: PaginationMeta;
 };

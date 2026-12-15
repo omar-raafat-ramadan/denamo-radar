@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
@@ -31,14 +31,10 @@ export default function useUpdateRequest({ request }: { request: RequestDetails 
     const isDraft = request.status === 'DRAFT';
     const [pendingMode, setPendingMode] = useState<'submit' | 'draft' | null>(null);
 
-    const schema = useMemo(
-        () =>
-            buildRequestFormSchema({
-                existingAttachmentCount: request.attachments.length,
-                gearModules,
-            }),
-        [request.attachments.length, gearModules]
-    );
+    const schema = buildRequestFormSchema({
+        existingAttachmentCount: request.attachments.length,
+        gearModules,
+    });
 
     const form = useForm<RequestFormValues>({
         resolver: zodResolver(schema) as Resolver<RequestFormValues>,

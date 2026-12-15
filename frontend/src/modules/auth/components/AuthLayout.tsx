@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react';
 
 import { Radar } from 'lucide-react';
 
+import LanguageSwitcher from '@/components/shared/LanguageSwitcher';
 import Text from '@/components/ui/Text';
 import { appConfig } from '@/config/appConfig';
 import { cn } from '@/lib/utils';
@@ -52,10 +53,13 @@ export default function AuthLayout({
                                 <Text className="text-[1.75rem] leading-tight font-bold tracking-[-0.025em] text-[#081d45] sm:text-[2rem]">
                                     {title}
                                 </Text>
-                                <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/80 px-3 py-1 text-[11px] font-semibold tracking-[0.05em] text-[#0750d8] uppercase">
-                                    <span className="size-1.5 rounded-full bg-[#0760fb]" />
-                                    {appConfig.appInfo.name}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 bg-blue-50/80 px-3 py-1 text-[11px] font-semibold tracking-[0.05em] text-[#0750d8] uppercase">
+                                        <span className="size-1.5 rounded-full bg-[#0760fb]" />
+                                        {appConfig.appInfo.name}
+                                    </span>
+                                    <LanguageSwitcher className="border-slate-200 bg-white text-slate-700 hover:bg-slate-50" />
+                                </div>
                             </div>
                         </div>
                         {description && !showcase ? (

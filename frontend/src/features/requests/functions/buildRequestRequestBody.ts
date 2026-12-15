@@ -33,7 +33,9 @@ export function buildCreateRequestBody(values: RequestFormValues, submit = false
             ...(trimOrUndefined(values.issueFrequency) ? { issueFrequency: trimOrUndefined(values.issueFrequency) } : {}),
             ...(trimOrUndefined(values.whoIsAffected) ? { whoIsAffected: trimOrUndefined(values.whoIsAffected) } : {}),
             ...(trimOrUndefined(values.deviceBrowser) ? { deviceBrowser: trimOrUndefined(values.deviceBrowser) } : {}),
-            ...(values.workaroundAvailable ? { workaroundAvailable: values.workaroundAvailable === 'yes' } : {}),
+            ...(values.workaroundAvailable && values.workaroundAvailable !== 'not_sure'
+                ? { workaroundAvailable: values.workaroundAvailable === 'yes' }
+                : {}),
             ...(values.workaroundAvailable === 'yes' && trimOrUndefined(values.workaroundDescription)
                 ? { workaroundDescription: trimOrUndefined(values.workaroundDescription) }
                 : {}),
@@ -82,7 +84,12 @@ export function buildUpdateRequestBody(values: RequestFormValues): UpdateRequest
             issueFrequency: trimOrNull(values.issueFrequency),
             whoIsAffected: trimOrNull(values.whoIsAffected),
             deviceBrowser: trimOrNull(values.deviceBrowser),
-            workaroundAvailable: values.workaroundAvailable ? values.workaroundAvailable === 'yes' : null,
+            workaroundAvailable:
+                values.workaroundAvailable === 'yes'
+                    ? true
+                    : values.workaroundAvailable === 'no'
+                      ? false
+                      : null,
             workaroundDescription: values.workaroundAvailable === 'yes' ? trimOrNull(values.workaroundDescription) : null,
         };
     }

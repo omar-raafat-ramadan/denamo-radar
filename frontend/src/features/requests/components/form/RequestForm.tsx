@@ -10,9 +10,13 @@ import { useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import Form from '@/components/forms/Form';
+import RadioCards from '@/components/forms/RadioCards';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
+import { useLocale } from '@/i18n/LocaleProvider';
 
+import { requestTypeOptions } from '../../constants/requestOptions';
+import type { RequestType } from '../../types/Request';
 import type { RequestAttachment } from '../../types/RequestDetails';
 import type { RequestFormValues } from '../../types/RequestFormValues';
 
@@ -68,8 +72,20 @@ export default function RequestForm({
     approvingHodName,
     headerSlot,
 }: RequestFormProps): JSX.Element {
+    const { t } = useLocale();
     const [isDiscardDialogOpen, setIsDiscardDialogOpen] = useState(false);
     const [requestType, businessImpact] = useWatch({ control: form.control, name: ['requestType', 'businessImpact'] });
+
+    const typeCards = (Object.keys(requestTypeOptions) as RequestType[]).map((value) => {
+        const { icon, tone } = requestTypeOptions[value];
+        return {
+            value,
+            label: t.types[value].formLabel,
+            description: t.types[value].description,
+            icon,
+            tone,
+        };
+    });
 
     function handleCancel(): void {
         if (form.formState.isDirty) setIsDiscardDialogOpen(true);
@@ -105,11 +121,23 @@ export default function RequestForm({
                 <div className="flex min-w-0 flex-col gap-6">
                     <GeneralInformationFields
                         form={form}
-                        isTypeLocked={isTypeLocked}
                         requesterName={requesterName}
                         departmentName={departmentName}
                         approvingHodName={approvingHodName}
                     />
+
+                    <section className="min-w-0 rounded-xl border bg-card p-4 shadow-xs sm:p-6">
+                        <RadioCards
+                            form={form}
+                            name="requestType"
+                            label={t.form.requestTypeLabel}
+                            options={typeCards}
+                            description={isTypeLocked ? t.form.requestTypeLocked : undefined}
+                            selectedStyle="tone"
+                            disabled={isTypeLocked}
+                            isRequired
+                        />
+                    </section>
 
                     {requestType === 'DEFECT' && (
                         <DefectFields form={form} requestId={requestId} existingAttachments={existingAttachments} />
@@ -120,7 +148,7 @@ export default function RequestForm({
                     {!requestType && (
                         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center text-muted-foreground">
                             <MousePointerClick className="size-6" />
-                            <p className="text-sm">Choose a request type above to see the remaining fields.</p>
+                            <p className="text-sm">{t.form.chooseTypeHint}</p>
                         </div>
                     )}
                 </div>
@@ -135,7 +163,7 @@ export default function RequestForm({
                     <section className="rounded-xl border bg-card p-5 shadow-xs">
                         <div className="flex items-center gap-2">
                             <Lightbulb className="size-4 text-amber-500" />
-                            <h2 className="text-sm font-bold">Tips for a faster response</h2>
+                            <h2 className="text-sm font-bold">{t.form.tipsTitle}</h2>
                         </div>
                         <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-sm text-muted-foreground marker:text-border">
                             {tips.map((tip) => (
@@ -148,12 +176,12 @@ export default function RequestForm({
                 </aside>
 
                 <div className="sticky bottom-0 z-20 -mx-4 flex flex-col-reverse gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:justify-end sm:px-6 lg:-mx-8 lg:px-8 xl:col-span-2">
-                    <Button type="button" variant="ghost" onClick={handleCancel} disabled={isPending} className="sm:me-auto">
-                        Cancel
+                    <Button type="button" variant="ghost" onClick={handleCancel} disabled={isPending}>
+                        {t.common.cancel}
                     </Button>
                     {onSaveDraft && (
                         <Button type="button" variant="outline" onClick={onSaveDraft} disabled={isPending}>
-                            {isSavingDraft && <Loader2Icon className="size-4 animate-spin" />} Save draft
+                            {isSavingDraft && <Loader2Icon className="size-4 animate-spin" />} {t.common.saveDraft}
                         </Button>
                     )}
                     <Button type="submit" disabled={isPending} className="sm:min-w-36">

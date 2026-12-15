@@ -25,10 +25,17 @@ import {
 } from './requests.constants.js';
 import { RequestAccessService } from './request-access.service.js';
 import { RequestAttachmentsService } from './request-attachments.service.js';
+import { RequestDeliveryService } from './request-delivery.service.js';
+import { RequestIntakeService } from './request-intake.service.js';
+import { RequestNotificationsService } from './request-notifications.service.js';
+import { RequestQueriesService } from './request-queries.service.js';
 import { RequestsService } from './requests.service.js';
 
-describe('RequestsService (Epic 04 — Request Management)', () => {
+describe('Requests Services (Epic 04 — Request Management)', () => {
   let service: RequestsService;
+  let queriesService: RequestQueriesService;
+  let intakeService: RequestIntakeService;
+  let deliveryService: RequestDeliveryService;
   let attachmentsService: RequestAttachmentsService;
   let repository: {
     findRequesterContext: ReturnType<typeof vi.fn>;
@@ -190,19 +197,45 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     };
 
     const i18n = { t: vi.fn((key: string) => key) };
-    const access = new RequestAccessService(repository as never, i18n as never);
+    const access = new RequestAccessService(
+      repository as never,
+      permissionsService as never,
+      i18n as never,
+    );
+    const notifications = new RequestNotificationsService(
+      repository as never,
+      mailService as never,
+      notificationsService as never,
+    );
 
     service = new RequestsService(
       repository as never,
-      permissionsService as never,
       mailService as never,
-      notificationsService as never,
       access,
+      notifications,
+      i18n as never,
+    );
+    queriesService = new RequestQueriesService(
+      repository as never,
+      access,
+      i18n as never,
+    );
+    intakeService = new RequestIntakeService(
+      repository as never,
+      mailService as never,
+      access,
+      notifications,
+      i18n as never,
+    );
+    deliveryService = new RequestDeliveryService(
+      repository as never,
+      mailService as never,
+      access,
+      notifications,
       i18n as never,
     );
     attachmentsService = new RequestAttachmentsService(
       repository as never,
-      permissionsService as never,
       access,
       i18n as never,
     );
@@ -212,7 +245,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   // MARK: Form Context & Drafts
   // ------------------------------------------------------------
   it('returns auto-populated requester, department, and approving HOD', async () => {
-    const context = await service.getFormContext(requesterUser);
+    const context = await queriesService.getFormContext(requesterUser);
 
     expect(context.requester.id).toBe(requesterUser.id);
     expect(context.department.name).toBe('Finance');
@@ -251,14 +284,29 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     );
   });
 
-  it('routes a normal defect to PENDING_HOD_APPROVAL with approving HOD as owner', async () => {
-    repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
+  it('routes a normal defect to PENDING_HOD_APPROVAL with approving HOD as owner and sends receipt + HOD notification', async () => {
+    repository.findRawWithAttachments.mockResolvedValue({
+      ...completeDefectDraft,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: {
+        id: 'dept-1',
+        name: 'Finance',
+        hodId: 'hod-1',
+        hod: { id: 'hod-1', email: 'hod@yourparts.com' },
+      },
+    });
     repository.submitDraft.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      type: RequestType.DEFECT,
+      businessImpact: BusinessImpact.HIGH,
+      requesterId: requesterUser.id,
+      currentOwnerId: 'hod-1',
+      approvingHodId: 'hod-1',
       status: RequestStatus.PENDING_HOD_APPROVAL,
       requester: { email: 'emp@yourparts.com' },
-      approvingHod: { email: 'hod@yourparts.com' },
+      approvingHod: { id: 'hod-1', email: 'hod@yourparts.com' },
     });
 
     const result = await service.submit('req-1', requesterUser);
@@ -273,20 +321,33 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         action: RequestHistoryAction.SUBMIT,
         fromStatus: RequestStatus.DRAFT,
       }),
+      'hod-1',
     );
     expect(result.request.trackingId).toBe('DEF-00001');
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
   });
 
-  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW and notifies Tech + HOD', async () => {
+  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW and notifies requester + Tech + HOD', async () => {
     repository.findRawWithAttachments.mockResolvedValue({
       ...completeDefectDraft,
       businessImpact: BusinessImpact.CRITICAL,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: {
+        id: 'dept-1',
+        name: 'Finance',
+        hodId: 'hod-1',
+        hod: { id: 'hod-1', email: 'hod@yourparts.com' },
+      },
     });
     repository.submitDraft.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00002',
       title: 'VAT miscalculation',
       type: RequestType.DEFECT,
+      businessImpact: BusinessImpact.CRITICAL,
+      requesterId: requesterUser.id,
+      currentOwnerId: null,
+      approvingHodId: 'hod-1',
       status: RequestStatus.PENDING_TECH_REVIEW,
       department: { id: 'dept-1', name: 'Finance' },
       requester: { email: 'emp@yourparts.com' },
@@ -305,8 +366,39 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         action: RequestHistoryAction.SUBMIT,
         fromStatus: RequestStatus.DRAFT,
       }),
+      'hod-1',
     );
-    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects submitting a request whose title is outside 8-120 characters', async () => {
+    await expect(
+      service.create(requesterUser, {
+        type: RequestType.FEATURE,
+        submit: true,
+        gearModuleId: 'mod-1',
+        title: 'Short',
+        businessImpact: BusinessImpact.MEDIUM,
+        currentProcessPainPoint: 'Manual CSV exports',
+        requestedFunctionality: 'Real-time alert',
+        expectedBusinessOutcome: 'Faster approvals',
+        affectedDepartments: [AffectedDepartmentOption.COMMERCIAL],
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.create(requesterUser, {
+        type: RequestType.FEATURE,
+        submit: true,
+        gearModuleId: 'mod-1',
+        title: 'A'.repeat(121),
+        businessImpact: BusinessImpact.MEDIUM,
+        currentProcessPainPoint: 'Manual CSV exports',
+        requestedFunctionality: 'Real-time alert',
+        expectedBusinessOutcome: 'Faster approvals',
+        affectedDepartments: [AffectedDepartmentOption.COMMERCIAL],
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   // ------------------------------------------------------------
@@ -431,7 +523,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
     });
 
-    await service.findMine(requesterUser, {
+    await queriesService.findMine(requesterUser, {
       status: RequestStatus.PENDING_HOD_APPROVAL,
       type: RequestType.DEFECT,
     });
@@ -471,7 +563,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       ],
     });
 
-    const detail = await service.findOne('req-1', hodUser);
+    const detail = await queriesService.findOne('req-1', hodUser);
 
     expect(detail.availableActions).toContain(RequestAction.HOD_APPROVE);
     expect(detail.availableActions).toContain(RequestAction.HOD_REJECT);
@@ -487,7 +579,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     ]);
     repository.findById.mockResolvedValue(completeDefectDraft);
 
-    await expect(service.findOne('req-1', hodUser)).rejects.toThrow(
+    await expect(queriesService.findOne('req-1', hodUser)).rejects.toThrow(
       ForbiddenException,
     );
   });
@@ -495,7 +587,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   it('throws NotFoundException when request does not exist', async () => {
     repository.findById.mockResolvedValue(null);
 
-    await expect(service.findOne('missing-id', requesterUser)).rejects.toThrow(
+    await expect(queriesService.findOne('missing-id', requesterUser)).rejects.toThrow(
       NotFoundException,
     );
   });
@@ -516,7 +608,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
     });
 
-    const result = await service.findDepartmentRequests(hodUser, {});
+    const result = await queriesService.findDepartmentRequests(hodUser, {});
 
     expect(repository.findManyPaginated).toHaveBeenCalledWith(
       {
@@ -553,7 +645,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.PENDING_TECH_REVIEW,
     });
 
-    const result = await service.hodApprove('req-1', hodUser);
+    const result = await intakeService.hodApprove('req-1', hodUser);
 
     expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
@@ -585,7 +677,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       department: { id: 'dept-1', name: 'Finance', hodId: 'another-hod' },
     });
 
-    await expect(service.hodApprove('req-1', hodUser)).rejects.toThrow(
+    await expect(intakeService.hodApprove('req-1', hodUser)).rejects.toThrow(
       ForbiddenException,
     );
   });
@@ -614,7 +706,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.HOD_REJECTED,
     });
 
-    const result = await service.hodReject('req-1', hodUser, {
+    const result = await intakeService.hodReject('req-1', hodUser, {
       reasonId: 'reason-1',
       comment: 'Revisit next quarter',
     });
@@ -652,7 +744,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     repository.findActiveReasonByIdAndType.mockResolvedValue(null);
 
     await expect(
-      service.hodReject('req-1', hodUser, { reasonId: 'bad-reason' }),
+      intakeService.hodReject('req-1', hodUser, { reasonId: 'bad-reason' }),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -680,7 +772,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
     });
 
-    const queue = await service.findIntakeQueue({});
+    const queue = await queriesService.findIntakeQueue({});
 
     expect(queue.items[0].isExpeditedCriticalDefect).toBe(true);
     expect(queue.items[1].isExpeditedCriticalDefect).toBe(false);
@@ -704,7 +796,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       assignedTeam: 'Backend Engineering',
     });
 
-    const result = await service.triage('req-1', poUser, {
+    const result = await intakeService.triage('req-1', poUser, {
       gearModuleId: 'mod-1',
       assignedTeam: 'Backend Engineering',
       triageNotes: 'Validated completeness',
@@ -756,7 +848,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.FEATURE_DECLINED,
     });
 
-    const result = await service.decline('req-1', poUser, {
+    const result = await intakeService.decline('req-1', poUser, {
       reasonId: 'reason-feat',
       comment: 'Not planned for 2026',
     });
@@ -785,7 +877,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.decline('req-1', poUser, { reasonId: 'reason-def' }),
+      intakeService.decline('req-1', poUser, { reasonId: 'reason-def' }),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -811,7 +903,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       estimatedEffort: '3 days',
     });
 
-    const result = await service.assess('req-1', emUser, {
+    const result = await intakeService.assess('req-1', emUser, {
       isReproducible: true,
       reproducibilityNotes: 'Reproduced on staging',
       technicalImpact: 'VAT ledger calculation',
@@ -851,7 +943,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.assess('req-1', emUser, {
+      intakeService.assess('req-1', emUser, {
         technicalImpact: 'VAT ledger',
         estimatedEffort: '2 days',
         technicalSeverity: TechnicalSeverity.MEDIUM,
@@ -882,7 +974,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       priority: RequestPriority.HIGH,
     });
 
-    const result = await service.prioritize('req-1', techHod, {
+    const result = await intakeService.prioritize('req-1', techHod, {
       decision: PrioritizationDecision.APPROVE,
       priority: RequestPriority.HIGH,
     });
@@ -917,7 +1009,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       deferralReason: 'Deferred to Q3',
     });
 
-    const result = await service.prioritize('req-1', techHod, {
+    const result = await intakeService.prioritize('req-1', techHod, {
       decision: PrioritizationDecision.DEFER,
       deferralReason: 'Deferred to Q3',
       comment: 'Pending ERP v2',
@@ -945,7 +1037,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       definitionOfReadyConfirmed: true,
     });
 
-    const result = await service.finalizeRequirements('req-1', poUser, {
+    const result = await intakeService.finalizeRequirements('req-1', poUser, {
       finalizedSpecification: 'Finalized VAT calculation spec',
       acceptanceCriteria: '- VAT calculated once per line item',
       definitionOfReadyConfirmed: true,
@@ -969,7 +1061,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.finalizeRequirements('req-1', poUser, {
+      intakeService.finalizeRequirements('req-1', poUser, {
         finalizedSpecification: 'Finalized spec',
         acceptanceCriteria: '- Criteria',
         definitionOfReadyConfirmed: false,
@@ -1002,7 +1094,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       assignedDeveloperId: 'dev-1',
     });
 
-    const result = await service.scheduleDevelopment('req-1', emUser, {
+    const result = await deliveryService.scheduleDevelopment('req-1', emUser, {
       developmentPlanType: DevelopmentPlanType.SPRINT,
       sprintName: 'Sprint 24',
       assignedDeveloperId: 'dev-1',
@@ -1040,7 +1132,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.scheduleDevelopment('req-1', emUser, {
+      deliveryService.scheduleDevelopment('req-1', emUser, {
         developmentPlanType: DevelopmentPlanType.SPRINT,
       }),
     ).rejects.toThrow(BadRequestException);
@@ -1065,7 +1157,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       assignedDeveloperId: 'dev-1',
     });
 
-    const result = await service.startDevelopment('req-1', devUser);
+    const result = await deliveryService.startDevelopment('req-1', devUser);
 
     expect(result.request.status).toBe(RequestStatus.IN_PROGRESS);
     expect(repository.transitionRequest).toHaveBeenCalledWith(
@@ -1102,7 +1194,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.startDevelopment('req-1', otherDev),
+      deliveryService.startDevelopment('req-1', otherDev),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -1128,7 +1220,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       codeReviewCompleted: true,
     });
 
-    const result = await service.completeDevelopment('req-1', devUser, {
+    const result = await deliveryService.completeDevelopment('req-1', devUser, {
       implementationCompleted: true,
       codeReviewCompleted: true,
       implementationNotes: 'Fixed VAT rounding',
@@ -1158,7 +1250,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.completeDevelopment('req-1', devUser, {
+      deliveryService.completeDevelopment('req-1', devUser, {
         implementationCompleted: true,
         codeReviewCompleted: false,
       }),
@@ -1184,7 +1276,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
     });
 
-    const result = await service.findQaQueue({});
+    const result = await queriesService.findQaQueue({});
 
     expect(result.items).toHaveLength(1);
     expect(result.items[0].attachments[0].downloadUrl).toBe(
@@ -1213,7 +1305,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       qaResults: [{ id: 'qa-res-1', status: QaResultStatus.PASSED }],
     });
 
-    const result = await service.passQaVerification('req-1', qaUser, {
+    const result = await deliveryService.passQaVerification('req-1', qaUser, {
       acceptanceCriteriaVerified: true,
       regressionTestingCompleted: true,
       notes: 'All checks passed on staging',
@@ -1259,7 +1351,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.passQaVerification('req-1', qaUser, {
+      deliveryService.passQaVerification('req-1', qaUser, {
         acceptanceCriteriaVerified: true,
         regressionTestingCompleted: false,
       }),
@@ -1288,7 +1380,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       qaResults: [{ id: 'qa-res-2', status: QaResultStatus.FAILED }],
     });
 
-    const result = await service.failQaVerification('req-1', qaUser, {
+    const result = await deliveryService.failQaVerification('req-1', qaUser, {
       failureDetails: 'Rounding still off by 0.01 on credit memos',
       notes: 'Tested on build #412',
     });
@@ -1329,7 +1421,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
     });
 
-    await service.findUatQueue(requesterUser, {});
+    await queriesService.findUatQueue(requesterUser, {});
 
     expect(repository.findUatQueuePaginated).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1354,7 +1446,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       uatResults: [{ id: 'uat-1', status: UatResultStatus.APPROVED }],
     });
 
-    const result = await service.approveUat('req-1', requesterUser, {
+    const result = await deliveryService.approveUat('req-1', requesterUser, {
       feedback: 'Looks great on staging',
     });
 
@@ -1394,7 +1486,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.approveUat('req-1', otherUser, {}),
+      deliveryService.approveUat('req-1', otherUser, {}),
     ).rejects.toThrow(ForbiddenException);
   });
 
@@ -1424,7 +1516,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       uatResults: [{ id: 'uat-2', status: UatResultStatus.REJECTED }],
     });
 
-    const result = await service.rejectUat('req-1', delegateUser, {
+    const result = await deliveryService.rejectUat('req-1', delegateUser, {
       feedback: 'Missing VAT breakdown column in export',
     });
 
@@ -1478,7 +1570,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       releaseApprovedAt: new Date(),
     });
 
-    const result = await service.approveRelease('req-1', techHod, {
+    const result = await deliveryService.approveRelease('req-1', techHod, {
       notes: 'Approved for Thursday window',
     });
 
@@ -1512,7 +1604,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.approveRelease('req-1', techHod, {}),
+      deliveryService.approveRelease('req-1', techHod, {}),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -1543,7 +1635,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       releasedAt: new Date('2026-12-20T22:00:00.000Z'),
     });
 
-    const result = await service.recordRelease('req-1', emUser, {
+    const result = await deliveryService.recordRelease('req-1', emUser, {
       releaseVersion: 'v2.14.0',
       deploymentDate: '2026-12-20T22:00:00.000Z',
       releaseNotes: 'Zero-downtime deployment',
@@ -1577,7 +1669,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.recordRelease('req-1', emUser, { releaseVersion: 'v2.14.0' }),
+      deliveryService.recordRelease('req-1', emUser, { releaseVersion: 'v2.14.0' }),
     ).rejects.toThrow(BadRequestException);
   });
 
@@ -1594,7 +1686,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       productionVerified: true,
     });
 
-    const result = await service.closeRequest('req-1', requesterUser, {
+    const result = await deliveryService.closeRequest('req-1', requesterUser, {
       productionVerified: true,
       productionVerificationNotes: 'Confirmed on live invoice #INV-98210',
     });
@@ -1624,7 +1716,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.closeRequest('req-1', requesterUser, {
+      deliveryService.closeRequest('req-1', requesterUser, {
         productionVerified: false,
       }),
     ).rejects.toThrow(BadRequestException);
@@ -1641,7 +1733,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       byBusinessImpact: [{ businessImpact: BusinessImpact.HIGH, count: 3 }],
     });
 
-    const result = await service.getRequesterDashboard(requesterUser);
+    const result = await queriesService.getRequesterDashboard(requesterUser);
 
     expect(result.total).toBe(3);
     expect(repository.getDashboardStats).toHaveBeenCalledWith({
@@ -1661,7 +1753,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       meta: { total: 2, page: 1, limit: 10, totalPages: 1 },
     });
 
-    const result = await service.getDepartmentDashboard(hodUser);
+    const result = await queriesService.getDepartmentDashboard(hodUser);
 
     expect(result.total).toBe(5);
     expect(result.pendingApprovalsCount).toBe(2);
@@ -1684,7 +1776,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       ],
     });
 
-    const result = await service.getPipelineDashboard();
+    const result = await queriesService.getPipelineDashboard();
 
     expect(result.total).toBe(10);
     expect(result.byDepartment).toHaveLength(1);
@@ -1708,9 +1800,103 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       },
     ]);
 
-    const result = await service.getRequestHistory('req-1', requesterUser);
+    const result = await queriesService.getRequestHistory('req-1', requesterUser);
 
     expect(result.trackingId).toBe('DEF-00001');
     expect(result.history).toHaveLength(1);
+  });
+
+  it('allows Product Owner to perform Business UAT (Stage 09: Requester / HOD delegate + Product)', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-99',
+      sessionId: 'sess-po',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_TRIAGE_PRODUCT,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_UAT,
+    });
+    repository.recordUatResultAndUpdateRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.READY_FOR_RELEASE,
+      uatResults: [{ id: 'uat-po-1', status: UatResultStatus.APPROVED }],
+    });
+
+    const result = await deliveryService.approveUat('req-1', poUser, {
+      feedback: 'Validated with stakeholder',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.READY_FOR_RELEASE);
+    expect(repository.recordUatResultAndUpdateRequest).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({ status: UatResultStatus.APPROVED }),
+      expect.objectContaining({ status: RequestStatus.READY_FOR_RELEASE }),
+      expect.objectContaining({
+        actorId: poUser.id,
+        action: RequestHistoryAction.UAT_APPROVE,
+        fromStatus: RequestStatus.PENDING_UAT,
+      }),
+    );
+  });
+
+  it('allows QA Engineer to decline a DEFECT during IN_QA with DEFECT_DECLINE reason and records history', async () => {
+    const qaUser = {
+      id: 'qa-1',
+      email: 'qa@yourparts.com',
+      role: Role.QA_ENGINEER,
+      departmentId: 'dept-99',
+      sessionId: 'sess-qa',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_TEST,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      type: RequestType.DEFECT,
+      trackingId: 'DEF-00009',
+      status: RequestStatus.IN_QA,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+    });
+    repository.findActiveReasonByIdAndType.mockResolvedValue({
+      id: 'reason-def-1',
+      label: 'Working as designed',
+      type: 'DEFECT_DECLINE',
+    });
+    repository.transitionRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00009',
+      title: 'VAT miscalculation',
+      type: RequestType.DEFECT,
+      businessImpact: BusinessImpact.HIGH,
+      requesterId: requesterUser.id,
+      currentOwnerId: requesterUser.id,
+      approvingHodId: 'hod-1',
+      status: RequestStatus.DEFECT_DECLINED,
+    });
+
+    const result = await intakeService.decline('req-1', qaUser, {
+      reasonId: 'reason-def-1',
+      comment: 'Confirmed expected tax behavior',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.DEFECT_DECLINED);
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({ status: RequestStatus.DEFECT_DECLINED }),
+      expect.objectContaining({
+        actorId: qaUser.id,
+        action: RequestHistoryAction.DECLINE,
+        fromStatus: RequestStatus.IN_QA,
+      }),
+    );
   });
 });

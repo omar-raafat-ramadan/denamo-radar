@@ -33,7 +33,6 @@ type SidebarContextProps = {
     toggleSidebar: () => void;
 };
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 
 function useSidebar(): SidebarContextProps {
@@ -74,21 +73,18 @@ function SidebarProvider({
     // We use openProp and setOpenProp for control from outside the component.
     const [_open, _setOpen] = React.useState(defaultOpen);
     const open = openProp ?? _open;
-    const setOpen = React.useCallback(
-        (value: boolean | ((value: boolean) => boolean)) => {
-            const openState = typeof value === 'function' ? value(open) : value;
-            if (setOpenProp) {
-                setOpenProp(openState);
-            } else {
-                _setOpen(openState);
-            }
+    function setOpen(value: boolean | ((value: boolean) => boolean)): void {
+        const openState = typeof value === 'function' ? value(open) : value;
+        if (setOpenProp) {
+            setOpenProp(openState);
+        } else {
+            _setOpen(openState);
+        }
 
-            // Persist using a unique cookie key if provided
-            const cookieName = storageKey && storageKey.trim().length > 0 ? storageKey : sidebarCookieName;
-            document.cookie = `${cookieName}=${openState}; path=/; max-age=${sidebarCookieMaxAge}`;
-        },
-        [setOpenProp, open, storageKey]
-    );
+        // Persist using a unique cookie key if provided
+        const cookieName = storageKey && storageKey.trim().length > 0 ? storageKey : sidebarCookieName;
+        document.cookie = `${cookieName}=${openState}; path=/; max-age=${sidebarCookieMaxAge}`;
+    }
 
     // Hydrate initial uncontrolled state from cookie on mount
     React.useEffect(() => {
@@ -107,10 +103,18 @@ function SidebarProvider({
     }, []);
 
     // Helper to toggle the sidebar.
-    const toggleSidebar = React.useCallback(
-        () => (isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open)),
-        [isMobile, setOpen, setOpenMobile]
-    );
+    function toggleSidebar(): void {
+        if (isMobile) {
+            setOpenMobile((prev) => !prev);
+        } else {
+            setOpen((prev) => !prev);
+        }
+    }
+
+    const toggleSidebarRef = React.useRef(toggleSidebar);
+    React.useEffect(() => {
+        toggleSidebarRef.current = toggleSidebar;
+    });
 
     // Adds a keyboard shortcut to toggle the sidebar.
     React.useEffect(() => {
@@ -118,30 +122,27 @@ function SidebarProvider({
         function handleKeyDown(event: KeyboardEvent): void {
             if (event.key === hotkey && (event.metaKey || event.ctrlKey)) {
                 event.preventDefault();
-                toggleSidebar();
+                toggleSidebarRef.current();
             }
         }
 
         window.addEventListener('keydown', handleKeyDown);
         return (): void => window.removeEventListener('keydown', handleKeyDown);
-    }, [toggleSidebar, hotkey]);
+    }, [hotkey]);
 
     // We add a state so that we can do data-state="expanded" or "collapsed".
     // This makes it easier to style the sidebar with Tailwind classes.
     const state = open ? 'expanded' : 'collapsed';
 
-    const contextValue = React.useMemo<SidebarContextProps>(
-        () => ({
-            state,
-            open,
-            setOpen,
-            isMobile,
-            openMobile,
-            setOpenMobile,
-            toggleSidebar,
-        }),
-        [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar]
-    );
+    const contextValue: SidebarContextProps = {
+        state,
+        open,
+        setOpen,
+        isMobile,
+        openMobile,
+        setOpenMobile,
+        toggleSidebar,
+    };
 
     return (
         <SidebarContext.Provider value={contextValue}>
@@ -390,7 +391,6 @@ function SidebarGroupLabel({
     asChild = false,
     ...props
 }: React.ComponentProps<'div'> & { asChild?: boolean }): React.JSX.Element {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'div';
 
     return (
@@ -412,7 +412,6 @@ function SidebarGroupAction({
     asChild = false,
     ...props
 }: React.ComponentProps<'button'> & { asChild?: boolean }): React.JSX.Element {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'button';
 
     return (
@@ -480,7 +479,6 @@ function SidebarMenuButton({
     isActive?: boolean;
     tooltip?: string | React.ComponentProps<typeof TooltipContent>;
 } & VariantProps<typeof sidebarMenuButtonVariants>): React.JSX.Element {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'button';
     const { isMobile, state } = useSidebar();
 
@@ -524,7 +522,6 @@ function SidebarMenuAction({
     asChild?: boolean;
     showOnHover?: boolean;
 }): React.JSX.Element {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'button';
 
     return (
@@ -641,7 +638,6 @@ function SidebarMenuSubButton({
     size?: 'sm' | 'md';
     isActive?: boolean;
 }): React.JSX.Element {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'a';
 
     return (

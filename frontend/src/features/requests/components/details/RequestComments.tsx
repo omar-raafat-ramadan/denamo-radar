@@ -32,9 +32,13 @@ export default function RequestComments({ requestId }: { requestId: string }): J
 
     return (
         <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
-            <div className="mb-4 flex items-center gap-2">
-                <MessageSquare className="size-4 text-muted-foreground" aria-hidden />
-                <h2 className="text-sm font-bold">Comments ({comments.length})</h2>
+            <div className="mb-5 flex items-center justify-between gap-3 border-b pb-3.5">
+                <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground">
+                        <MessageSquare className="size-4" aria-hidden />
+                    </span>
+                    <h2 className="text-sm font-semibold tracking-tight">Comments ({comments.length})</h2>
+                </div>
             </div>
 
             {isLoading ? (

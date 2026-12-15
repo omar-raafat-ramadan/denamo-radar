@@ -4,10 +4,12 @@ import type { JSX } from 'react';
 import { useState } from 'react';
 
 import dayjs from 'dayjs';
-import { Building2, Pencil, Plus, SearchX, TriangleAlert } from 'lucide-react';
+import { Building2, Eye, Pencil, Plus, SearchX, TriangleAlert } from 'lucide-react';
+import Link from 'next/link';
 
 import PageHeader from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/Button';
+import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
 import SearchInput from '@/components/ui/SearchInput';
 import StateView from '@/components/ui/StateView';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -20,8 +22,11 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import UserChip from '@/components/ui/UserChip';
 import { appConfig } from '@/config/appConfig';
+import { Permission } from '@/modules/auth/enums/Permission';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
 import useFetchDepartments from '../hooks/useFetchDepartments';
+import { departmentsRoutes } from '../routes/departmentsRoutes';
 
 import type { DepartmentDialogTarget } from './DepartmentDialog';
 import DepartmentDialog from './DepartmentDialog';
@@ -32,6 +37,8 @@ export default function DepartmentsList(): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
+    const { hasPermission } = usePermission();
+    const canManage = hasPermission(Permission.DEPARTMENTS_MANAGE);
     const { departments, showLoader, isError, refetch } = useFetchDepartments();
     const [search, setSearch] = useState('');
     const [target, setTarget] = useState<DepartmentDialogTarget | null>(null);
@@ -70,9 +77,11 @@ export default function DepartmentsList(): JSX.Element {
                     title="No departments yet"
                     description="Add the first department so requests can be routed to its HOD."
                     action={
-                        <Button onClick={() => setTarget({ department: null })}>
-                            <Plus /> New department
-                        </Button>
+                        canManage ? (
+                            <Button onClick={() => setTarget({ department: null })}>
+                                <Plus /> New department
+                            </Button>
+                        ) : undefined
                     }
                 />
             );
@@ -103,13 +112,22 @@ export default function DepartmentsList(): JSX.Element {
                                     {column}
                                 </TableHead>
                             ))}
-                            <TableHead className="h-11 py-0 text-end text-xs font-medium tracking-wide uppercase">Actions</TableHead>
+                            <TableHead className="h-11 py-0 text-end text-xs font-medium tracking-wide uppercase">
+                                Actions
+                            </TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {visible.map((department) => (
                             <TableRow key={department.id}>
-                                <TableCell className="py-3 font-medium">{department.name}</TableCell>
+                                <TableCell className="py-3 font-medium">
+                                    <Link
+                                        href={departmentsRoutes.pages.details(department.id)}
+                                        className="hover:text-primary hover:underline"
+                                    >
+                                        {department.name}
+                                    </Link>
+                                </TableCell>
                                 <TableCell className="py-3">
                                     {department.hod ? (
                                         <UserChip name={department.hod.name} />
@@ -122,10 +140,18 @@ export default function DepartmentsList(): JSX.Element {
                                     {dayjs(department.updatedAt).format(appConfig.formatter.date)}
                                 </TableCell>
                                 <TableCell className="py-3">
-                                    <div className="flex justify-end">
-                                        <Button variant="outline" size="sm" onClick={() => setTarget({ department })}>
-                                            <Pencil /> Edit
-                                        </Button>
+                                    <div className="flex justify-end gap-2">
+                                        <Link
+                                            href={departmentsRoutes.pages.details(department.id)}
+                                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                                        >
+                                            <Eye /> View
+                                        </Link>
+                                        {canManage && (
+                                            <Button variant="outline" size="sm" onClick={() => setTarget({ department })}>
+                                                <Pencil /> Edit
+                                            </Button>
+                                        )}
                                     </div>
                                 </TableCell>
                             </TableRow>
@@ -143,9 +169,11 @@ export default function DepartmentsList(): JSX.Element {
                 title="Departments"
                 description="Departments decide whose requests a HOD approves. Every department should have a HOD."
                 action={
-                    <Button onClick={() => setTarget({ department: null })}>
-                        <Plus /> New department
-                    </Button>
+                    canManage ? (
+                        <Button onClick={() => setTarget({ department: null })}>
+                            <Plus /> New department
+                        </Button>
+                    ) : undefined
                 }
             />
 

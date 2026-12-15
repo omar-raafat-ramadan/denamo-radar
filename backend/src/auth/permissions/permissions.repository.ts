@@ -62,6 +62,15 @@ export class PermissionsRepository {
   }
 
   // ------------------------------------------------------------
+  // MARK: Count Headed Departments For User
+  // ------------------------------------------------------------
+  countHeadedDepartments(userId: string) {
+    return this.prisma.department.count({
+      where: { hodId: userId },
+    });
+  }
+
+  // ------------------------------------------------------------
   // MARK: Replace Role Grants
   // ------------------------------------------------------------
   replaceRoleGrants(role: Role, permissionIds: string[]) {

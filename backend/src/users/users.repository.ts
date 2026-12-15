@@ -48,6 +48,34 @@ export class UsersRepository {
     });
   }
 
+  async findManyPaginated(
+    where: Prisma.UserWhereInput,
+    page: number,
+    limit: number,
+  ) {
+    const skip = (page - 1) * limit;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        select: USER_DETAIL_SELECT,
+      }),
+      this.prisma.user.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
   // ------------------------------------------------------------
   // MARK: Find By ID
   // ------------------------------------------------------------

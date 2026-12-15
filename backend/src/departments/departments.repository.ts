@@ -22,6 +22,28 @@ export const DEPARTMENT_SELECT = {
   updatedAt: true,
 } as const;
 
+export const DEPARTMENT_DETAILS_SELECT = {
+  ...DEPARTMENT_SELECT,
+  _count: {
+    select: {
+      users: true,
+      requests: true,
+    },
+  },
+  users: {
+    orderBy: [{ name: 'asc' as const }, { email: 'asc' as const }],
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      isActive: true,
+      isVerified: true,
+      createdAt: true,
+    },
+  },
+};
+
 @Injectable()
 export class DepartmentsRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -45,6 +67,13 @@ export class DepartmentsRepository {
 
   findById(id: string) {
     return this.prisma.department.findUnique({ where: { id } });
+  }
+
+  findDetailsById(id: string) {
+    return this.prisma.department.findUnique({
+      where: { id },
+      select: DEPARTMENT_DETAILS_SELECT,
+    });
   }
 
   findUserById(id: string) {

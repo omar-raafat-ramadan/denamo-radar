@@ -1,7 +1,7 @@
 import axios, { type AxiosError, type AxiosInstance } from 'axios';
 
 import { env } from '@/core/env';
-import { getSharedAxiosInstance } from '@/core/http/hooks/useAxios';
+import { getStoredLocale } from '@/i18n/LocaleProvider';
 
 import { AUTH_ENDPOINTS, SESSION_TTL_MS } from '../constants/defaultValues';
 import { AuthErrorCode } from '../enums/AuthErrorCode';
@@ -27,6 +27,7 @@ import type {
 import type { AuthSession } from '../types/session';
 import type { User } from '../types/user';
 import { createAuthError, mapAuthErrorCodeToMessage } from '../utils/errors';
+import { readStoredSession } from '../utils/sessionStorage';
 import { createExpiresAt } from '../utils/token';
 import type { AuthService } from './authService.types';
 
@@ -88,8 +89,7 @@ type BackendCreatePasswordResponse = {
     redirectUrl: string;
 };
 
-type BackendLoginResponse =
-{
+type BackendLoginResponse = {
     accessToken: string;
     user: BackendUser;
 };
@@ -152,7 +152,24 @@ function createClient(): AxiosInstance {
         );
     }
 
-    return getSharedAxiosInstance();
+    const client = axios.create({
+        baseURL: env.apiBaseUrl,
+        headers: {
+            Accept: 'application/json',
+            'Content-Type': 'application/json',
+        },
+    });
+
+    client.interceptors.request.use((config) => {
+        const session = readStoredSession();
+        if (session?.accessToken) {
+            config.headers.Authorization = `Bearer ${session.accessToken}`;
+        }
+        config.headers['Accept-Language'] = getStoredLocale();
+        return config;
+    });
+
+    return client;
 }
 
 function extractMessage(body?: NestErrorBody): string | undefined {

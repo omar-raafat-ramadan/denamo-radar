@@ -60,6 +60,9 @@ import {
 } from './requests.constants.js';
 import { RequestAttachmentsService } from './request-attachments.service.js';
 import { RequestCommentsService } from './request-comments.service.js';
+import { RequestDeliveryService } from './request-delivery.service.js';
+import { RequestIntakeService } from './request-intake.service.js';
+import { RequestQueriesService } from './request-queries.service.js';
 import { RequestsService } from './requests.service.js';
 
 @ApiTags('Requests')
@@ -69,6 +72,9 @@ import { RequestsService } from './requests.service.js';
 export class RequestsController {
   constructor(
     private readonly requestsService: RequestsService,
+    private readonly requestQueriesService: RequestQueriesService,
+    private readonly requestIntakeService: RequestIntakeService,
+    private readonly requestDeliveryService: RequestDeliveryService,
     private readonly requestCommentsService: RequestCommentsService,
     private readonly requestAttachmentsService: RequestAttachmentsService,
   ) {}
@@ -84,7 +90,7 @@ export class RequestsController {
   })
   @ApiResponse({ status: 200, description: 'Auto-populated form context' })
   getFormContext(@CurrentUser() user: AuthenticatedUser) {
-    return this.requestsService.getFormContext(user);
+    return this.requestQueriesService.getFormContext(user);
   }
 
   // ------------------------------------------------------------
@@ -119,7 +125,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: QueryRequestsDto,
   ) {
-    return this.requestsService.findMine(user, query);
+    return this.requestQueriesService.findMine(user, query);
   }
 
   // ------------------------------------------------------------
@@ -139,7 +145,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: QueryRequestsDto,
   ) {
-    return this.requestsService.findDepartmentRequests(user, query);
+    return this.requestQueriesService.findDepartmentRequests(user, query);
   }
 
   // ------------------------------------------------------------
@@ -156,7 +162,7 @@ export class RequestsController {
     description: 'Paginated Technology intake queue',
   })
   findIntakeQueue(@Query() query: QueryRequestsDto) {
-    return this.requestsService.findIntakeQueue(query);
+    return this.requestQueriesService.findIntakeQueue(query);
   }
 
   // ------------------------------------------------------------
@@ -173,7 +179,7 @@ export class RequestsController {
     description: 'Paginated development plan',
   })
   findDevelopmentPlan(@Query() query: QueryRequestsDto) {
-    return this.requestsService.findDevelopmentPlan(query);
+    return this.requestQueriesService.findDevelopmentPlan(query);
   }
 
   // ------------------------------------------------------------
@@ -189,7 +195,7 @@ export class RequestsController {
     description: 'Paginated QA testing queue',
   })
   findQaQueue(@Query() query: QueryRequestsDto) {
-    return this.requestsService.findQaQueue(query);
+    return this.requestQueriesService.findQaQueue(query);
   }
 
   // ------------------------------------------------------------
@@ -209,7 +215,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: QueryRequestsDto,
   ) {
-    return this.requestsService.findUatQueue(user, query);
+    return this.requestQueriesService.findUatQueue(user, query);
   }
 
   // ------------------------------------------------------------
@@ -222,7 +228,7 @@ export class RequestsController {
   })
   @ApiResponse({ status: 200, description: 'Requester dashboard statistics' })
   getRequesterDashboard(@CurrentUser() user: AuthenticatedUser) {
-    return this.requestsService.getRequesterDashboard(user);
+    return this.requestQueriesService.getRequesterDashboard(user);
   }
 
   // ------------------------------------------------------------
@@ -236,7 +242,7 @@ export class RequestsController {
   })
   @ApiResponse({ status: 200, description: 'Department HOD dashboard' })
   getDepartmentDashboard(@CurrentUser() user: AuthenticatedUser) {
-    return this.requestsService.getDepartmentDashboard(user);
+    return this.requestQueriesService.getDepartmentDashboard(user);
   }
 
   // ------------------------------------------------------------
@@ -250,7 +256,7 @@ export class RequestsController {
   })
   @ApiResponse({ status: 200, description: 'Technology pipeline dashboard' })
   getPipelineDashboard() {
-    return this.requestsService.getPipelineDashboard();
+    return this.requestQueriesService.getPipelineDashboard();
   }
 
   // ------------------------------------------------------------
@@ -267,7 +273,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: QueryRequestsDto,
   ) {
-    return this.requestsService.findAll(user, query);
+    return this.requestQueriesService.findAll(user, query);
   }
 
   // ------------------------------------------------------------
@@ -286,7 +292,7 @@ export class RequestsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.findOne(id, user);
+    return this.requestQueriesService.findOne(id, user);
   }
 
   // ------------------------------------------------------------
@@ -305,7 +311,7 @@ export class RequestsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.getRequestHistory(id, user);
+    return this.requestQueriesService.getRequestHistory(id, user);
   }
 
   // ------------------------------------------------------------
@@ -403,7 +409,7 @@ export class RequestsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.hodApprove(id, user);
+    return this.requestIntakeService.hodApprove(id, user);
   }
 
   // ------------------------------------------------------------
@@ -426,7 +432,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: HodRejectRequestDto,
   ) {
-    return this.requestsService.hodReject(id, user, dto);
+    return this.requestIntakeService.hodReject(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -446,7 +452,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: TriageRequestDto,
   ) {
-    return this.requestsService.triage(id, user, dto);
+    return this.requestIntakeService.triage(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -470,7 +476,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: DeclineRequestDto,
   ) {
-    return this.requestsService.decline(id, user, dto);
+    return this.requestIntakeService.decline(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -490,7 +496,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: TechnicalAssessmentDto,
   ) {
-    return this.requestsService.assess(id, user, dto);
+    return this.requestIntakeService.assess(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -511,7 +517,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: PrioritizeRequestDto,
   ) {
-    return this.requestsService.prioritize(id, user, dto);
+    return this.requestIntakeService.prioritize(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -531,7 +537,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: RequirementsReadinessDto,
   ) {
-    return this.requestsService.finalizeRequirements(id, user, dto);
+    return this.requestIntakeService.finalizeRequirements(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -554,7 +560,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ScheduleDevelopmentDto,
   ) {
-    return this.requestsService.scheduleDevelopment(id, user, dto);
+    return this.requestDeliveryService.scheduleDevelopment(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -574,7 +580,7 @@ export class RequestsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.startDevelopment(id, user);
+    return this.requestDeliveryService.startDevelopment(id, user);
   }
 
   // ------------------------------------------------------------
@@ -598,7 +604,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CompleteDevelopmentDto,
   ) {
-    return this.requestsService.completeDevelopment(id, user, dto);
+    return this.requestDeliveryService.completeDevelopment(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -621,7 +627,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: QaPassDto,
   ) {
-    return this.requestsService.passQaVerification(id, user, dto);
+    return this.requestDeliveryService.passQaVerification(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -641,7 +647,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: QaFailDto,
   ) {
-    return this.requestsService.failQaVerification(id, user, dto);
+    return this.requestDeliveryService.failQaVerification(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -668,7 +674,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: UatApproveDto,
   ) {
-    return this.requestsService.approveUat(id, user, dto);
+    return this.requestDeliveryService.approveUat(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -695,7 +701,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: UatRejectDto,
   ) {
-    return this.requestsService.rejectUat(id, user, dto);
+    return this.requestDeliveryService.rejectUat(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -718,7 +724,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: ApproveReleaseDto,
   ) {
-    return this.requestsService.approveRelease(id, user, dto);
+    return this.requestDeliveryService.approveRelease(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -745,7 +751,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: RecordReleaseDto,
   ) {
-    return this.requestsService.recordRelease(id, user, dto);
+    return this.requestDeliveryService.recordRelease(id, user, dto);
   }
 
   // ------------------------------------------------------------
@@ -774,7 +780,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CloseRequestDto,
   ) {
-    return this.requestsService.closeRequest(id, user, dto);
+    return this.requestDeliveryService.closeRequest(id, user, dto);
   }
 
   // ------------------------------------------------------------

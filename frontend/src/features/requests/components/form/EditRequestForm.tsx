@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
 import Callout from '@/components/ui/Callout';
 import StateView from '@/components/ui/StateView';
+import { useLocale } from '@/i18n/LocaleProvider';
 import useAuth from '@/modules/auth/hooks/useAuth';
 
 import { getEditRestriction } from '../../functions/requestPermissions';
@@ -21,6 +22,7 @@ import RequestDetailsSkeleton from '../details/RequestDetailsSkeleton';
 import RequestForm from './RequestForm';
 
 function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.Element {
+    const { t } = useLocale();
     const { form, isDraft, submit, saveDraft, cancel, isPending, isSubmitting, isSavingDraft } = useUpdateRequest({ request });
     const tracking = request.trackingId ?? 'DRAFT';
 
@@ -28,14 +30,10 @@ function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.E
         <RequestForm
             form={form}
             requestId={request.id}
-            title={isDraft ? 'Continue draft' : 'Edit request'}
-            description={
-                isDraft
-                    ? 'Finish your draft and submit it when you’re ready. It isn’t visible to approvers yet.'
-                    : 'Correct information or add evidence before your HOD reviews this request.'
-            }
+            title={isDraft ? t.form.continueDraftTitle : t.form.editRequestTitle}
+            description={isDraft ? t.form.continueDraftDesc : t.form.editRequestDesc}
             backLink={{ href: requestsRoutes.pages.details(request.id), label: `Back to ${tracking}` }}
-            submitLabel={isDraft ? 'Submit request' : 'Save changes'}
+            submitLabel={isDraft ? t.common.submitRequest : t.common.saveChanges}
             onSubmit={submit}
             onCancel={cancel}
             onSaveDraft={isDraft ? saveDraft : undefined}
@@ -46,14 +44,14 @@ function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.E
             existingAttachments={request.attachments}
             requesterName={request.requester.name || request.requester.email}
             departmentName={request.department.name}
-            approvingHodName={request.approvingHod?.name || request.approvingHod?.email || 'Unassigned'}
+            approvingHodName={request.approvingHod?.name || request.approvingHod?.email || t.common.unassigned}
             headerSlot={
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                     <span className="font-mono">{tracking}</span>
                     <RequestStatusBadge status={request.status} />
                     {!isDraft && (
                         <Callout tone="amber" className="w-full">
-                            Editing is available until your HOD reviews this request.
+                            {t.form.editBeforeApprovalNotice}
                         </Callout>
                     )}
                 </div>

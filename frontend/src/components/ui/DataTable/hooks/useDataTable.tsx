@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import type { ColumnDef, ColumnFiltersState, ColumnSort, SortingState, Table, VisibilityState } from '@tanstack/react-table';
 import { getCoreRowModel, getFilteredRowModel, getPaginationRowModel, getSortedRowModel, useReactTable } from '@tanstack/react-table';
@@ -92,46 +92,38 @@ export function useDataTable<TData, TValue = unknown>({
     // ----------------------------------------------------------------------------------------------------
     // MARK: Column Visibility State
     // ----------------------------------------------------------------------------------------------------
-    const defaultColumnVisibility = useMemo<VisibilityState>(
-        () =>
-            columns.reduce<VisibilityState>((acc, column) => {
-                // defaultVisible: true by default unless explicitly set to false
-                const isVisible = column.defaultVisible === undefined ? true : column.defaultVisible;
-                acc[column.id] = isVisible;
-                return acc;
-            }, {}),
-        [columns]
-    );
+    const defaultColumnVisibility: VisibilityState = columns.reduce<VisibilityState>((acc, column) => {
+        // defaultVisible: true by default unless explicitly set to false
+        const isVisible = column.defaultVisible === undefined ? true : column.defaultVisible;
+        acc[column.id] = isVisible;
+        return acc;
+    }, {});
 
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(defaultColumnVisibility);
 
     // ----------------------------------------------------------------------------------------------------
     // MARK: Table Definition
     // ----------------------------------------------------------------------------------------------------
-    const columnsDef: ColumnDef<TData, TValue>[] = useMemo(
-        () =>
-            columns.map((definedColumn) => ({
-                id: definedColumn.id,
-                header: ({ column }) => (
-                    <DataTableColumnHeader<TData, TValue>
-                        column={column}
-                        title={definedColumn.title}
-                        isSortable={definedColumn.isSortable}
-                        isRequired={definedColumn.isRequired}
-                    />
-                ),
-                accessorKey: definedColumn.id,
-                enableHiding: definedColumn.canHide === undefined ? true : definedColumn.canHide,
-                meta: {
-                    headerAlignment: definedColumn.alignment ?? 'start',
-                },
-                maxSize: definedColumn.maxSize ?? undefined,
-                minSize: definedColumn.minSize ?? undefined,
-                size: definedColumn.size ?? undefined,
-                cell: ({ row }) => definedColumn.renderCell?.(row) ?? <span className="font-medium">{row.getValue(definedColumn.id)}</span>,
-            })),
-        [columns]
-    );
+    const columnsDef: ColumnDef<TData, TValue>[] = columns.map((definedColumn) => ({
+        id: definedColumn.id,
+        header: ({ column }) => (
+            <DataTableColumnHeader<TData, TValue>
+                column={column}
+                title={definedColumn.title}
+                isSortable={definedColumn.isSortable}
+                isRequired={definedColumn.isRequired}
+            />
+        ),
+        accessorKey: definedColumn.id,
+        enableHiding: definedColumn.canHide === undefined ? true : definedColumn.canHide,
+        meta: {
+            headerAlignment: definedColumn.alignment ?? 'start',
+        },
+        maxSize: definedColumn.maxSize ?? undefined,
+        minSize: definedColumn.minSize ?? undefined,
+        size: definedColumn.size ?? undefined,
+        cell: ({ row }) => definedColumn.renderCell?.(row) ?? <span className="font-medium">{row.getValue(definedColumn.id)}</span>,
+    }));
 
     const table = useReactTable({
         data,
@@ -153,7 +145,6 @@ export function useDataTable<TData, TValue = unknown>({
             const nextSorting = typeof updater === 'function' ? (updater as (old: SortingState) => SortingState)(sorting) : updater;
             setSorting(nextSorting);
             const top: ColumnSort | undefined = nextSorting[0];
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
             if (top) {
                 setSortBy(top.id);
                 setOrderBy(top.desc ? 'desc' : 'asc');

@@ -60,9 +60,14 @@ export function validateRequestForSubmission(
   const missingFields: string[] = [];
 
   // Common required fields
+  const trimmedTitle = request.title?.trim() ?? '';
   if (!request.gearModuleId) missingFields.push('gearModuleId');
-  if (!request.title?.trim()) missingFields.push('title');
+  if (!trimmedTitle) missingFields.push('title');
   if (!request.businessImpact) missingFields.push('businessImpact');
+
+  if (trimmedTitle && (trimmedTitle.length < 8 || trimmedTitle.length > 120)) {
+    throw new BadRequestException(i18n.t('errors.titleLengthInvalid'));
+  }
 
   if (request.gearModuleId) {
     if (!gearModule || !gearModule.isActive) {
@@ -249,12 +254,15 @@ export function computeAvailableActions(
   }
 
   if (
-    (request.status === RequestStatus.PENDING_TECH_REVIEW ||
+    ((request.status === RequestStatus.PENDING_TECH_REVIEW ||
       request.status === RequestStatus.UNDER_ASSESSMENT) &&
-    ((request.type === RequestType.FEATURE &&
+      request.type === RequestType.FEATURE &&
       permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT)) ||
-      (request.type === RequestType.DEFECT &&
-        permissions.includes(Permission.REQUESTS_TEST)))
+    ((request.status === RequestStatus.PENDING_TECH_REVIEW ||
+      request.status === RequestStatus.UNDER_ASSESSMENT ||
+      request.status === RequestStatus.IN_QA) &&
+      request.type === RequestType.DEFECT &&
+      permissions.includes(Permission.REQUESTS_TEST))
   ) {
     actions.push(RequestAction.DECLINE_REQUEST);
   }
@@ -315,6 +323,7 @@ export function computeAvailableActions(
   if (
     request.status === RequestStatus.PENDING_UAT &&
     (isOwner ||
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT) ||
       (permissions.includes(Permission.REQUESTS_UAT) &&
         (permissions.includes(Permission.REQUESTS_READ_ALL) ||
           assignedDepartmentIds.includes(request.departmentId) ||

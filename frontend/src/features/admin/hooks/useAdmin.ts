@@ -22,15 +22,26 @@ import type {
     UpdateUserBody,
 } from '../types/Admin';
 
+type PaginatedUsersResponse = {
+    items: AdminUser[];
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+};
+
 export function useUsers(params: QueryUsersParams = {}, enabled = true) {
-    const query = useGet<AdminUser[]>(adminRoutes.api.users(), {
+    const query = useGet<PaginatedUsersResponse>(adminRoutes.api.users(), {
         keys: ['admin', 'users', JSON.stringify(params)],
         queryParams: params,
         enabled,
     });
     return {
         ...query,
-        users: query.response ?? [],
+        users: query.response?.items ?? [],
+        meta: query.response?.meta ?? null,
     };
 }
 

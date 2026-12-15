@@ -14,7 +14,7 @@ describe('UsersService (US-006 & US-007)', () => {
     getPermissionsMapForRoles: ReturnType<typeof vi.fn>;
   };
   let usersRepository: {
-    findMany: ReturnType<typeof vi.fn>;
+    findManyPaginated: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findBasicById: ReturnType<typeof vi.fn>;
     findDepartmentById: ReturnType<typeof vi.fn>;
@@ -25,7 +25,7 @@ describe('UsersService (US-006 & US-007)', () => {
 
   beforeEach(() => {
     usersRepository = {
-      findMany: vi.fn(),
+      findManyPaginated: vi.fn(),
       findById: vi.fn(),
       findBasicById: vi.fn(),
       findDepartmentById: vi.fn(),
@@ -57,24 +57,28 @@ describe('UsersService (US-006 & US-007)', () => {
   });
 
   it('lists users with search and department filter and attaches role permissions', async () => {
-    usersRepository.findMany.mockResolvedValue([
-      {
-        id: 'u-1',
-        name: 'Ahmed',
-        email: 'ahmed@yourparts.com',
-        role: Role.REQUESTER,
-        isVerified: true,
-        isActive: true,
-      },
-    ]);
+    usersRepository.findManyPaginated.mockResolvedValue({
+      items: [
+        {
+          id: 'u-1',
+          name: 'Ahmed',
+          email: 'ahmed@yourparts.com',
+          role: Role.REQUESTER,
+          isVerified: true,
+          isActive: true,
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
 
     const result = await service.findAll({
       search: 'ahmed',
       departmentId: 'dept-1',
     });
 
-    expect(usersRepository.findMany).toHaveBeenCalledOnce();
-    expect(result[0].permissions).toContain(Permission.REQUESTS_CREATE);
+    expect(usersRepository.findManyPaginated).toHaveBeenCalledOnce();
+    expect(result.items[0].permissions).toContain(Permission.REQUESTS_CREATE);
+    expect(result.meta).toEqual({ total: 1, page: 1, limit: 20, totalPages: 1 });
   });
 
   it('throws NotFoundException when user does not exist', async () => {

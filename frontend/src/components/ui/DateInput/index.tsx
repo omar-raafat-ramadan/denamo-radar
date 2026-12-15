@@ -56,9 +56,10 @@ export function DateInput({
     const [month, setMonth] = React.useState<Date | undefined>(date);
     const [selectedTime, setSelectedTime] = React.useState<Date | undefined>(date ? new Date(date) : undefined);
 
+    const dateTimestamp = date?.getTime();
     React.useEffect(() => {
-        setSelectedTime(date ? new Date(date) : undefined);
-    }, [date?.getTime()]);
+        setSelectedTime(dateTimestamp !== undefined ? new Date(dateTimestamp) : undefined);
+    }, [dateTimestamp]);
 
     React.useEffect(() => {
         if (disabled) {
@@ -91,21 +92,17 @@ export function DateInput({
         return dayjs(baseDate).hour(hours).minute(minutes).second(0).millisecond(0).toDate();
     }
 
-    const calendarDisabled = React.useMemo(() => {
-        if (minDate && maxDate) {
-            return {
-                before: dayjs(minDate).startOf('day').toDate(),
-                after: dayjs(maxDate).endOf('day').toDate(),
-            } as const;
-        }
-        if (minDate) {
-            return { before: dayjs(minDate).startOf('day').toDate() } as const;
-        }
-        if (maxDate) {
-            return { after: dayjs(maxDate).endOf('day').toDate() } as const;
-        }
-        return undefined;
-    }, [minDate, maxDate]);
+    const calendarDisabled =
+        minDate && maxDate
+            ? ({
+                  before: dayjs(minDate).startOf('day').toDate(),
+                  after: dayjs(maxDate).endOf('day').toDate(),
+              } as const)
+            : minDate
+              ? ({ before: dayjs(minDate).startOf('day').toDate() } as const)
+              : maxDate
+                ? ({ after: dayjs(maxDate).endOf('day').toDate() } as const)
+                : undefined;
 
     const calendarEndMonth = maxDate ? dayjs(maxDate).toDate() : undefined;
     const calendarStartMonth = minDate ? dayjs(minDate).toDate() : undefined;

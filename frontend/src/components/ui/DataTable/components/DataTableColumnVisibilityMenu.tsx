@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 
 import type { Table, Column as TableColumn } from '@tanstack/react-table';
 import { Check, SlidersVertical } from 'lucide-react';
@@ -22,7 +22,7 @@ export default function DataTableColumnVisibilityMenu<TData>({
     // ----------------------------------------------------------------------------------------------------
     // MARK: States and Constants
     // ----------------------------------------------------------------------------------------------------
-    const columns = useMemo(() => table.getAllColumns().filter((column) => column.getCanHide()), [table]);
+    const columns = table.getAllColumns().filter((column) => column.getCanHide());
 
     const [visibleColumns, setVisibleColumns] = useState<TableColumn<TData>[]>(columns.filter((column) => column.getIsVisible()));
 

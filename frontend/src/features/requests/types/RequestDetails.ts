@@ -29,6 +29,25 @@ export type RequestDecisionReason = {
     type: ReasonType;
 };
 
+export type RequestQaResult = {
+    id: string;
+    status: 'PASSED' | 'FAILED';
+    acceptanceCriteriaVerified: boolean;
+    regressionTestingCompleted: boolean;
+    notes: string | null;
+    failureDetails: string | null;
+    testedBy: RequestPerson;
+    createdAt: string;
+};
+
+export type RequestUatResult = {
+    id: string;
+    status: 'APPROVED' | 'REJECTED';
+    feedback: string | null;
+    decidedBy: RequestPerson;
+    createdAt: string;
+};
+
 export type RequestDetails = Request & {
     requesterId: string;
     departmentId: string;
@@ -107,13 +126,25 @@ export type RequestDetails = Request & {
     codeReviewNotes: string | null;
     developmentCompletedAt: string | null;
 
-    // Decision & Release
+    // Decision, Verification & Release
     decisionReason: RequestDecisionReason | null;
     decisionComment: string | null;
+    uatApprovedBy?: RequestPerson | null;
+    uatApprovedAt?: string | null;
+    releaseApprovedBy?: RequestPerson | null;
+    releaseApprovedAt?: string | null;
+    releaseApprovalNotes?: string | null;
+    releasedBy?: RequestPerson | null;
     releaseVersion: string | null;
     releaseNotes: string | null;
     releasedAt: string | null;
     releaseInfo: RequestReleaseInfo | null;
+    productionVerified?: boolean;
+    productionVerificationNotes?: string | null;
+    closedBy?: RequestPerson | null;
+    closedAt?: string | null;
+    qaResults?: RequestQaResult[];
+    uatResults?: RequestUatResult[];
 
     attachments: RequestAttachment[];
     availableActions: RequestAction[];

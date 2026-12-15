@@ -3,7 +3,7 @@
 import type { JSX } from 'react';
 
 import dayjs from 'dayjs';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, History } from 'lucide-react';
 
 import { appConfig } from '@/config/appConfig';
 
@@ -11,12 +11,13 @@ import useFetchRequestHistory from '../../hooks/useFetchRequestHistory';
 import type { RequestDetails } from '../../types/RequestDetails';
 import { RequestStatusBadge } from '../RequestBadges';
 
+import RequestDetailsSection from './RequestDetailsSection';
+
 export default function RequestDecisionHistory({ request }: { request: RequestDetails }): JSX.Element | null {
     const { history, isLoading } = useFetchRequestHistory(request.id);
 
     return (
-        <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
-            <h2 className="mb-3 text-sm font-bold">Activity &amp; Status History</h2>
+        <RequestDetailsSection title="Activity & Status History" icon={History}>
 
             {isLoading ? (
                 <p className="text-xs text-muted-foreground">Loading history…</p>
@@ -49,6 +50,6 @@ export default function RequestDecisionHistory({ request }: { request: RequestDe
                     ))}
                 </ol>
             )}
-        </section>
+        </RequestDetailsSection>
     );
 }

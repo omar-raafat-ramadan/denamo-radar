@@ -1,6 +1,6 @@
 'use client';
 
-import { type ChangeEvent, type ClipboardEvent, type JSX, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { type ChangeEvent, type ClipboardEvent, type JSX, type KeyboardEvent, useEffect, useRef, useState } from 'react';
 
 import dayjs from 'dayjs';
 import 'dayjs/locale/ar';
@@ -186,7 +186,7 @@ export function TimeInput({
     const listRef = useRef<HTMLDivElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const period = getPeriodFromDate(value);
-    const timeSlots = useMemo(() => generateTimeSlotsForPeriod(period, interval), [period, interval]);
+    const timeSlots = generateTimeSlotsForPeriod(period, interval);
     const resolvedPlaceholder = placeholder ?? 'hh:mm';
     const periodOptions: Array<{ id: TimePeriod; title: string }> = [
         { id: 'AM', title: 'AM' },

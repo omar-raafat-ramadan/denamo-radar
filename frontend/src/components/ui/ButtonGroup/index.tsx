@@ -46,7 +46,6 @@ function ButtonGroupText({
 }: React.ComponentProps<'div'> & {
     asChild?: boolean;
 }): JSX.Element {
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'div';
 
     return (

@@ -100,7 +100,7 @@ export class AuthRepository {
   }
 
   createUserWithVerificationToken(data: {
-    name?: string | null;
+    name?: string;
     email: string;
     departmentId: string;
     token: string;
@@ -108,7 +108,7 @@ export class AuthRepository {
   }) {
     return this.prisma.user.create({
       data: {
-        name: data.name ?? null,
+        ...(data.name ? { name: data.name } : {}),
         email: data.email,
         departmentId: data.departmentId,
         isVerified: false,

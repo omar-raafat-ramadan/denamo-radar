@@ -50,7 +50,7 @@ export class AuthService {
     const { token, expiresAt } = this.tokenService.generateVerificationToken();
 
     const user = await this.authRepository.createUserWithVerificationToken({
-      name: dto.name?.trim() || null,
+      name: dto.name.trim(),
       email,
       departmentId: department.id,
       token,
@@ -68,7 +68,7 @@ export class AuthService {
       message: this.i18n.t('messages.registerSuccess'),
       user: {
         id: user.id,
-        name: dto.name,
+        name: user.name ?? dto.name.trim(),
         email: user.email,
         role: user.role,
         isVerified: user.isVerified,
@@ -205,14 +205,20 @@ export class AuthService {
     if (!user)
       throw new UnauthorizedException(this.i18n.t('errors.userNotFound'));
 
+    const permissions =
+      typeof this.permissionsService.getPermissionsForUser === 'function'
+        ? await this.permissionsService.getPermissionsForUser(
+            user.id,
+            user.role,
+          )
+        : await this.permissionsService.getPermissionsForRole(user.role);
+
     return {
       id: user.id,
       name: user.name,
       email: user.email,
       role: user.role,
-      permissions: await this.permissionsService.getPermissionsForRole(
-        user.role,
-      ),
+      permissions,
       isVerified: user.isVerified,
       isActive: user.isActive,
       department: {

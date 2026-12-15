@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/Button';
 import Skeleton from '@/components/ui/Skeleton';
 import StateView from '@/components/ui/StateView';
 import { cn } from '@/components/utils';
+import { Permission } from '@/modules/auth/enums/Permission';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
 import { reasonTypeOptions, reasonTypes } from '../constants/reasonOptions';
 import useFetchReasons from '../hooks/useFetchReasons';
@@ -23,6 +25,8 @@ export default function RejectionReasons(): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
+    const { hasPermission } = usePermission();
+    const canManage = hasPermission(Permission.MASTER_DATA_MANAGE);
     const { reasons, showLoader, isError, refetch } = useFetchReasons();
     const [target, setTarget] = useState<ReasonDialogTarget | null>(null);
 
@@ -68,9 +72,11 @@ export default function RejectionReasons(): JSX.Element {
                                         {option.usedWhen} Owned by {option.owner}.
                                     </p>
                                 </div>
-                                <Button variant="outline" size="sm" onClick={() => setTarget({ reason: null, type })}>
-                                    <Plus /> Add
-                                </Button>
+                                {canManage && (
+                                    <Button variant="outline" size="sm" onClick={() => setTarget({ reason: null, type })}>
+                                        <Plus /> Add
+                                    </Button>
+                                )}
                             </div>
 
                             {showLoader ? (
@@ -107,9 +113,11 @@ export default function RejectionReasons(): JSX.Element {
                 title="Rejection Reasons"
                 description="The reasons offered when a request is rejected or declined. Inactive reasons are hidden from forms but stay on past decisions."
                 action={
-                    <Button onClick={() => setTarget({ reason: null, type: 'hod_rejection' })}>
-                        <Plus /> Add reason
-                    </Button>
+                    canManage ? (
+                        <Button onClick={() => setTarget({ reason: null, type: 'hod_rejection' })}>
+                            <Plus /> Add reason
+                        </Button>
+                    ) : undefined
                 }
             />
 

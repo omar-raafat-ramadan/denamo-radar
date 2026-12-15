@@ -42,23 +42,26 @@ export const requestStatusOptions: Record<RequestStatus, { label: string; tone: 
     APPROVED_FOR_PLANNING: { label: 'Approved for Planning', tone: 'sky' },
     PLANNED: { label: 'Planned', tone: 'blue' },
     IN_PROGRESS: { label: 'In Progress', tone: 'blue' },
-    IN_QA: { label: 'In QA', tone: 'violet' },
+    IN_QA: { label: 'Testing', tone: 'violet' },
     PENDING_UAT: { label: 'Pending UAT', tone: 'amber' },
     READY_FOR_RELEASE: { label: 'Ready for Release', tone: 'sky' },
     PENDING_RELEASE_APPROVAL: { label: 'Pending Release Approval', tone: 'amber' },
     RELEASED: { label: 'Released', tone: 'green' },
     CLOSED: { label: 'Closed', tone: 'green' },
-    HOD_REJECTED: { label: 'HOD Rejected', tone: 'red' },
+    HOD_REJECTED: { label: 'HOD Rejection', tone: 'red' },
     FEATURE_DECLINED: { label: 'Feature Declined', tone: 'red' },
     DEFECT_DECLINED: { label: 'Defect Declined', tone: 'red' },
     DEFERRED: { label: 'Deferred', tone: 'neutral' },
 };
 
-export const businessImpactOptions: Record<BusinessImpact, { label: string; tone: Tone; level: number }> = {
-    CRITICAL: { label: 'Critical', tone: 'red', level: 4 },
-    HIGH: { label: 'High', tone: 'orange', level: 3 },
-    MEDIUM: { label: 'Medium', tone: 'amber', level: 2 },
-    LOW: { label: 'Low', tone: 'neutral', level: 1 },
+export const businessImpactOptions: Record<
+    BusinessImpact,
+    { label: string; description: string; tone: Tone; level: number }
+> = {
+    CRITICAL: { label: 'Critical', description: 'Critical — operations blocked.', tone: 'red', level: 4 },
+    HIGH: { label: 'High', description: 'High — major disruption.', tone: 'orange', level: 3 },
+    MEDIUM: { label: 'Medium', description: 'Medium — partial impact/workaround.', tone: 'amber', level: 2 },
+    LOW: { label: 'Low', description: 'Low — minor issue/improvement', tone: 'neutral', level: 1 },
 };
 
 export const technicalSeverityOptions: Record<TechnicalSeverity, { label: string; tone: Tone; level: number }> = {

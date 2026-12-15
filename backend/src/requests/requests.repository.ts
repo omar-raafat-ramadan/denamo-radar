@@ -38,6 +38,7 @@ export const REQUEST_LIST_SELECT = {
   currentOwner: { select: USER_SUMMARY_SELECT },
   _count: { select: { attachments: true } },
   hodApprovedAt: true,
+  releaseApprovedAt: true,
   submittedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -306,11 +307,25 @@ export class RequestsRepository {
       .findMany({
         where: {
           isActive: true,
-          role: { in: [Role.TECH_HOD, Role.ENGINEERING_MANAGER] },
+          role: {
+            in: [Role.PRODUCT_OWNER, Role.TECH_HOD, Role.ENGINEERING_MANAGER],
+          },
         },
         select: { email: true },
       })
       .then((users) => users.map((u) => u.email));
+  }
+
+  findUserIdsByRoles(roles: Role[]) {
+    return this.prisma.user
+      .findMany({
+        where: {
+          isActive: true,
+          role: { in: roles },
+        },
+        select: { id: true },
+      })
+      .then((users) => users.map((u) => u.id));
   }
 
   findActiveDeveloperById(id: string) {
@@ -374,6 +389,7 @@ export class RequestsRepository {
     status: RequestStatus,
     currentOwnerId: string | null,
     history: RequestHistoryInput,
+    approvingHodId?: string | null,
   ) {
     return this.prisma.$transaction(async (tx) => {
       const trackingId = await this.nextTrackingId(tx, type);
@@ -384,6 +400,7 @@ export class RequestsRepository {
           trackingId,
           status,
           currentOwnerId,
+          ...(approvingHodId !== undefined ? { approvingHodId } : {}),
           submittedAt: new Date(),
         },
         select: REQUEST_DETAIL_SELECT,
@@ -540,6 +557,17 @@ export class RequestsRepository {
     return this.prisma.request.findUnique({
       where: { id },
       include: {
+        requester: {
+          select: { id: true, email: true },
+        },
+        department: {
+          select: {
+            id: true,
+            name: true,
+            hodId: true,
+            hod: { select: { id: true, email: true } },
+          },
+        },
         gearModule: {
           select: { id: true, name: true, isOther: true, isActive: true },
         },

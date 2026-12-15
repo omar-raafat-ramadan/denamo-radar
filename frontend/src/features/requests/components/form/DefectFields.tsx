@@ -12,6 +12,7 @@ import Select from '@/components/forms/Select';
 import TextArea from '@/components/forms/TextArea';
 import TextInput from '@/components/forms/TextInput';
 import FormSection from '@/components/ui/FormSection';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import {
     affectedUsersOptions,
@@ -31,46 +32,53 @@ type DefectFieldsProps = {
 };
 
 export default function DefectFields({ form, requestId, existingAttachments = [] }: DefectFieldsProps): JSX.Element {
+    const { t } = useLocale();
     const workaroundAvailable = useWatch({ control: form.control, name: 'workaroundAvailable' });
+
+    const localizedWorkaroundOptions = workaroundOptions.map((opt) => ({
+        value: opt.value,
+        label:
+            opt.value === 'yes' ? t.common.yes : opt.value === 'no' ? t.common.no : t.common.notSure,
+    }));
 
     return (
         <FormSection
             icon={Bug}
             tone="red"
-            title="Defect details"
-            description="Help the Technology team reproduce and fix the issue quickly."
+            title={t.form.defectSectionTitle}
+            description={t.form.defectSectionDesc}
         >
             <TextInput
                 form={form}
                 name="affectedScreen"
-                label="Affected screen / function"
+                label={t.form.affectedScreenLabel}
                 type="text"
-                placeholder="e.g. Sales Orders > Create SO > Confirm"
+                placeholder={t.form.affectedScreenPlaceholder}
                 isRequired
             />
             <TextArea
                 form={form}
                 name="stepsToReproduce"
-                label="Steps to reproduce"
+                label={t.form.stepsToReproduceLabel}
                 rows={4}
-                placeholder={'1. Open Sales Orders\n2. Create a new SO\n3. Click Confirm\n4. Observe what happens'}
+                placeholder={t.form.stepsToReproducePlaceholder}
                 isRequired
             />
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <TextArea
                     form={form}
                     name="actualResult"
-                    label="Actual result"
+                    label={t.form.actualResultLabel}
                     rows={3}
-                    placeholder="The screen keeps loading and the sales order is not created."
+                    placeholder={t.form.actualResultPlaceholder}
                     isRequired
                 />
                 <TextArea
                     form={form}
                     name="expectedResult"
-                    label="Expected result"
+                    label={t.form.expectedResultLabel}
                     rows={3}
-                    placeholder="The sales order is created and shows an SO number."
+                    placeholder={t.form.expectedResultPlaceholder}
                     isRequired
                 />
             </div>
@@ -78,8 +86,8 @@ export default function DefectFields({ form, requestId, existingAttachments = []
                 <Select
                     form={form}
                     name="issueFrequency"
-                    label="Issue frequency"
-                    placeholder="Select frequency"
+                    label={t.form.issueFrequencyLabel}
+                    placeholder={t.form.issueFrequencyPlaceholder}
                     emptyMessage="No options"
                     options={issueFrequencyOptions}
                     idKey="value"
@@ -89,8 +97,8 @@ export default function DefectFields({ form, requestId, existingAttachments = []
                 <Select
                     form={form}
                     name="whoIsAffected"
-                    label="Who is affected?"
-                    placeholder="Select affected users"
+                    label={t.form.whoIsAffectedLabel}
+                    placeholder={t.form.whoIsAffectedPlaceholder}
                     emptyMessage="No options"
                     options={affectedUsersOptions}
                     idKey="value"
@@ -100,8 +108,8 @@ export default function DefectFields({ form, requestId, existingAttachments = []
                 <Select
                     form={form}
                     name="deviceBrowser"
-                    label="Device / browser"
-                    placeholder="Select device or browser"
+                    label={t.form.deviceBrowserLabel}
+                    placeholder={t.form.deviceBrowserPlaceholder}
                     emptyMessage="No options"
                     options={deviceBrowserOptions}
                     idKey="value"
@@ -110,14 +118,20 @@ export default function DefectFields({ form, requestId, existingAttachments = []
                 />
             </div>
 
-            <RadioCards form={form} name="workaroundAvailable" label="Workaround available?" options={workaroundOptions} variant="pill" />
+            <RadioCards
+                form={form}
+                name="workaroundAvailable"
+                label={t.form.workaroundLabel}
+                options={localizedWorkaroundOptions}
+                variant="pill"
+            />
             {workaroundAvailable === 'yes' && (
                 <TextArea
                     form={form}
                     name="workaroundDescription"
-                    label="Workaround description"
+                    label={t.form.workaroundDescLabel}
                     rows={3}
-                    placeholder="How are you getting around the issue for now?"
+                    placeholder={t.form.workaroundDescPlaceholder}
                     isRequired
                 />
             )}
@@ -131,14 +145,20 @@ export default function DefectFields({ form, requestId, existingAttachments = []
             <FileUpload
                 form={form}
                 name="evidence"
-                label="Evidence: screenshot or video"
-                title="Upload a screenshot or screen recording"
-                description="Attach at least one image or short video showing the issue (PNG, JPG, WEBP, MP4, MOV; max 5 files, 100 MB each)."
+                label={t.form.evidenceLabel}
+                title={t.form.evidenceTitle}
+                description={t.form.evidenceHint}
                 rules={evidenceUploadRules}
                 isRequired={existingAttachments.length === 0}
             />
 
-            <TextArea form={form} name="additionalNotes" label="Additional notes" rows={3} placeholder="Anything else that might help us investigate?" />
+            <TextArea
+                form={form}
+                name="additionalNotes"
+                label={t.form.additionalNotesLabel}
+                rows={3}
+                placeholder={t.form.additionalNotesPlaceholder}
+            />
         </FormSection>
     );
 }

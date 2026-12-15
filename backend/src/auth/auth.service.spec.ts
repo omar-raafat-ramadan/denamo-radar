@@ -118,6 +118,15 @@ describe('AuthService (Epic 01 — Authentication)', () => {
       });
 
       expect(result.user.email).toBe('employee@yourparts.com');
+      expect(
+        authRepository.createUserWithVerificationToken,
+      ).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'Employee',
+          email: 'employee@yourparts.com',
+          departmentId: 'dept-1',
+        }),
+      );
       expect(tokenService.generateVerificationToken).toHaveBeenCalledOnce();
       expect(mailService.sendVerificationEmail).toHaveBeenCalledWith(
         'employee@yourparts.com',

@@ -1,8 +1,11 @@
+'use client';
+
 import type { JSX } from 'react';
 
 import IconLabel from '@/components/ui/IconLabel';
 import LevelBadge from '@/components/ui/LevelBadge';
 import StatusBadge from '@/components/ui/StatusBadge';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import {
     businessImpactOptions,
@@ -20,45 +23,51 @@ import type {
 } from '../types/Request';
 
 export function RequestStatusBadge({ status }: { status: RequestStatus }): JSX.Element {
+    const { t } = useLocale();
     const opt = requestStatusOptions[status] ?? { label: status.replace(/_/g, ' '), tone: 'neutral' as const };
-    return <StatusBadge tone={opt.tone}>{opt.label}</StatusBadge>;
+    const label = t.statuses[status] ?? opt.label;
+    return <StatusBadge tone={opt.tone}>{label}</StatusBadge>;
 }
 
 export function BusinessImpactBadge({ impact }: { impact: BusinessImpact | null | undefined }): JSX.Element {
+    const { t } = useLocale();
     if (!impact) return <span className="text-xs text-muted-foreground">—</span>;
-    const { label, tone, level } = businessImpactOptions[impact];
+    const { tone, level } = businessImpactOptions[impact];
     return (
         <LevelBadge tone={tone} level={level}>
-            {label}
+            {t.impactsShort[impact]}
         </LevelBadge>
     );
 }
 
 export function TechnicalSeverityBadge({ severity }: { severity: TechnicalSeverity | null | undefined }): JSX.Element {
+    const { t } = useLocale();
     if (!severity) return <span className="text-xs text-muted-foreground">—</span>;
-    const { label, tone, level } = technicalSeverityOptions[severity];
+    const { tone, level } = technicalSeverityOptions[severity];
     return (
         <LevelBadge tone={tone} level={level}>
-            {label}
+            {t.impactsShort[severity]}
         </LevelBadge>
     );
 }
 
 export function RequestPriorityBadge({ priority }: { priority: RequestPriority | null | undefined }): JSX.Element {
+    const { t } = useLocale();
     if (!priority) return <span className="text-xs text-muted-foreground">—</span>;
-    const { label, tone, level } = requestPriorityOptions[priority];
+    const { tone, level } = requestPriorityOptions[priority];
     return (
         <LevelBadge tone={tone} level={level}>
-            {label}
+            {t.impactsShort[priority]}
         </LevelBadge>
     );
 }
 
 export function RequestTypeLabel({ type }: { type: RequestType }): JSX.Element {
-    const { label, icon, tone } = requestTypeOptions[type];
+    const { t } = useLocale();
+    const { icon, tone } = requestTypeOptions[type];
     return (
         <IconLabel icon={icon} tone={tone}>
-            {label}
+            {t.types[type].label}
         </IconLabel>
     );
 }

@@ -64,7 +64,7 @@ export function buildRequestFormSchema({ existingAttachmentCount = 0, gearModule
             issueFrequency: z.string().trim().max(100),
             whoIsAffected: z.string().trim().max(250),
             deviceBrowser: z.string().trim().max(250),
-            workaroundAvailable: z.enum(['yes', 'no']).optional(),
+            workaroundAvailable: z.enum(['yes', 'no', 'not_sure']).optional(),
             workaroundDescription: z.string().trim().max(2000),
             evidence: z.array(z.instanceof(File)),
 

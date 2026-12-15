@@ -19,9 +19,13 @@ export class PermissionPolicy {
   ): Promise<boolean> {
     if (!user) return false;
 
-    const granted = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const granted =
+      typeof this.permissionsService.getPermissionsForUser === 'function'
+        ? await this.permissionsService.getPermissionsForUser(
+            user.id,
+            user.role,
+          )
+        : await this.permissionsService.getPermissionsForRole(user.role);
     return granted.includes(permission);
   }
 }

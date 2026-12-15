@@ -7,7 +7,7 @@ import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
 import type { AdminDepartment } from '@/features/admin/types/Admin';
 import { usersQueryKey } from '@/features/users/routes/usersRoutes';
 
-import { departmentsQueryKey, departmentsRoutes } from '../routes/departmentsRoutes';
+import { departmentDetailsQueryKey, departmentsQueryKey, departmentsRoutes } from '../routes/departmentsRoutes';
 import type { DepartmentRequestBody } from '../types/Department';
 
 type UseSaveDepartmentReturn = {
@@ -39,6 +39,9 @@ export default function useSaveDepartment(departmentId: string | null): UseSaveD
         },
         onSuccess: ({ name }) => {
             void queryClient.invalidateQueries({ queryKey: departmentsQueryKey });
+            if (departmentId) {
+                void queryClient.invalidateQueries({ queryKey: departmentDetailsQueryKey(departmentId) });
+            }
             void queryClient.invalidateQueries({ queryKey: usersQueryKey });
             void queryClient.invalidateQueries({ queryKey: ['admin', 'departments'] });
             toast.success(departmentId ? `${name} updated` : `${name} created`);

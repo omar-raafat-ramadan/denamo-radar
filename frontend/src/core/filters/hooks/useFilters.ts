@@ -1,7 +1,5 @@
 'use client';
 
-import { useCallback, useMemo } from 'react';
-
 import dayjs from 'dayjs';
 import { useSearchParams } from 'next/navigation';
 
@@ -87,95 +85,76 @@ export default function useFilters<S extends FilterSchema>({
         return namespace ? `${namespace}_${key}` : key;
     }
 
-    const ui = useMemo(
-        () =>
-            Object.fromEntries(
-                Object.entries(schema).map(([name, entry]) => [name, { key: addNamespace(entry.key), defaultValue: entry.defaultValue }])
-            ) as UseFiltersReturn<S>['ui'],
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [schema, namespace]
-    );
+    const ui = Object.fromEntries(
+        Object.entries(schema).map(([name, entry]) => [name, { key: addNamespace(entry.key), defaultValue: entry.defaultValue }])
+    ) as UseFiltersReturn<S>['ui'];
 
     const pageEntry = Object.entries(schema).find(([, entry]) => entry.key === 'page' || entry.key.endsWith('_page'));
     const pageKey = pageEntry ? addNamespace(pageEntry[1].key) : null;
 
-    const get = useCallback(
-        <K extends keyof S>(k: K): string | null => {
-            const entry = schema[k];
-            if (!entry) return null;
+    function get<K extends keyof S>(k: K): string | null {
+        const entry = schema[k];
+        if (!entry) return null;
 
-            if (overrides && k in overrides && overrides[k] !== undefined) {
-                const override = overrides[k];
-                if (Array.isArray(override)) return override.join(',');
-                if (override == null) return null;
-                return String(override);
-            }
+        if (overrides && k in overrides && overrides[k] !== undefined) {
+            const override = overrides[k];
+            if (Array.isArray(override)) return override.join(',');
+            if (override == null) return null;
+            return String(override);
+        }
 
-            const namespacedKey = addNamespace(entry.key);
-            return searchParams.get(namespacedKey) ?? (entry.defaultValue != null ? String(entry.defaultValue) : null);
-        },
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [schema, overrides, searchParams, namespace]
-    );
+        const namespacedKey = addNamespace(entry.key);
+        return searchParams.get(namespacedKey) ?? (entry.defaultValue != null ? String(entry.defaultValue) : null);
+    }
 
-    const set = useCallback(
-        <K extends keyof S>(k: K, v: string | null | undefined): void => {
-            const entry = schema[k];
-            if (!entry) return;
+    function set<K extends keyof S>(k: K, v: string | null | undefined): void {
+        const entry = schema[k];
+        if (!entry) return;
 
-            const namespacedKey = addNamespace(entry.key);
-            const next: Record<string, string> = Object.fromEntries(searchParams.entries());
+        const namespacedKey = addNamespace(entry.key);
+        const next: Record<string, string> = Object.fromEntries(searchParams.entries());
 
-            const defaultValue = entry.defaultValue != null ? String(entry.defaultValue) : null;
-            if (v == null || v === '' || (clearOnDefault && v === defaultValue)) {
-                next[namespacedKey] = '';
-            } else {
-                next[namespacedKey] = v;
-            }
+        const defaultValue = entry.defaultValue != null ? String(entry.defaultValue) : null;
+        if (v == null || v === '' || (clearOnDefault && v === defaultValue)) {
+            next[namespacedKey] = '';
+        } else {
+            next[namespacedKey] = v;
+        }
 
-            if (autoResetPage && pageKey && namespacedKey !== pageKey) {
-                next[pageKey] = '';
-            }
+        if (autoResetPage && pageKey && namespacedKey !== pageKey) {
+            next[pageKey] = '';
+        }
 
-            updateQueryParams(next);
-        },
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [schema, searchParams, updateQueryParams, clearOnDefault, autoResetPage, pageKey, namespace]
-    );
+        updateQueryParams(next);
+    }
 
-    const clear = useCallback(
-        <K extends keyof S>(k: K): void => {
-            set(k, null);
-        },
-        [set]
-    );
+    function clear<K extends keyof S>(k: K): void {
+        set(k, null);
+    }
 
-    const resetAll = useCallback(() => {
+    function resetAll(): void {
         const next: Record<string, string> = Object.fromEntries(searchParams.entries());
         Object.values(ui).forEach((entry) => {
             next[entry.key] = '';
         });
         updateQueryParams(next);
-    }, [searchParams, ui, updateQueryParams]);
+    }
 
-    const resetPage = useCallback(() => {
+    function resetPage(): void {
         if (!pageKey) return;
         const next: Record<string, string> = Object.fromEntries(searchParams.entries());
         next[pageKey] = '';
         updateQueryParams(next);
-    }, [pageKey, searchParams, updateQueryParams]);
+    }
 
-    const dirtyKeys = useMemo(() => {
-        return Object.keys(schema).filter((name) => {
-            const entry = schema[name];
-            const current = searchParams.get(addNamespace(entry.key));
-            const defaultValue = entry.defaultValue != null ? String(entry.defaultValue) : null;
-            return current != null && current !== defaultValue;
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [schema, searchParams, namespace]);
+    const dirtyKeys = Object.keys(schema).filter((name) => {
+        const entry = schema[name];
+        const current = searchParams.get(addNamespace(entry.key));
+        const defaultValue = entry.defaultValue != null ? String(entry.defaultValue) : null;
+        return current != null && current !== defaultValue;
+    });
 
-    const toApiParams = useCallback(() => {
+    function toApiParams(): Record<string, unknown> {
         const params: Record<string, unknown> = {};
         Object.keys(schema).forEach((name) => {
             const value = get(name as keyof S);
@@ -184,31 +163,25 @@ export default function useFilters<S extends FilterSchema>({
             }
         });
         return params;
-    }, [get, schema]);
+    }
 
-    const buildQueries = useCallback(() => {
+    function buildQueries(): { uiParams: Record<keyof S, string | null>; apiParams: Record<string, unknown> } {
         const uiParams = Object.fromEntries(Object.keys(schema).map((name) => [name, get(name as keyof S)])) as Record<
             keyof S,
             string | null
         >;
         return { uiParams, apiParams: toApiParams() };
-    }, [get, schema, toApiParams]);
+    }
 
-    const getMulti = useCallback(
-        <K extends keyof S>(k: K): Array<string | number> => {
-            const raw = get(k);
-            if (!raw) return [];
-            return raw.split(',').filter(Boolean);
-        },
-        [get]
-    );
+    function getMulti<K extends keyof S>(k: K): Array<string | number> {
+        const raw = get(k);
+        if (!raw) return [];
+        return raw.split(',').filter(Boolean);
+    }
 
-    const setMulti = useCallback(
-        <K extends keyof S>(k: K, values: Array<string | number>): void => {
-            set(k, values.length ? values.join(',') : null);
-        },
-        [set]
-    );
+    function setMulti<K extends keyof S>(k: K, values: Array<string | number>): void {
+        set(k, values.length ? values.join(',') : null);
+    }
 
     return {
         ui,

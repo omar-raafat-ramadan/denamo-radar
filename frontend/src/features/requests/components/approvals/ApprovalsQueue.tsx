@@ -20,6 +20,7 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import UserChip from '@/components/ui/UserChip';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import useFetchApprovalQueue from '../../hooks/useFetchApprovalQueue';
 import { requestsRoutes } from '../../routes/requestsRoutes';
@@ -35,6 +36,7 @@ const columns = ['Tracking ID', 'Request Title', 'Type', 'Business Impact', 'Req
 
 export default function ApprovalsQueue(): JSX.Element {
     const router = useRouter();
+    const { t } = useLocale();
     const { requests, showLoader, isError, refetch } = useFetchApprovalQueue();
     const [target, setTarget] = useState<ApprovalDecisionTarget | null>(null);
 
@@ -65,8 +67,8 @@ export default function ApprovalsQueue(): JSX.Element {
             return (
                 <StateView
                     icon={<ClipboardCheck />}
-                    title="You're all caught up"
-                    description="No requests are waiting for your approval right now."
+                    title={t.approvals.allCaughtUpTitle}
+                    description={t.approvals.allCaughtUpDesc}
                     className="py-20"
                 />
             );
@@ -126,14 +128,14 @@ export default function ApprovalsQueue(): JSX.Element {
                                             className="text-destructive hover:text-destructive"
                                             onClick={() => openDecision(request, 'rejected')}
                                         >
-                                            <CircleX /> Reject
+                                            <CircleX /> {t.approvals.reject}
                                         </Button>
                                         <Button
                                             size="sm"
                                             className="bg-emerald-600 text-white hover:bg-emerald-600/90 dark:bg-emerald-600"
                                             onClick={() => openDecision(request, 'approved')}
                                         >
-                                            <CircleCheck /> Approve
+                                            <CircleCheck /> {t.approvals.approve}
                                         </Button>
                                     </div>
                                 </TableCell>
@@ -148,15 +150,13 @@ export default function ApprovalsQueue(): JSX.Element {
     return (
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <header className="flex flex-col gap-1">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Approvals</h1>
-                <p className="text-sm text-pretty text-muted-foreground">
-                    Review requests from your departments and approve or reject them.
-                </p>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.approvals.title}</h1>
+                <p className="text-sm text-pretty text-muted-foreground">{t.approvals.description}</p>
             </header>
 
             <section aria-label="Pending approvals" className="min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
                 <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
-                    <h2 className="text-sm font-bold">Pending HOD approval</h2>
+                    <h2 className="text-sm font-bold">{t.approvals.pendingHeading}</h2>
                     <span className="rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-700 tabular-nums dark:text-amber-400">
                         {showLoader ? '…' : requests.length}
                     </span>

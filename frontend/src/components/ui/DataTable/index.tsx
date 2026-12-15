@@ -2,7 +2,7 @@
 'use client';
 
 import type { JSX } from 'react';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import Checkbox from '@/components/ui/Checkbox';
 import TableBody from '@/components/ui/Table/components/TableBody';
@@ -163,16 +163,12 @@ export function DataTable<TData, TValue>({
     // ----------------------------------------------------------------------------------------------------
     // MARK: Column Visibility State
     // ----------------------------------------------------------------------------------------------------
-    const defaultColumnVisibility = useMemo<VisibilityState>(
-        () =>
-            columns.reduce<VisibilityState>((acc, column) => {
-                // defaultVisible: true by default unless explicitly set to false
-                const isVisible = column.defaultVisible === undefined ? true : column.defaultVisible;
-                acc[column.id] = isVisible;
-                return acc;
-            }, {}),
-        [columns]
-    );
+    const defaultColumnVisibility: VisibilityState = columns.reduce<VisibilityState>((acc, column) => {
+        // defaultVisible: true by default unless explicitly set to false
+        const isVisible = column.defaultVisible === undefined ? true : column.defaultVisible;
+        acc[column.id] = isVisible;
+        return acc;
+    }, {});
 
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>(defaultColumnVisibility);
 
