@@ -1,0 +1,19 @@
+# Nested Gear reference — never commit
+/Denamo-Radar/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
+*.pem
+
+# Env secrets
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*

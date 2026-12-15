@@ -1,0 +1,30 @@
+'use client';
+
+import type { JSX, ReactNode } from 'react';
+
+import NextTopLoader from 'nextjs-toploader';
+import { NuqsAdapter } from 'nuqs/adapters/next/app';
+
+import Toaster from '@/components/ui/Toaster';
+import { appConfig } from '@/config/appConfig';
+import ReactQueryProvider from '@/core/http/providers/ReactQueryProvider';
+
+import { ThemeProvider } from './ThemeProvider';
+
+type AppProvidersProps = {
+    children: ReactNode;
+};
+
+export default function AppProviders({ children }: AppProvidersProps): JSX.Element {
+    return (
+        <NuqsAdapter>
+            <ThemeProvider>
+                <Toaster position="top-right" />
+                <ReactQueryProvider>
+                    <NextTopLoader color={appConfig.appearance.accentColor} showSpinner={false} height={2} />
+                    {children}
+                </ReactQueryProvider>
+            </ThemeProvider>
+        </NuqsAdapter>
+    );
+}

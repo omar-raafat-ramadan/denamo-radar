@@ -1,0 +1,48 @@
+import type { Adaptive } from '@/components/types/Adaptive';
+import type { BorderWidth } from '@/components/types/BorderWidth';
+import type { Color } from '@/components/types/Color';
+import type { FontSize } from '@/components/types/FontSize';
+import type { FontWeight } from '@/components/types/FontWeight';
+import type { IconType } from '@/components/types/IconType';
+import type { Opacity } from '@/components/types/Opacity';
+import type { Padding } from '@/components/types/Padding';
+import type { Radius } from '@/components/types/Radius';
+import type { Shadow } from '@/components/types/Shadow';
+import type { Size } from '@/components/types/Size';
+
+import type { LinkVariant } from '../../Link/types/LinkVariant';
+
+export type InfoBoxProps = {
+    title: string;
+    titleSize?: Adaptive<FontSize>;
+    titleWeight?: Adaptive<FontWeight>;
+    titleColor?: Adaptive<Color>;
+    info?: string | React.ReactNode;
+    infoColor?: Adaptive<Color>;
+    infoSize?: Adaptive<FontSize>;
+    infoWeight?: Adaptive<FontWeight>;
+    backgroundColor?: Adaptive<Color>;
+    backgroundOpacity?: Adaptive<Opacity>;
+    borderColor?: Adaptive<Color>;
+    borderRadius?: Adaptive<Radius>;
+    borderWidth?: Adaptive<BorderWidth>;
+    shadow?: Adaptive<Shadow>;
+    padding?: Adaptive<Padding>;
+    sPadding?: Adaptive<Padding>;
+    ePadding?: Adaptive<Padding>;
+    tPadding?: Adaptive<Padding>;
+    bPadding?: Adaptive<Padding>;
+    hPadding?: Adaptive<Padding>;
+    vPadding?: Adaptive<Padding>;
+    icon?: IconType;
+    iconColor?: Adaptive<Color>;
+    iconSize?: Adaptive<Size>;
+    href?: string;
+    linkVariant?: LinkVariant;
+    children?: React.ReactNode;
+    actionsView?: React.ReactNode;
+    testId?: string;
+    className?: string;
+    contentClassName?: string;
+    infoTextClassName?: string;
+};

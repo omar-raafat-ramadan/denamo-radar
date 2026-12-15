@@ -1,0 +1,150 @@
+import { cva } from 'class-variance-authority';
+
+import type { Adaptive } from '../types/Adaptive';
+import type { Padding } from '../types/Padding';
+
+export function composeStartPaddingClasses(padding: Adaptive<Padding>): string {
+    if (typeof padding === 'object') {
+        const startPaddingClasses = cva('', {
+            variants: {
+                base: {
+                    none: 'ps-0',
+                    xs: 'ps-1',
+                    sm: 'ps-2',
+                    md: 'ps-3',
+                    lg: 'ps-4',
+                    xl: 'ps-5',
+                    '2xl': 'ps-6',
+                    '3xl': 'ps-7',
+                    '4xl': 'ps-8',
+                    '5xl': 'ps-9',
+                    '6xl': 'ps-10',
+                    '7xl': 'ps-11',
+                    '8xl': 'ps-12',
+                    '9xl': 'ps-13',
+                    '10xl': 'ps-14',
+                },
+                sm: {
+                    none: 'sm:ps-0',
+                    xs: 'sm:ps-1',
+                    sm: 'sm:ps-2',
+                    md: 'sm:ps-3',
+                    lg: 'sm:ps-4',
+                    xl: 'sm:ps-5',
+                    '2xl': 'sm:ps-6',
+                    '3xl': 'sm:ps-7',
+                    '4xl': 'sm:ps-8',
+                    '5xl': 'sm:ps-9',
+                    '6xl': 'sm:ps-10',
+                    '7xl': 'sm:ps-11',
+                    '8xl': 'sm:ps-12',
+                    '9xl': 'sm:ps-13',
+                    '10xl': 'sm:ps-14',
+                },
+                md: {
+                    none: 'md:ps-0',
+                    xs: 'md:ps-1',
+                    sm: 'md:ps-2',
+                    md: 'md:ps-3',
+                    lg: 'md:ps-4',
+                    xl: 'md:ps-5',
+                    '2xl': 'md:ps-6',
+                    '3xl': 'md:ps-7',
+                    '4xl': 'md:ps-8',
+                    '5xl': 'md:ps-9',
+                    '6xl': 'md:ps-10',
+                    '7xl': 'md:ps-11',
+                    '8xl': 'md:ps-12',
+                    '9xl': 'md:ps-13',
+                    '10xl': 'md:ps-14',
+                },
+                lg: {
+                    none: 'lg:ps-0',
+                    xs: 'lg:ps-1',
+                    sm: 'lg:ps-2',
+                    md: 'lg:ps-3',
+                    lg: 'lg:ps-4',
+                    xl: 'lg:ps-5',
+                    '2xl': 'lg:ps-6',
+                    '3xl': 'lg:ps-7',
+                    '4xl': 'lg:ps-8',
+                    '5xl': 'lg:ps-9',
+                    '6xl': 'lg:ps-10',
+                    '7xl': 'lg:ps-11',
+                    '8xl': 'lg:ps-12',
+                    '9xl': 'lg:ps-13',
+                    '10xl': 'lg:ps-14',
+                },
+                xl: {
+                    none: 'xl:ps-0',
+                    xs: 'xl:ps-1',
+                    sm: 'xl:ps-2',
+                    md: 'xl:ps-3',
+                    lg: 'xl:ps-4',
+                    xl: 'xl:ps-5',
+                    '2xl': 'xl:ps-6',
+                    '3xl': 'xl:ps-7',
+                    '4xl': 'xl:ps-8',
+                    '5xl': 'xl:ps-9',
+                    '6xl': 'xl:ps-10',
+                    '7xl': 'xl:ps-11',
+                    '8xl': 'xl:ps-12',
+                    '9xl': 'xl:ps-13',
+                    '10xl': 'xl:ps-14',
+                },
+                '2xl': {
+                    none: '2xl:ps-0',
+                    xs: '2xl:ps-1',
+                    sm: '2xl:ps-2',
+                    md: '2xl:ps-3',
+                    lg: '2xl:ps-4',
+                    xl: '2xl:ps-5',
+                    '2xl': '2xl:ps-6',
+                    '3xl': '2xl:ps-7',
+                    '4xl': '2xl:ps-8',
+                    '5xl': '2xl:ps-9',
+                    '6xl': '2xl:ps-10',
+                    '7xl': '2xl:ps-11',
+                    '8xl': '2xl:ps-12',
+                    '9xl': '2xl:ps-13',
+                    '10xl': '2xl:ps-14',
+                },
+            },
+        });
+
+        return startPaddingClasses({
+            base: padding.base,
+            sm: padding.sm,
+            md: padding.md,
+            lg: padding.lg,
+            xl: padding.xl,
+            '2xl': padding['2xl'],
+        });
+    }
+
+    const startPaddingClass = cva('', {
+        variants: {
+            startPadding: {
+                none: 'ps-0',
+                xs: 'ps-1',
+                sm: 'ps-2',
+                md: 'ps-3',
+                lg: 'ps-4',
+                xl: 'ps-5',
+                '2xl': 'ps-6',
+                '3xl': 'ps-7',
+                '4xl': 'ps-8',
+                '5xl': 'ps-9',
+                '6xl': 'ps-10',
+                '7xl': 'ps-11',
+                '8xl': 'ps-12',
+                '9xl': 'ps-13',
+                '10xl': 'ps-14',
+            },
+        },
+    });
+
+    return startPaddingClass({
+        startPadding: padding,
+    });
+}
