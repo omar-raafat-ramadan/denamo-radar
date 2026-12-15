@@ -24,6 +24,9 @@ export class MailService {
     }
   }
 
+  // ------------------------------------------------------------
+  // MARK: Send Verification Email
+  // ------------------------------------------------------------
   async sendVerificationEmail(to: string, verificationLink: string): Promise<void> {
     const from = process.env.SMTP_FROM ?? 'Denamo Radar <no-reply@yourparts.com>';
 

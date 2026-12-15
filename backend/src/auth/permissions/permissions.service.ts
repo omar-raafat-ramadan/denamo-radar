@@ -32,6 +32,38 @@ export class PermissionsService {
   }
 
   // ------------------------------------------------------------
+  // MARK: Batch Effective Permissions By Roles
+  // ------------------------------------------------------------
+  // Loads permissions for a set of roles in a single DB query to avoid N+1
+  // queries when attaching permissions to user lists.
+  async getPermissionsMapForRoles(
+    roles: Role[],
+  ): Promise<Map<Role, Permission[]>> {
+    const result = new Map<Role, Permission[]>();
+    const uniqueRoles = [...new Set(roles)];
+    const dbRoles: Role[] = [];
+
+    for (const role of uniqueRoles) {
+      if (LOCKED_ROLES.includes(role)) {
+        result.set(role, Object.values(Permission));
+      } else {
+        result.set(role, []);
+        dbRoles.push(role);
+      }
+    }
+
+    if (dbRoles.length > 0) {
+      const grants =
+        await this.permissionsRepository.findGrantsForRoles(dbRoles);
+      for (const grant of grants) {
+        result.get(grant.role)?.push(grant.permission.key as Permission);
+      }
+    }
+
+    return result;
+  }
+
+  // ------------------------------------------------------------
   // MARK: Permission Catalog
   // ------------------------------------------------------------
   listPermissions() {

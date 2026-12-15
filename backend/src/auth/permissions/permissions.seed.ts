@@ -4,6 +4,9 @@ import {
   Permission,
 } from './permissions.constants.js';
 
+// ------------------------------------------------------------
+// MARK: Seed Permission Catalog
+// ------------------------------------------------------------
 // Syncs the permission catalog from code into the database. Safe to re-run:
 // new keys are added, existing rows are left untouched.
 export async function seedPermissionCatalog(prisma: PrismaClient): Promise<void> {
@@ -16,6 +19,9 @@ export async function seedPermissionCatalog(prisma: PrismaClient): Promise<void>
   }
 }
 
+// ------------------------------------------------------------
+// MARK: Seed Default Role Permissions
+// ------------------------------------------------------------
 // Grants the default permissions to each role. Uses skipDuplicates so it
 // never re-grants a permission an admin has already removed, and only adds
 // grants that are missing (for example, a newly introduced permission).

@@ -1,5 +1,8 @@
 import { PrismaClient, ReasonType } from '@prisma/client';
 
+// ------------------------------------------------------------
+// MARK: Default Reasons
+// ------------------------------------------------------------
 export interface SeedReasonInput {
   type: ReasonType;
   label: string;
@@ -25,6 +28,9 @@ export const DEFAULT_REASONS: readonly SeedReasonInput[] = [
   { type: ReasonType.DEFECT_DECLINE, label: 'Invalid or incomplete reproduction steps' },
 ] as const;
 
+// ------------------------------------------------------------
+// MARK: Seed Reasons
+// ------------------------------------------------------------
 export async function seedReasons(prisma: PrismaClient): Promise<void> {
   for (const reason of DEFAULT_REASONS) {
     await prisma.reason.upsert({

@@ -1,10 +1,11 @@
 import { Role } from '@prisma/client';
 
 // ------------------------------------------------------------
+// MARK: Permission Keys
+// ------------------------------------------------------------
 // Permission keys defined in code. The database `permissions` table is
 // synced from this enum by the seed script; role grants are stored in the
 // `role_permissions` table and managed at runtime.
-// ------------------------------------------------------------
 export enum Permission {
   // Users & Roles
   USERS_READ = 'users:read',
@@ -34,7 +35,9 @@ export enum Permission {
   REQUESTS_UAT = 'requests:uat',
 }
 
-// Display metadata for each role (not permissions).
+// ------------------------------------------------------------
+// MARK: Role Metadata
+// ------------------------------------------------------------
 export interface RoleMetadata {
   role: Role;
   label: string;
@@ -89,6 +92,9 @@ export const ROLE_METADATA: Record<Role, RoleMetadata> = {
   },
 };
 
+// ------------------------------------------------------------
+// MARK: Default Role Permissions (Seed Data)
+// ------------------------------------------------------------
 // Initial grants. Used only by the seed script to populate `role_permissions`.
 // At runtime, grants come from the database.
 export const DEFAULT_ROLE_PERMISSIONS: Record<Role, Permission[]> = {

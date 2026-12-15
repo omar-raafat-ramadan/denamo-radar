@@ -9,6 +9,7 @@ describe('PermissionsService (user → role → permissions)', () => {
   let repository: {
     findAllPermissions: ReturnType<typeof vi.fn>;
     findGrantsForRole: ReturnType<typeof vi.fn>;
+    findGrantsForRoles: ReturnType<typeof vi.fn>;
     findAllGrants: ReturnType<typeof vi.fn>;
     findPermissionsByKeys: ReturnType<typeof vi.fn>;
     replaceRoleGrants: ReturnType<typeof vi.fn>;
@@ -18,6 +19,7 @@ describe('PermissionsService (user → role → permissions)', () => {
     repository = {
       findAllPermissions: vi.fn(),
       findGrantsForRole: vi.fn(),
+      findGrantsForRoles: vi.fn(),
       findAllGrants: vi.fn(),
       findPermissionsByKeys: vi.fn(),
       replaceRoleGrants: vi.fn().mockResolvedValue(undefined),
@@ -49,6 +51,23 @@ describe('PermissionsService (user → role → permissions)', () => {
 
     expect(result).toEqual(Object.values(Permission));
     expect(repository.findGrantsForRole).not.toHaveBeenCalled();
+  });
+
+  it('batches role permission lookups into a single query', async () => {
+    repository.findGrantsForRoles.mockResolvedValue([
+      { role: Role.REQUESTER, permission: { key: Permission.REQUESTS_CREATE } },
+    ]);
+
+    const map = await service.getPermissionsMapForRoles([
+      Role.ADMIN,
+      Role.REQUESTER,
+      Role.REQUESTER,
+    ]);
+
+    expect(repository.findGrantsForRoles).toHaveBeenCalledTimes(1);
+    expect(repository.findGrantsForRoles).toHaveBeenCalledWith([Role.REQUESTER]);
+    expect(map.get(Role.ADMIN)).toEqual(Object.values(Permission));
+    expect(map.get(Role.REQUESTER)).toEqual([Permission.REQUESTS_CREATE]);
   });
 
   it('replaces a role grants with the given permission keys', async () => {

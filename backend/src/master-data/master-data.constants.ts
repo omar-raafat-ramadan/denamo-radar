@@ -5,7 +5,9 @@ import {
   TechnicalSeverity,
 } from '@prisma/client';
 
-// US-012 — Reason Types & Owners
+// ------------------------------------------------------------
+// MARK: Reason Types & Owners (US-012)
+// ------------------------------------------------------------
 export const REASON_TYPE_METADATA = [
   {
     value: ReasonType.HOD_REJECTION,
@@ -24,7 +26,9 @@ export const REASON_TYPE_METADATA = [
   },
 ] as const;
 
-// US-013 — Business Impact Configuration
+// ------------------------------------------------------------
+// MARK: Business Impact Options (US-013)
+// ------------------------------------------------------------
 export const BUSINESS_IMPACT_OPTIONS = [
   { value: BusinessImpact.CRITICAL, label: 'Critical', sortOrder: 1 },
   { value: BusinessImpact.HIGH, label: 'High', sortOrder: 2 },
@@ -32,7 +36,9 @@ export const BUSINESS_IMPACT_OPTIONS = [
   { value: BusinessImpact.LOW, label: 'Low', sortOrder: 4 },
 ] as const;
 
-// US-013 — Independent Technical Severity Assessment
+// ------------------------------------------------------------
+// MARK: Technical Severity Options (US-013)
+// ------------------------------------------------------------
 export const TECHNICAL_SEVERITY_OPTIONS = [
   { value: TechnicalSeverity.CRITICAL, label: 'Critical', sortOrder: 1 },
   { value: TechnicalSeverity.HIGH, label: 'High', sortOrder: 2 },
@@ -40,8 +46,10 @@ export const TECHNICAL_SEVERITY_OPTIONS = [
   { value: TechnicalSeverity.LOW, label: 'Low', sortOrder: 4 },
 ] as const;
 
-// US-014 — Affected Departments Selection (Feature Request Form)
-// Note: Provisional mapping to the six registered departments; to be confirmed with Business.
+// ------------------------------------------------------------
+// MARK: Affected Department Options (US-014)
+// ------------------------------------------------------------
+// Provisional mapping to the six registered departments; to be confirmed with Business.
 export const AFFECTED_DEPARTMENT_OPTIONS = [
   {
     value: AffectedDepartmentOption.OPERATIONS,

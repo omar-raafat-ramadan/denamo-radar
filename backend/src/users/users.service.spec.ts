@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_ROLE_PERMISSIONS,
   Permission,
-  ROLE_METADATA,
 } from '../auth/permissions/permissions.constants.js';
 import { UsersService } from './users.service.js';
 
@@ -12,7 +11,7 @@ describe('UsersService (US-006 & US-007)', () => {
   let service: UsersService;
   let permissionsService: {
     getPermissionsForRole: ReturnType<typeof vi.fn>;
-    getRoles: ReturnType<typeof vi.fn>;
+    getPermissionsMapForRoles: ReturnType<typeof vi.fn>;
   };
   let usersRepository: {
     findMany: ReturnType<typeof vi.fn>;
@@ -38,13 +37,16 @@ describe('UsersService (US-006 & US-007)', () => {
     permissionsService = {
       getPermissionsForRole: vi
         .fn()
-        .mockImplementation(async (role) => DEFAULT_ROLE_PERMISSIONS[role]),
-      getRoles: vi.fn().mockResolvedValue(
-        Object.values(ROLE_METADATA).map((meta) => ({
-          ...meta,
-          permissions: DEFAULT_ROLE_PERMISSIONS[meta.role],
-        })),
-      ),
+        .mockImplementation(async (role: Role) => DEFAULT_ROLE_PERMISSIONS[role]),
+      getPermissionsMapForRoles: vi
+        .fn()
+        .mockImplementation(async (roles: Role[]) => {
+          const map = new Map<Role, Permission[]>();
+          for (const role of roles) {
+            map.set(role, DEFAULT_ROLE_PERMISSIONS[role]);
+          }
+          return map;
+        }),
     };
 
     service = new UsersService(
@@ -73,14 +75,6 @@ describe('UsersService (US-006 & US-007)', () => {
 
     expect(usersRepository.findMany).toHaveBeenCalledOnce();
     expect(result[0].permissions).toContain(Permission.REQUESTS_CREATE);
-  });
-
-  it('returns all 9 roles with permissions from the permissions service', async () => {
-    const roles = await service.getRoles();
-    expect(roles).toHaveLength(9);
-    expect(roles.find((r) => r.role === Role.ADMIN)?.permissions).toContain(
-      Permission.ROLES_MANAGE,
-    );
   });
 
   it('throws NotFoundException when user does not exist', async () => {
