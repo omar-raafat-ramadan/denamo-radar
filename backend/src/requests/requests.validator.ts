@@ -313,7 +313,13 @@ export function computeAvailableActions(
 
   if (
     request.status === RequestStatus.PENDING_UAT &&
-    permissions.includes(Permission.REQUESTS_UAT)
+    (isOwner ||
+      (permissions.includes(Permission.REQUESTS_UAT) &&
+        (permissions.includes(Permission.REQUESTS_READ_ALL) ||
+          assignedDepartmentIds.includes(request.departmentId) ||
+          user.departmentId === request.departmentId)) ||
+      (permissions.includes(Permission.REQUESTS_APPROVE_BUSINESS) &&
+        isAuthorizedHod))
   ) {
     actions.push(RequestAction.UAT_VERIFY);
   }

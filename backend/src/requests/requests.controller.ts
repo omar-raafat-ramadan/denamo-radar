@@ -47,6 +47,8 @@ import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
 import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
 import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
 import { TriageRequestDto } from './dto/triage-request.dto.js';
+import { UatApproveDto } from './dto/uat-approve.dto.js';
+import { UatRejectDto } from './dto/uat-reject.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
   MAX_ATTACHMENT_SIZE_BYTES,
@@ -178,6 +180,26 @@ export class RequestsController {
   })
   findQaQueue(@Query() query: QueryRequestsDto) {
     return this.requestsService.findQaQueue(query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Pending UAT Queue
+  // ------------------------------------------------------------
+  @Get('uat-queue')
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'List Pending UAT requests relevant to the requester or authorized HOD delegate',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated Pending UAT queue',
+  })
+  findUatQueue(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryRequestsDto,
+  ) {
+    return this.requestsService.findUatQueue(user, query);
   }
 
   // ------------------------------------------------------------
@@ -512,6 +534,60 @@ export class RequestsController {
     @Body() dto: QaFailDto,
   ) {
     return this.requestsService.failQaVerification(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Approve UAT
+  // ------------------------------------------------------------
+  @Post(':id/uat-approve')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'Approve Business UAT for a Pending UAT request and move it to Ready for Release',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'UAT approved and request moved to Ready for Release',
+  })
+  @ApiResponse({ status: 400, description: 'Request is not Pending UAT' })
+  @ApiResponse({
+    status: 403,
+    description: 'Only the requester or authorized HOD delegate can approve UAT',
+  })
+  approveUat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UatApproveDto,
+  ) {
+    return this.requestsService.approveUat(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Reject UAT
+  // ------------------------------------------------------------
+  @Post(':id/uat-reject')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'Reject Business UAT with required feedback, preserve previous UAT results, and return request to In Progress',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'UAT rejected and request returned to In Progress',
+  })
+  @ApiResponse({ status: 400, description: 'Request is not Pending UAT' })
+  @ApiResponse({
+    status: 403,
+    description: 'Only the requester or authorized HOD delegate can reject UAT',
+  })
+  rejectUat(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UatRejectDto,
+  ) {
+    return this.requestsService.rejectUat(id, user, dto);
   }
 
   // ------------------------------------------------------------

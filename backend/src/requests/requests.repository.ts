@@ -97,6 +97,8 @@ export const REQUEST_DETAIL_SELECT = {
   codeReviewCompleted: true,
   codeReviewNotes: true,
   developmentCompletedAt: true,
+  uatApprovedBy: { select: USER_SUMMARY_SELECT },
+  uatApprovedAt: true,
   gearModuleId: true,
   gearModule: {
     select: {
@@ -166,6 +168,16 @@ export const REQUEST_DETAIL_SELECT = {
       createdAt: true,
     },
   },
+  uatResults: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      status: true,
+      feedback: true,
+      decidedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
 } as const;
 
 export const REQUEST_QA_QUEUE_SELECT = {
@@ -198,6 +210,33 @@ export const REQUEST_QA_QUEUE_SELECT = {
       notes: true,
       failureDetails: true,
       testedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
+} as const;
+
+export const REQUEST_UAT_QUEUE_SELECT = {
+  ...REQUEST_LIST_SELECT,
+  currentProcessPainPoint: true,
+  requestedFunctionality: true,
+  expectedBusinessOutcome: true,
+  affectedScreen: true,
+  expectedResult: true,
+  additionalNotes: true,
+  finalizedSpecification: true,
+  acceptanceCriteria: true,
+  implementationNotes: true,
+  pullRequestUrl: true,
+  developmentCompletedAt: true,
+  uatApprovedBy: { select: USER_SUMMARY_SELECT },
+  uatApprovedAt: true,
+  uatResults: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      status: true,
+      feedback: true,
+      decidedBy: { select: USER_SUMMARY_SELECT },
       createdAt: true,
     },
   },
@@ -420,6 +459,55 @@ export class RequestsRepository {
       await tx.qaTestResult.create({
         data: {
           ...qaResultData,
+          requestId,
+        },
+      });
+
+      return tx.request.update({
+        where: { id: requestId },
+        data: requestUpdateData,
+        select: REQUEST_DETAIL_SELECT,
+      });
+    });
+  }
+
+  async findUatQueuePaginated(
+    where: Prisma.RequestWhereInput,
+    page: number,
+    limit: number,
+  ) {
+    const skip = (page - 1) * limit;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.request.findMany({
+        where,
+        orderBy: { updatedAt: 'asc' },
+        skip,
+        take: limit,
+        select: REQUEST_UAT_QUEUE_SELECT,
+      }),
+      this.prisma.request.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async recordUatResultAndUpdateRequest(
+    requestId: string,
+    uatResultData: Omit<Prisma.UatResultUncheckedCreateInput, 'requestId'>,
+    requestUpdateData: Prisma.RequestUncheckedUpdateInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.uatResult.create({
+        data: {
+          ...uatResultData,
           requestId,
         },
       });

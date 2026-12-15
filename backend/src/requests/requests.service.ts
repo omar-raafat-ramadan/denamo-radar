@@ -15,6 +15,7 @@ import {
   ReasonType,
   RequestStatus,
   RequestType,
+  UatResultStatus,
 } from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
 import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
@@ -33,6 +34,8 @@ import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
 import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
 import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
 import { TriageRequestDto } from './dto/triage-request.dto.js';
+import { UatApproveDto } from './dto/uat-approve.dto.js';
+import { UatRejectDto } from './dto/uat-reject.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
   EDITABLE_STATUSES,
@@ -1413,6 +1416,174 @@ export class RequestsService {
       message: this.i18n.t('messages.qaFailedReturnedToDevelopment'),
       request: updated,
     };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Pending UAT Requests
+  // ------------------------------------------------------------
+  async findUatQueue(user: AuthenticatedUser, query: QueryRequestsDto) {
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    const where = this.buildFilterWhere(query, {});
+    where.status = RequestStatus.PENDING_UAT;
+
+    if (!permissions.includes(Permission.REQUESTS_READ_ALL)) {
+      if (
+        permissions.includes(Permission.REQUESTS_UAT) ||
+        permissions.includes(Permission.REQUESTS_APPROVE_BUSINESS)
+      ) {
+        const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+        where.OR = [
+          { requesterId: user.id },
+          { departmentId: { in: departmentIds } },
+        ];
+      } else {
+        where.requesterId = user.id;
+      }
+    }
+
+    return this.requestsRepository.findUatQueuePaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Approve UAT
+  // ------------------------------------------------------------
+  async approveUat(id: string, user: AuthenticatedUser, dto: UatApproveDto) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.PENDING_UAT) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotPendingUat'));
+    }
+
+    await this.assertCanPerformUat(request, user);
+
+    const updated =
+      await this.requestsRepository.recordUatResultAndUpdateRequest(
+        id,
+        {
+          decidedById: user.id,
+          status: UatResultStatus.APPROVED,
+          feedback: dto.feedback?.trim() ?? null,
+        },
+        {
+          status: RequestStatus.READY_FOR_RELEASE,
+          uatApprovedById: user.id,
+          uatApprovedAt: new Date(),
+          currentOwnerId: null,
+        },
+      );
+
+    const techEmails = await this.requestsRepository.findTechReviewerEmails();
+    if (techEmails.length > 0) {
+      const tracking = updated.trackingId ?? updated.id;
+      await this.mailService
+        .sendNotificationEmail(
+          techEmails,
+          `Request ${tracking} approved in UAT — Ready for Release`,
+          `Business UAT was approved for "${updated.title ?? tracking}" (${tracking}). The request is now Ready for Release.`,
+        )
+        .catch(() => undefined);
+    }
+
+    return {
+      message: this.i18n.t('messages.uatApprovedReadyForRelease'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Reject UAT
+  // ------------------------------------------------------------
+  async rejectUat(id: string, user: AuthenticatedUser, dto: UatRejectDto) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.PENDING_UAT) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotPendingUat'));
+    }
+
+    await this.assertCanPerformUat(request, user);
+
+    const updated =
+      await this.requestsRepository.recordUatResultAndUpdateRequest(
+        id,
+        {
+          decidedById: user.id,
+          status: UatResultStatus.REJECTED,
+          feedback: dto.feedback.trim(),
+        },
+        {
+          status: RequestStatus.IN_PROGRESS,
+          currentOwnerId: request.assignedDeveloperId,
+          implementationCompleted: false,
+          codeReviewCompleted: false,
+        },
+      );
+
+    if (request.assignedDeveloper?.email) {
+      const tracking = updated.trackingId ?? updated.id;
+      await this.mailService
+        .sendNotificationEmail(
+          request.assignedDeveloper.email,
+          `Request ${tracking} rejected in Business UAT`,
+          `Request "${updated.title ?? tracking}" (${tracking}) was rejected in Business UAT and returned to In Progress. Feedback: ${dto.feedback.trim()}`,
+        )
+        .catch(() => undefined);
+    }
+
+    return {
+      message: this.i18n.t('messages.uatRejectedReturnedToDevelopment'),
+      request: updated,
+    };
+  }
+
+  private async assertCanPerformUat(
+    request: {
+      requesterId: string;
+      departmentId: string;
+      approvingHodId: string | null;
+    },
+    user: AuthenticatedUser,
+  ) {
+    if (request.requesterId === user.id) {
+      return;
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    if (
+      permissions.includes(Permission.REQUESTS_UAT) &&
+      permissions.includes(Permission.REQUESTS_READ_ALL)
+    ) {
+      return;
+    }
+
+    const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+    const isDepartmentMember =
+      departmentIds.includes(request.departmentId) ||
+      user.departmentId === request.departmentId ||
+      request.approvingHodId === user.id;
+
+    if (
+      isDepartmentMember &&
+      (permissions.includes(Permission.REQUESTS_UAT) ||
+        permissions.includes(Permission.REQUESTS_APPROVE_BUSINESS))
+    ) {
+      return;
+    }
+
+    throw new ForbiddenException(this.i18n.t('errors.uatActionForbidden'));
   }
 
   // ------------------------------------------------------------
