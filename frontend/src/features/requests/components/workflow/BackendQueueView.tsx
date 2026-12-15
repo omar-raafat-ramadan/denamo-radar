@@ -33,7 +33,7 @@ import {
     TechnicalSeverityBadge,
 } from '../RequestBadges';
 
-import type { WorkflowModalType } from './RequestWorkflowDialogs';
+import type { WorkflowModalType } from './dialogs/workflowDialog.types';
 import RequestWorkflowDialogs from './RequestWorkflowDialogs';
 
 dayjs.extend(relativeTime);

@@ -58,6 +58,8 @@ import {
   MAX_ATTACHMENT_SIZE_BYTES,
   type UploadedRequestFile,
 } from './requests.constants.js';
+import { RequestAttachmentsService } from './request-attachments.service.js';
+import { RequestCommentsService } from './request-comments.service.js';
 import { RequestsService } from './requests.service.js';
 
 @ApiTags('Requests')
@@ -65,7 +67,11 @@ import { RequestsService } from './requests.service.js';
 @UseGuards(JwtAuthGuard, AuthorizationGuard)
 @Controller('requests')
 export class RequestsController {
-  constructor(private readonly requestsService: RequestsService) {}
+  constructor(
+    private readonly requestsService: RequestsService,
+    private readonly requestCommentsService: RequestCommentsService,
+    private readonly requestAttachmentsService: RequestAttachmentsService,
+  ) {}
 
   // ------------------------------------------------------------
   // MARK: New Request Form Context
@@ -313,7 +319,7 @@ export class RequestsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.getComments(id, user);
+    return this.requestCommentsService.getComments(id, user);
   }
 
   @Post(':id/comments')
@@ -325,7 +331,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Body() dto: CreateCommentDto,
   ) {
-    return this.requestsService.addComment(id, user, dto);
+    return this.requestCommentsService.addComment(id, user, dto);
   }
 
   @Delete(':id/comments/:commentId')
@@ -337,7 +343,7 @@ export class RequestsController {
     @Param('commentId', ParseUUIDPipe) commentId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.deleteComment(id, commentId, user);
+    return this.requestCommentsService.deleteComment(id, commentId, user);
   }
 
   // ------------------------------------------------------------
@@ -818,7 +824,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @UploadedFile() file: UploadedRequestFile | undefined,
   ) {
-    return this.requestsService.uploadAttachment(id, user, file);
+    return this.requestAttachmentsService.uploadAttachment(id, user, file);
   }
 
   // ------------------------------------------------------------
@@ -838,7 +844,7 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const attachment = await this.requestsService.getAttachmentForDownload(
+    const attachment = await this.requestAttachmentsService.getAttachmentForDownload(
       id,
       attachmentId,
       user,
@@ -869,6 +875,6 @@ export class RequestsController {
     @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    return this.requestsService.deleteAttachment(id, attachmentId, user);
+    return this.requestAttachmentsService.deleteAttachment(id, attachmentId, user);
   }
 }

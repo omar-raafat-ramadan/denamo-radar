@@ -36,7 +36,7 @@ export default function useGet<TData = unknown, TError = unknown>(
     }: UseGetOptions<TData, TError> = {}
 ): UseGetResult<TData, TError> {
     const { axiosInstance } = useAxios();
-    const params = cleanObject(queryParams);
+    const params = useMemo(() => cleanObject(queryParams), [queryParams]);
     const queryKey = useMemo(() => keys ?? [url, params], [keys, url, params]);
 
     const query = useQuery({

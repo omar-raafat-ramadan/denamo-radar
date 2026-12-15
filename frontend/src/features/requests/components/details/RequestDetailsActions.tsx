@@ -30,7 +30,7 @@ import type { RequestAction } from '../../types/Request';
 import type { RequestDetails } from '../../types/RequestDetails';
 import type { ApprovalDecisionTarget } from '../approvals/ApprovalDecisionDialog';
 import ApprovalDecisionDialog from '../approvals/ApprovalDecisionDialog';
-import type { WorkflowModalType } from '../workflow/RequestWorkflowDialogs';
+import type { WorkflowModalType } from '../workflow/dialogs/workflowDialog.types';
 import RequestWorkflowDialogs from '../workflow/RequestWorkflowDialogs';
 
 export default function RequestDetailsActions({ request }: { request: RequestDetails }): JSX.Element | null {

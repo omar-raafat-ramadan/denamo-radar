@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma, ReasonType, RequestStatus, RequestType, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import type { RequestHistoryInput } from './requests.constants.js';
 
 // ------------------------------------------------------------
 // MARK: Select Shapes
@@ -348,18 +349,12 @@ export class RequestsRepository {
   async createAndSubmit(
     type: RequestType,
     data: Omit<Prisma.RequestUncheckedCreateInput, 'trackingId' | 'submittedAt'>,
+    history: RequestHistoryInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const counter = await tx.requestCounter.upsert({
-        where: { type },
-        update: { lastNumber: { increment: 1 } },
-        create: { type, lastNumber: 1 },
-      });
+      const trackingId = await this.nextTrackingId(tx, type);
 
-      const prefix = type === RequestType.DEFECT ? 'DEF' : 'FEAT';
-      const trackingId = `${prefix}-${String(counter.lastNumber).padStart(5, '0')}`;
-
-      return tx.request.create({
+      const created = await tx.request.create({
         data: {
           ...data,
           trackingId,
@@ -367,6 +362,9 @@ export class RequestsRepository {
         },
         select: REQUEST_DETAIL_SELECT,
       });
+
+      await this.createHistoryEntry(tx, created.id, created.status, history);
+      return created;
     });
   }
 
@@ -375,18 +373,12 @@ export class RequestsRepository {
     type: RequestType,
     status: RequestStatus,
     currentOwnerId: string | null,
+    history: RequestHistoryInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
-      const counter = await tx.requestCounter.upsert({
-        where: { type },
-        update: { lastNumber: { increment: 1 } },
-        create: { type, lastNumber: 1 },
-      });
+      const trackingId = await this.nextTrackingId(tx, type);
 
-      const prefix = type === RequestType.DEFECT ? 'DEF' : 'FEAT';
-      const trackingId = `${prefix}-${String(counter.lastNumber).padStart(5, '0')}`;
-
-      return tx.request.update({
+      const submitted = await tx.request.update({
         where: { id },
         data: {
           trackingId,
@@ -396,6 +388,9 @@ export class RequestsRepository {
         },
         select: REQUEST_DETAIL_SELECT,
       });
+
+      await this.createHistoryEntry(tx, id, status, history);
+      return submitted;
     });
   }
 
@@ -461,7 +456,8 @@ export class RequestsRepository {
   async recordQaResultAndUpdateRequest(
     requestId: string,
     qaResultData: Omit<Prisma.QaTestResultUncheckedCreateInput, 'requestId'>,
-    requestUpdateData: Prisma.RequestUncheckedUpdateInput,
+    requestUpdateData: Prisma.RequestUncheckedUpdateInput & { status: RequestStatus },
+    history: RequestHistoryInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
       await tx.qaTestResult.create({
@@ -470,6 +466,8 @@ export class RequestsRepository {
           requestId,
         },
       });
+
+      await this.createHistoryEntry(tx, requestId, requestUpdateData.status, history);
 
       return tx.request.update({
         where: { id: requestId },
@@ -510,7 +508,8 @@ export class RequestsRepository {
   async recordUatResultAndUpdateRequest(
     requestId: string,
     uatResultData: Omit<Prisma.UatResultUncheckedCreateInput, 'requestId'>,
-    requestUpdateData: Prisma.RequestUncheckedUpdateInput,
+    requestUpdateData: Prisma.RequestUncheckedUpdateInput & { status: RequestStatus },
+    history: RequestHistoryInput,
   ) {
     return this.prisma.$transaction(async (tx) => {
       await tx.uatResult.create({
@@ -519,6 +518,8 @@ export class RequestsRepository {
           requestId,
         },
       });
+
+      await this.createHistoryEntry(tx, requestId, requestUpdateData.status, history);
 
       return tx.request.update({
         where: { id: requestId },
@@ -557,6 +558,55 @@ export class RequestsRepository {
       where: { id },
       data,
       select: REQUEST_DETAIL_SELECT,
+    });
+  }
+
+  /** Applies a status change and writes its history row atomically, so the audit trail can never miss a transition. */
+  transitionRequest(
+    id: string,
+    data: Prisma.RequestUncheckedUpdateInput & { status: RequestStatus },
+    history: RequestHistoryInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.createHistoryEntry(tx, id, data.status, history);
+
+      return tx.request.update({
+        where: { id },
+        data,
+        select: REQUEST_DETAIL_SELECT,
+      });
+    });
+  }
+
+  private async nextTrackingId(
+    tx: Prisma.TransactionClient,
+    type: RequestType,
+  ): Promise<string> {
+    const counter = await tx.requestCounter.upsert({
+      where: { type },
+      update: { lastNumber: { increment: 1 } },
+      create: { type, lastNumber: 1 },
+    });
+
+    const prefix = type === RequestType.DEFECT ? 'DEF' : 'FEAT';
+    return `${prefix}-${String(counter.lastNumber).padStart(5, '0')}`;
+  }
+
+  private createHistoryEntry(
+    tx: Prisma.TransactionClient,
+    requestId: string,
+    toStatus: RequestStatus,
+    history: RequestHistoryInput,
+  ) {
+    return tx.requestHistory.create({
+      data: {
+        requestId,
+        actorId: history.actorId,
+        action: history.action,
+        fromStatus: history.fromStatus,
+        toStatus,
+        comment: history.comment ?? null,
+      },
     });
   }
 
@@ -599,21 +649,6 @@ export class RequestsRepository {
   // ------------------------------------------------------------
   // MARK: Request History
   // ------------------------------------------------------------
-  addHistory(data: Prisma.RequestHistoryUncheckedCreateInput) {
-    return this.prisma.requestHistory.create({
-      data,
-      select: {
-        id: true,
-        action: true,
-        fromStatus: true,
-        toStatus: true,
-        comment: true,
-        actor: { select: USER_SUMMARY_SELECT },
-        createdAt: true,
-      },
-    });
-  }
-
   findHistoryByRequestId(requestId: string) {
     return this.prisma.requestHistory.findMany({
       where: { requestId },

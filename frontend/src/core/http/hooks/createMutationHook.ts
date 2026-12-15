@@ -83,12 +83,10 @@ export function createMutationHook({ method }: CreateMutationHookOptions) {
                 const nextValidationErrors = extractValidationErrors(responseData);
                 const statusCode = err.response?.status;
 
-                if (showErrorToast && statusCode !== 422) {
-                    toast.error(getApiErrorMessage(err));
-                }
-
                 if (statusCode === 429) {
                     toast.error(getApiErrorMessage(err, 'Too many requests. Please try again later.'));
+                } else if (showErrorToast && statusCode !== 422) {
+                    toast.error(getApiErrorMessage(err));
                 }
 
                 onError?.(responseData, nextValidationErrors, statusCode);
