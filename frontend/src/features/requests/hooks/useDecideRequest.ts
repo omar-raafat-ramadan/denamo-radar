@@ -10,11 +10,13 @@ import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
 import type { MutationVars } from '@/core/http/types/MutationVars';
 
 import { decideMockRequest } from '../functions/decideMockRequest';
+import { getMockApprovalQueue } from '../functions/getMockApprovalQueue';
 import { getMockRequestDetails } from '../functions/mockRequestStore';
 import { requestsRoutes } from '../routes/requestsRoutes';
 import type { RequestDecisionRequestBody } from '../types/RequestDecisionRequestBody';
 import type { RequestUpserted } from '../types/RequestUpserted';
 
+import { approvalQueueQueryKey } from './useFetchApprovalQueue';
 import { getRequestDetailsQueryKey } from './useFetchRequestDetails';
 
 type UseDecideRequestReturn = {
@@ -54,18 +56,20 @@ export default function useDecideRequest(id: string): UseDecideRequestReturn {
         submitHandler(
             { payload },
             {
-                onSuccess: ({ trackingId, currentOwner }) => {
+                onSuccess: ({ title, currentOwner }) => {
                     if (isUsingDummyData) {
                         queryClient.setQueryData(getRequestDetailsQueryKey(id), { data: getMockRequestDetails(id) });
+                        queryClient.setQueryData(approvalQueueQueryKey, { data: getMockApprovalQueue() });
                         queryClient.removeQueries({ queryKey: [requestsRoutes.api.base()] });
                     } else {
                         void queryClient.invalidateQueries({ queryKey: getRequestDetailsQueryKey(id) });
+                        void queryClient.invalidateQueries({ queryKey: approvalQueueQueryKey });
                         void queryClient.invalidateQueries({ queryKey: [requestsRoutes.api.base()] });
                     }
                     if (payload.decision === 'approved') {
-                        toast.success(`${trackingId} approved`, { description: `Sent to ${currentOwner.name} (${currentOwner.role}).` });
+                        toast.success(`“${title}” approved`, { description: `Sent to ${currentOwner.name} for review.` });
                     } else {
-                        toast.success(`${trackingId} rejected`, { description: 'The requester has been notified.' });
+                        toast.success(`“${title}” rejected`, { description: 'Returned to the requester with your reason.' });
                     }
                     onDone?.();
                 },

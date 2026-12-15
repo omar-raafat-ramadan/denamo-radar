@@ -16,12 +16,12 @@ export async function updateMockRequest(id: string, { payload }: { payload: Upda
     if (!isSubmittingDraft) {
         saveMockRequestDetails(updated);
         const role = updated.status === 'draft' ? mockRoles.requester : mockRoles.hod;
-        return { id, trackingId: updated.trackingId, status: updated.status, currentOwner: { ...updated.currentOwner, role } };
+        return { id, trackingId: updated.trackingId, title: updated.title, status: updated.status, currentOwner: { ...updated.currentOwner, role } };
     }
 
     const { status, currentOwner } = getSubmittedRouting(updated);
     const submitted = { ...updated, status, currentOwner: { id: currentOwner.id, name: currentOwner.name } };
     saveMockRequestDetails({ ...submitted, decisionHistory: buildSubmittedDecision(submitted) });
 
-    return { id, trackingId: updated.trackingId, status, currentOwner };
+    return { id, trackingId: updated.trackingId, title: updated.title, status, currentOwner };
 }

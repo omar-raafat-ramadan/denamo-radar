@@ -30,7 +30,7 @@ export default function StateView({ icon, title, description, action, variant = 
                 {icon}
             </div>
             <div className="flex max-w-sm flex-col gap-1">
-                <h3 className="font-semibold">{title}</h3>
+                <h3 className="font-bold">{title}</h3>
                 {description && <p className="text-sm text-pretty text-muted-foreground">{description}</p>}
             </div>
             {action}

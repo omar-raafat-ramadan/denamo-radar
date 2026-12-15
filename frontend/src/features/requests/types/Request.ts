@@ -9,6 +9,7 @@ export type RequestStatus =
     | 'in_progress'
     | 'in_uat'
     | 'rejected'
+    | 'hod_rejected'
     | 'closed';
 
 export type GearModule =

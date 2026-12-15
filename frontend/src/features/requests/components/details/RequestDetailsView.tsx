@@ -151,7 +151,7 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                                 <RequestTypeLabel type={request.type} />
                             </span>
                         </div>
-                        <h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">{request.title}</h1>
+                        <h1 className="text-2xl font-bold tracking-tight text-balance sm:text-3xl">{request.title}</h1>
                     </div>
                     <RequestDetailsActions request={request} />
                 </div>
@@ -196,15 +196,15 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
 
                 <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
                     <RequestDetailsSection title="Workflow" icon={Route} className="sm:p-5">
-                        <dl className="mb-5 grid grid-cols-2 gap-3 rounded-lg bg-muted/40 p-3 text-sm">
-                            <div className="flex flex-col gap-1">
-                                <dt className="text-xs text-muted-foreground">Current status</dt>
-                                <dd>
+                        <dl className="mb-5 flex flex-col divide-y divide-border/70 rounded-lg bg-muted/40 px-3 text-sm">
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
+                                <dt className="shrink-0 text-xs text-muted-foreground">Current status</dt>
+                                <dd className="min-w-0">
                                     <RequestStatusBadge status={request.status} />
                                 </dd>
                             </div>
-                            <div className="flex min-w-0 flex-col gap-1">
-                                <dt className="text-xs text-muted-foreground">Current owner</dt>
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2.5">
+                                <dt className="shrink-0 text-xs text-muted-foreground">Current owner</dt>
                                 <dd className="min-w-0">
                                     <UserChip name={request.currentOwner.name} />
                                 </dd>

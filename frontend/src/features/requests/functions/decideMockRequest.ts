@@ -1,4 +1,5 @@
 import { currentUser, requestOwners } from '../constants/mockRequests';
+import { hodRejectionReasons } from '../constants/requestOptions';
 import type { RequestDecisionRequestBody } from '../types/RequestDecisionRequestBody';
 import type { RequestUpserted } from '../types/RequestUpserted';
 
@@ -12,12 +13,15 @@ export async function decideMockRequest(id: string, { payload }: { payload: Requ
     if (!existing) throw new Error('Request not found');
 
     const isApproved = payload.decision === 'approved';
-    const status = isApproved ? 'under_assessment' : 'rejected';
+    const reason = hodRejectionReasons.find((option) => option.id === payload.reasonId);
+    if (!isApproved && !reason) throw new Error('Select a rejection reason.');
+
+    // US-09: approve → Pending Tech Review, reject → HOD Rejection (back to the requester).
+    const status = isApproved ? 'pending_tech_review' : 'hod_rejected';
     const nextOwner = isApproved
-        ? existing.type === 'defect'
-            ? toDecisionActor(requestOwners.tech, mockRoles.tech)
-            : toDecisionActor(requestOwners.analyst, mockRoles.analyst)
+        ? toDecisionActor(requestOwners.tech, mockRoles.tech)
         : toDecisionActor(existing.requester, mockRoles.requester);
+    const comment = isApproved ? payload.comment : [reason?.label, payload.comment].filter(Boolean).join(' — ');
     const now = new Date().toISOString();
 
     saveMockRequestDetails({
@@ -31,12 +35,12 @@ export async function decideMockRequest(id: string, { payload }: { payload: Requ
                 action: payload.decision,
                 status,
                 actor: toDecisionActor(currentUser, mockRoles.hod),
-                comment: payload.comment || null,
+                comment: comment || null,
                 createdAt: now,
             },
             ...existing.decisionHistory,
         ],
     });
 
-    return { id, trackingId: existing.trackingId, status, currentOwner: nextOwner };
+    return { id, trackingId: existing.trackingId, title: existing.title, status, currentOwner: nextOwner };
 }

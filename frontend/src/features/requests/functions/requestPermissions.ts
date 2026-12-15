@@ -19,6 +19,6 @@ export function canEditRequest(request: Pick<Request, 'requester' | 'status'>): 
     return getEditRestriction(request) === null;
 }
 
-export function canDecideRequest(request: Pick<RequestDetails, 'approvingHod' | 'status'>): boolean {
-    return currentUser.isHod && request.approvingHod.id === currentUser.id && request.status === 'pending_hod_approval';
+export function canDecideRequest(request: Pick<RequestDetails, 'department' | 'status'>): boolean {
+    return currentUser.isHod && currentUser.assignedDepartments.includes(request.department) && request.status === 'pending_hod_approval';
 }
