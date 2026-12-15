@@ -5,7 +5,6 @@ import { AuthController } from './auth.controller.js';
 import { AuthRepository } from './auth.repository.js';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
-import { PermissionsGuard } from './guards/permissions.guard.js';
 import { RolesGuard } from './guards/roles.guard.js';
 import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
@@ -28,7 +27,6 @@ import { TokenService } from './services/token.service.js';
     AuthService,
     JwtAuthGuard,
     RolesGuard,
-    PermissionsGuard,
   ],
   exports: [
     AuthRepository,
@@ -37,7 +35,6 @@ import { TokenService } from './services/token.service.js';
     AuthService,
     JwtAuthGuard,
     RolesGuard,
-    PermissionsGuard,
     JwtModule,
   ],
 })

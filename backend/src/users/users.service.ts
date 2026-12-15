@@ -7,7 +7,6 @@ import { Prisma, Role } from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
 import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
-import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto.js';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto.js';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
@@ -56,27 +55,6 @@ export class UsersService {
     const users = await this.usersRepository.findMany(where);
 
     return Promise.all(users.map((user) => this.withPermissions(user)));
-  }
-
-  // ------------------------------------------------------------
-  // MARK: Get Roles
-  // ------------------------------------------------------------
-  getRoles() {
-    return this.permissionsService.getRoles();
-  }
-
-  // ------------------------------------------------------------
-  // MARK: List Permission Catalog
-  // ------------------------------------------------------------
-  listPermissions() {
-    return this.permissionsService.listPermissions();
-  }
-
-  // ------------------------------------------------------------
-  // MARK: Update Role Permissions
-  // ------------------------------------------------------------
-  updateRolePermissions(role: Role, dto: UpdateRolePermissionsDto) {
-    return this.permissionsService.setRolePermissions(role, dto.permissions);
   }
 
   // ------------------------------------------------------------

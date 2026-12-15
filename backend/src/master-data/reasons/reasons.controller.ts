@@ -9,15 +9,15 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { AuthorizationGuard, Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { RequirePermissions } from '../../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
-import { PermissionsGuard } from '../../auth/guards/permissions.guard.js';
+import { PermissionPolicy } from '../../auth/permissions/permission.policy.js';
 import { Permission } from '../../auth/permissions/permissions.constants.js';
 import { CreateReasonDto } from './dto/create-reason.dto.js';
 import { QueryReasonsDto } from './dto/query-reasons.dto.js';
@@ -26,15 +26,16 @@ import { ReasonsService } from './reasons.service.js';
 
 @ApiTags('Master Data - Reasons')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, AuthorizationGuard)
 @Controller('reasons')
 export class ReasonsController {
   constructor(private readonly reasonsService: ReasonsService) {}
 
   @Get()
-  @RequirePermissions(Permission.MASTER_DATA_READ)
+  @Can(PermissionPolicy, 'has', () => [Permission.MASTER_DATA_READ] as const)
   @ApiOperation({
-    summary: 'List rejection and decline reasons, optionally filtered by decision type',
+    summary:
+      'List rejection and decline reasons, optionally filtered by decision type',
   })
   @ApiResponse({ status: 200, description: 'List of reasons' })
   findAll(@Query() query: QueryReasonsDto) {
@@ -45,7 +46,7 @@ export class ReasonsController {
   }
 
   @Post()
-  @RequirePermissions(Permission.MASTER_DATA_MANAGE)
+  @Can(PermissionPolicy, 'has', () => [Permission.MASTER_DATA_MANAGE] as const)
   @ApiOperation({ summary: 'Create a new rejection or decline reason' })
   @ApiResponse({ status: 201, description: 'Reason created' })
   @ApiResponse({ status: 409, description: 'Reason already exists for this type' })
@@ -54,7 +55,7 @@ export class ReasonsController {
   }
 
   @Patch(':id')
-  @RequirePermissions(Permission.MASTER_DATA_MANAGE)
+  @Can(PermissionPolicy, 'has', () => [Permission.MASTER_DATA_MANAGE] as const)
   @ApiOperation({ summary: 'Update an existing rejection or decline reason' })
   @ApiResponse({ status: 200, description: 'Reason updated' })
   @ApiResponse({ status: 404, description: 'Reason not found' })

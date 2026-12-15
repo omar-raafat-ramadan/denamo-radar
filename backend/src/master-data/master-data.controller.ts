@@ -1,13 +1,13 @@
 import { Controller, Get, UseGuards } from '@nestjs/common';
+import { AuthorizationGuard, Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { PermissionPolicy } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import {
   AFFECTED_DEPARTMENT_OPTIONS,
@@ -18,11 +18,11 @@ import {
 
 @ApiTags('Master Data')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, AuthorizationGuard)
 @Controller('master-data')
 export class MasterDataController {
   @Get('business-impacts')
-  @RequirePermissions(Permission.MASTER_DATA_READ)
+  @Can(PermissionPolicy, 'has', () => [Permission.MASTER_DATA_READ] as const)
   @ApiOperation({
     summary:
       'List available Business Impact and Technical Severity options (US-013)',
@@ -39,7 +39,7 @@ export class MasterDataController {
   }
 
   @Get('affected-departments')
-  @RequirePermissions(Permission.MASTER_DATA_READ)
+  @Can(PermissionPolicy, 'has', () => [Permission.MASTER_DATA_READ] as const)
   @ApiOperation({
     summary:
       'List available Affected Departments options for feature requests (US-014)',
@@ -53,7 +53,7 @@ export class MasterDataController {
   }
 
   @Get('reason-types')
-  @RequirePermissions(Permission.MASTER_DATA_READ)
+  @Can(PermissionPolicy, 'has', () => [Permission.MASTER_DATA_READ] as const)
   @ApiOperation({
     summary: 'List decision reason types and their owners (US-012)',
   })

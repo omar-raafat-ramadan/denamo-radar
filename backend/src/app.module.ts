@@ -1,9 +1,11 @@
 import path from 'node:path';
 import { Module } from '@nestjs/common';
+import { AuthorizationModule } from '@nestjs/authorization';
 import { createObserveModule } from '@nestjs/observe';
 import { AcceptLanguageResolver, I18nModule } from 'nestjs-i18n';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { UsersModule } from './users/users.module.js';
+import { RolesModule } from './roles/roles.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { PermissionsModule } from './auth/permissions/permissions.module.js';
 import { DepartmentsModule } from './departments/departments.module.js';
@@ -30,8 +32,12 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       resolvers: [AcceptLanguageResolver],
     }),
     PrismaModule,
+    // Route checks use @Can() and are enforced per controller, after
+    // JwtAuthGuard sets request.user. Routes without @Can() are not affected.
+    AuthorizationModule.forRoot({ globalGuard: false }),
     PermissionsModule,
     UsersModule,
+    RolesModule,
     AuthModule,
     DepartmentsModule,
     MasterDataModule,

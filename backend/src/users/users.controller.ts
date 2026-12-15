@@ -3,34 +3,30 @@ import {
   Controller,
   Get,
   Param,
-  ParseEnumPipe,
   ParseUUIDPipe,
   Patch,
-  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Role } from '@prisma/client';
+import { AuthorizationGuard, Can } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { PermissionPolicy } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
-import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto.js';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto.js';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 
-@ApiTags('Users & Roles')
+@ApiTags('Users')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, AuthorizationGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -39,7 +35,7 @@ export class UsersController {
   // MARK: List Users
   // ------------------------------------------------------------
   @Get()
-  @RequirePermissions(Permission.USERS_READ)
+  @Can(PermissionPolicy, 'has', () => [Permission.USERS_READ] as const)
   @ApiOperation({
     summary: 'View all registered users with search & filters',
   })
@@ -49,52 +45,10 @@ export class UsersController {
   }
 
   // ------------------------------------------------------------
-  // MARK: List Roles
-  // ------------------------------------------------------------
-  @Get('roles')
-  @RequirePermissions(Permission.ROLES_READ)
-  @ApiOperation({
-    summary: 'List all roles with their responsibilities and permissions',
-  })
-  @ApiResponse({ status: 200, description: 'List of role definitions' })
-  getRoles() {
-    return this.usersService.getRoles();
-  }
-
-  // ------------------------------------------------------------
-  // MARK: List Permission Catalog
-  // ------------------------------------------------------------
-  @Get('permissions')
-  @RequirePermissions(Permission.ROLES_READ)
-  @ApiOperation({ summary: 'List all permission keys available to grant' })
-  @ApiResponse({ status: 200, description: 'Permission catalog' })
-  listPermissions() {
-    return this.usersService.listPermissions();
-  }
-
-  // ------------------------------------------------------------
-  // MARK: Update Role Permissions
-  // ------------------------------------------------------------
-  @Put('roles/:role/permissions')
-  @RequirePermissions(Permission.ROLES_MANAGE)
-  @ApiOperation({
-    summary: 'Replace the set of permissions granted to a role',
-  })
-  @ApiResponse({ status: 200, description: 'Role permissions updated' })
-  @ApiResponse({ status: 400, description: 'Unknown permission key' })
-  @ApiResponse({ status: 403, description: 'Role permissions are locked' })
-  updateRolePermissions(
-    @Param('role', new ParseEnumPipe(Role)) role: Role,
-    @Body() dto: UpdateRolePermissionsDto,
-  ) {
-    return this.usersService.updateRolePermissions(role, dto);
-  }
-
-  // ------------------------------------------------------------
   // MARK: Get User Details
   // ------------------------------------------------------------
   @Get(':id')
-  @RequirePermissions(Permission.USERS_READ)
+  @Can(PermissionPolicy, 'has', () => [Permission.USERS_READ] as const)
   @ApiOperation({ summary: 'View user details by ID' })
   @ApiResponse({ status: 200, description: 'User details' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -106,7 +60,7 @@ export class UsersController {
   // MARK: Update User
   // ------------------------------------------------------------
   @Patch(':id')
-  @RequirePermissions(Permission.USERS_MANAGE)
+  @Can(PermissionPolicy, 'has', () => [Permission.USERS_MANAGE] as const)
   @ApiOperation({
     summary: 'Update user name, role, or department assignment',
   })
@@ -123,7 +77,7 @@ export class UsersController {
   // MARK: Assign Role
   // ------------------------------------------------------------
   @Patch(':id/role')
-  @RequirePermissions(Permission.ROLES_MANAGE)
+  @Can(PermissionPolicy, 'has', () => [Permission.ROLES_MANAGE] as const)
   @ApiOperation({ summary: 'Assign a role to a user' })
   @ApiResponse({ status: 200, description: 'User role updated' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -138,7 +92,7 @@ export class UsersController {
   // MARK: Activate / Deactivate User
   // ------------------------------------------------------------
   @Patch(':id/status')
-  @RequirePermissions(Permission.USERS_MANAGE)
+  @Can(PermissionPolicy, 'has', () => [Permission.USERS_MANAGE] as const)
   @ApiOperation({ summary: 'Activate or deactivate a user account' })
   @ApiResponse({ status: 200, description: 'User status updated' })
   @ApiResponse({ status: 404, description: 'User not found' })
