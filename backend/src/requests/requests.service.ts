@@ -11,6 +11,7 @@ import {
   DevelopmentPlanType,
   PrioritizationDecision,
   Prisma,
+  QaResultStatus,
   ReasonType,
   RequestStatus,
   RequestType,
@@ -25,6 +26,8 @@ import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
+import { QaFailDto } from './dto/qa-fail.dto.js';
+import { QaPassDto } from './dto/qa-pass.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
 import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
 import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
@@ -1110,11 +1113,22 @@ export class RequestsService {
     const where = this.buildFilterWhere(query, {});
     where.status = RequestStatus.IN_QA;
 
-    return this.requestsRepository.findManyPaginated(
+    const result = await this.requestsRepository.findQaQueuePaginated(
       where,
       query.page ?? 1,
       query.limit ?? 20,
     );
+
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        attachments: item.attachments.map((att) => ({
+          ...att,
+          downloadUrl: `/requests/${item.id}/attachments/${att.id}`,
+        })),
+      })),
+    };
   }
 
   // ------------------------------------------------------------
@@ -1286,6 +1300,119 @@ export class RequestsService {
     if (!permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)) {
       throw new ForbiddenException(this.i18n.t('errors.notAssignedDeveloper'));
     }
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Pass QA Verification
+  // ------------------------------------------------------------
+  async passQaVerification(
+    id: string,
+    user: AuthenticatedUser,
+    dto: QaPassDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.IN_QA) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotInQa'));
+    }
+
+    if (!dto.acceptanceCriteriaVerified) {
+      throw new BadRequestException(
+        this.i18n.t('errors.acceptanceCriteriaNotVerified'),
+      );
+    }
+
+    if (!dto.regressionTestingCompleted) {
+      throw new BadRequestException(
+        this.i18n.t('errors.regressionTestingNotCompleted'),
+      );
+    }
+
+    const updated =
+      await this.requestsRepository.recordQaResultAndUpdateRequest(
+        id,
+        {
+          testedById: user.id,
+          status: QaResultStatus.PASSED,
+          acceptanceCriteriaVerified: true,
+          regressionTestingCompleted: true,
+          notes: dto.notes?.trim() ?? null,
+        },
+        {
+          status: RequestStatus.PENDING_UAT,
+          currentOwnerId: request.requesterId,
+        },
+      );
+
+    const tracking = updated.trackingId ?? updated.id;
+    await this.mailService
+      .sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} passed QA and is ready for UAT`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) passed QA verification and is now Pending UAT.`,
+      )
+      .catch(() => undefined);
+
+    return {
+      message: this.i18n.t('messages.qaPassedMovedToUat'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Fail QA Verification
+  // ------------------------------------------------------------
+  async failQaVerification(
+    id: string,
+    user: AuthenticatedUser,
+    dto: QaFailDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.IN_QA) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotInQa'));
+    }
+
+    const updated =
+      await this.requestsRepository.recordQaResultAndUpdateRequest(
+        id,
+        {
+          testedById: user.id,
+          status: QaResultStatus.FAILED,
+          acceptanceCriteriaVerified: false,
+          regressionTestingCompleted: false,
+          failureDetails: dto.failureDetails.trim(),
+          notes: dto.notes?.trim() ?? null,
+        },
+        {
+          status: RequestStatus.IN_PROGRESS,
+          currentOwnerId: request.assignedDeveloperId,
+          implementationCompleted: false,
+          codeReviewCompleted: false,
+        },
+      );
+
+    if (request.assignedDeveloper?.email) {
+      const tracking = updated.trackingId ?? updated.id;
+      await this.mailService
+        .sendNotificationEmail(
+          request.assignedDeveloper.email,
+          `Request ${tracking} failed QA verification`,
+          `Request "${updated.title ?? tracking}" (${tracking}) failed QA and was returned to In Progress for rework. Failure details: ${dto.failureDetails.trim()}`,
+        )
+        .catch(() => undefined);
+    }
+
+    return {
+      message: this.i18n.t('messages.qaFailedReturnedToDevelopment'),
+      request: updated,
+    };
   }
 
   // ------------------------------------------------------------

@@ -55,6 +55,7 @@ model User {
   plannedRequests    Request[]           @relation("PlannedBy")
   scheduledRequests  Request[]           @relation("ScheduledBy")
   assignedRequests   Request[]           @relation("AssignedDeveloper")
+  qaTestResults      QaTestResult[]      @relation("QaTestedBy")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -184,6 +185,11 @@ enum PrioritizationDecision {
 enum DevelopmentPlanType {
   BACKLOG
   SPRINT
+}
+
+enum QaResultStatus {
+  PASSED
+  FAILED
 }
 
 enum RequestStatus {
@@ -323,6 +329,7 @@ model Request {
   updatedAt                DateTime                   @updatedAt
 
   attachments              RequestAttachment[]
+  qaResults                QaTestResult[]
 
   @@index([requesterId, status])
   @@index([departmentId, status])
@@ -348,4 +355,21 @@ model RequestAttachment {
 
   @@index([requestId])
   @@map("request_attachments")
+}
+
+model QaTestResult {
+  id                         String         @id @default(uuid())
+  requestId                  String
+  request                    Request        @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  testedById                 String
+  testedBy                   User           @relation("QaTestedBy", fields: [testedById], references: [id])
+  status                     QaResultStatus
+  acceptanceCriteriaVerified Boolean        @default(false)
+  regressionTestingCompleted Boolean        @default(false)
+  notes                      String?
+  failureDetails             String?
+  createdAt                  DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("qa_test_results")
 }

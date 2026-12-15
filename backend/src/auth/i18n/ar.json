@@ -67,7 +67,10 @@
     "notAssignedDeveloper": "يمكن للمطور المُعيَّن فقط بدء التطوير أو إكماله لهذا الطلب",
     "requestNotInProgress": "يمكن تسليم الطلبات قيد التنفيذ فقط إلى ضمان الجودة",
     "implementationNotCompleted": "يجب تأكيد اكتمال التنفيذ قبل التسليم إلى ضمان الجودة",
-    "codeReviewNotCompleted": "يجب إتمام مراجعة الكود قبل التسليم إلى ضمان الجودة"
+    "codeReviewNotCompleted": "يجب إتمام مراجعة الكود قبل التسليم إلى ضمان الجودة",
+    "requestNotInQa": "يمكن التحقق فقط من الطلبات الموجودة حالياً في مرحلة اختبار ضمان الجودة",
+    "acceptanceCriteriaNotVerified": "يجب التحقق من معايير القبول قبل اجتياز اختبار ضمان الجودة",
+    "regressionTestingNotCompleted": "يجب إتمام اختبارات التراجع قبل اجتياز اختبار ضمان الجودة"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -97,6 +100,8 @@
     "requestPlanned": "تم اعتماد المتطلبات ونقل الطلب إلى حالة مخطط",
     "requestScheduledForDevelopment": "تمت جدولة الطلب للتطوير بنجاح",
     "developmentStarted": "تم بدء التطوير ونقل الطلب إلى قيد التنفيذ",
-    "developmentCompletedHandedToQa": "تم إكمال التطوير وتسليم الطلب إلى ضمان الجودة"
+    "developmentCompletedHandedToQa": "تم إكمال التطوير وتسليم الطلب إلى ضمان الجودة",
+    "qaPassedMovedToUat": "تم اجتياز اختبار ضمان الجودة ونقل الطلب إلى انتظار اختبار القبول",
+    "qaFailedReturnedToDevelopment": "فشل اختبار ضمان الجودة وتمت إعادة الطلب إلى التطوير"
   }
 }
