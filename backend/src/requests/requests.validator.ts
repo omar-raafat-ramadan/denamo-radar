@@ -202,6 +202,7 @@ export function validateAttachmentUpload(
 // ------------------------------------------------------------
 export function computeAvailableActions(
   request: {
+    type: RequestType;
     requesterId: string;
     departmentId: string;
     approvingHodId: string | null;
@@ -240,14 +241,26 @@ export function computeAvailableActions(
   }
 
   if (
-    request.status === RequestStatus.PENDING_PRODUCT_TRIAGE &&
+    request.status === RequestStatus.PENDING_TECH_REVIEW &&
     permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT)
   ) {
     actions.push(RequestAction.PRODUCT_TRIAGE);
   }
 
   if (
-    request.status === RequestStatus.PENDING_TECH_REVIEW &&
+    (request.status === RequestStatus.PENDING_TECH_REVIEW ||
+      request.status === RequestStatus.UNDER_ASSESSMENT) &&
+    ((request.type === RequestType.FEATURE &&
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT)) ||
+      (request.type === RequestType.DEFECT &&
+        permissions.includes(Permission.REQUESTS_TEST)))
+  ) {
+    actions.push(RequestAction.DECLINE_REQUEST);
+  }
+
+  if (
+    (request.status === RequestStatus.PENDING_TECH_REVIEW ||
+      request.status === RequestStatus.UNDER_ASSESSMENT) &&
     permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)
   ) {
     actions.push(RequestAction.TECH_ASSESS);

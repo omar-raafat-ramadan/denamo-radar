@@ -47,7 +47,10 @@
     "missingRequiredRequestFields": "Please complete all required fields before submitting the request",
     "hodActionForbidden": "Only the authorized department HOD can perform this action",
     "requestNotPendingHodApproval": "This request is not pending HOD approval",
-    "invalidHodRejectionReason": "Selected rejection reason is invalid or inactive"
+    "invalidHodRejectionReason": "Selected rejection reason is invalid or inactive",
+    "requestNotPendingTechReview": "This request is not pending Technology review",
+    "requestDeclineForbidden": "You do not have permission to decline this type of request",
+    "invalidDeclineReason": "Selected decline reason is invalid or does not match the request type"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -68,6 +71,8 @@
     "attachmentUploaded": "Attachment uploaded successfully",
     "attachmentDeleted": "Attachment deleted successfully",
     "requestHodApproved": "Request approved and routed to Technology review",
-    "requestHodRejected": "Request rejected by HOD"
+    "requestHodRejected": "Request rejected by HOD",
+    "requestTriaged": "Request triaged and moved to Under Assessment",
+    "requestDeclined": "Request declined during triage"
   }
 }

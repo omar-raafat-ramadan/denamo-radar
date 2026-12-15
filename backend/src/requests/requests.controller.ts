@@ -36,8 +36,10 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
+import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
   MAX_ATTACHMENT_SIZE_BYTES,
@@ -119,6 +121,23 @@ export class RequestsController {
     @Query() query: QueryRequestsDto,
   ) {
     return this.requestsService.findDepartmentRequests(user, query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Technology Intake Queue (US-026)
+  // ------------------------------------------------------------
+  @Get('intake-queue')
+  @RequirePermission(Permission.REQUESTS_TRIAGE_PRODUCT)
+  @ApiOperation({
+    summary:
+      'List incoming Pending Tech Review requests (HOD-approved + expedited critical defects)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated Technology intake queue',
+  })
+  findIntakeQueue(@Query() query: QueryRequestsDto) {
+    return this.requestsService.findIntakeQueue(query);
   }
 
   // ------------------------------------------------------------
@@ -238,6 +257,50 @@ export class RequestsController {
     @Body() dto: HodRejectRequestDto,
   ) {
     return this.requestsService.hodReject(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Review & Triage Request (US-028)
+  // ------------------------------------------------------------
+  @Post(':id/triage')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_TRIAGE_PRODUCT)
+  @ApiOperation({
+    summary:
+      'Triage a Pending Tech Review request (confirm module, validate severity, assign team, move to Under Assessment)',
+  })
+  @ApiResponse({ status: 200, description: 'Request moved to Under Assessment' })
+  @ApiResponse({ status: 400, description: 'Request is not pending Tech Review' })
+  triage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: TriageRequestDto,
+  ) {
+    return this.requestsService.triage(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Decline Request During Triage (US-029)
+  // ------------------------------------------------------------
+  @Post(':id/decline')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'Decline a request during triage with a required reason (Product for features, QA for defects)',
+  })
+  @ApiResponse({ status: 200, description: 'Request declined' })
+  @ApiResponse({ status: 400, description: 'Invalid status or decline reason' })
+  @ApiResponse({
+    status: 403,
+    description: 'Caller lacks decline permission for this request type',
+  })
+  decline(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: DeclineRequestDto,
+  ) {
+    return this.requestsService.decline(id, user, dto);
   }
 
   // ------------------------------------------------------------
