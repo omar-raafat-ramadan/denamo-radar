@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { keepPreviousData as keepPreviousDataFn, skipToken, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import { appConfig } from '@/config/appConfig';
@@ -29,6 +29,7 @@ export default function useGet<TData = unknown, TError = unknown>(
         refetchInterval = false,
         refetchOnWindowFocus = appConfig.http.get.refetchOnWindowFocus,
         staleTime,
+        keepPreviousData = false,
         initialData,
         showErrorToast = true,
         onSuccess,
@@ -63,6 +64,7 @@ export default function useGet<TData = unknown, TError = unknown>(
         refetchInterval,
         refetchOnWindowFocus,
         staleTime,
+        placeholderData: keepPreviousData ? keepPreviousDataFn : undefined,
         initialData,
         retry: appConfig.http.get.retryCount,
     });

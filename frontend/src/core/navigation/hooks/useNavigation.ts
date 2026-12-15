@@ -59,7 +59,7 @@ export default function useNavigation(): UseNavigationReturn {
             else params.set(key, value);
         });
         const queryString = params.toString();
-        router.replace(queryString ? `${pathname}?${queryString}` : pathname);
+        router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
     }
 
     function refresh(): void {

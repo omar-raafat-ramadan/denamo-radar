@@ -6,6 +6,7 @@ export type UseGetOptions<TData = unknown, TError = unknown> = {
     refetchInterval?: number | false;
     refetchOnWindowFocus?: boolean;
     staleTime?: number;
+    keepPreviousData?: boolean;
     initialData?: TData;
     showErrorToast?: boolean;
     onSuccess?: (data: TData) => void;

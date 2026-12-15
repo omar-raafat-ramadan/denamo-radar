@@ -55,6 +55,8 @@ export default function useFetchRequests() {
     const result = useGet<PaginatedRequestsResponse, ErrorResponse>(endpoint, {
         keys: ['requests', 'list', effectiveScope, JSON.stringify(queryParams)],
         queryParams,
+        keepPreviousData: true,
+        staleTime: 30_000,
     });
 
     const requests: Request[] = result.response?.items ?? [];
