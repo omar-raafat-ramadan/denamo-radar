@@ -1,0 +1,17 @@
+export const topPaddingClasses = {
+    none: 'pt-0',
+    xs: 'pt-0.5',
+    sm: 'pt-1',
+    md: 'pt-2',
+    lg: 'pt-3',
+    xl: 'pt-4',
+    '2xl': 'pt-5',
+    '3xl': 'pt-6',
+    '4xl': 'pt-7',
+    '5xl': 'pt-8',
+    '6xl': 'pt-9',
+    '7xl': 'pt-10',
+    '8xl': 'pt-12',
+    '9xl': 'pt-14',
+    '10xl': 'pt-16',
+};

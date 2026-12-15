@@ -1,0 +1,17 @@
+export const endPaddingClasses = {
+    none: 'pe-0',
+    xs: 'pe-0.5',
+    sm: 'pe-1',
+    md: 'pe-2',
+    lg: 'pe-3',
+    xl: 'pe-4',
+    '2xl': 'pe-5',
+    '3xl': 'pe-6',
+    '4xl': 'pe-7',
+    '5xl': 'pe-8',
+    '6xl': 'pe-9',
+    '7xl': 'pe-10',
+    '8xl': 'pe-12',
+    '9xl': 'pe-14',
+    '10xl': 'pe-16',
+};

@@ -1,0 +1,132 @@
+import { cva } from 'class-variance-authority';
+
+import type { Adaptive } from '../types/Adaptive';
+import type { FontSize } from '../types/FontSize';
+
+export function composeFontSizeClasses(size: Adaptive<FontSize>): string {
+    if (typeof size === 'object') {
+        const fontSizeClasses = cva('', {
+            variants: {
+                base: {
+                    '2xs': 'text-2xs',
+                    xs: 'text-xs',
+                    sm: 'text-sm',
+                    base: 'text-base',
+                    lg: 'text-lg',
+                    xl: 'text-xl',
+                    '2xl': 'text-2xl',
+                    '3xl': 'text-3xl',
+                    '4xl': 'text-4xl',
+                    '5xl': 'text-5xl',
+                    '6xl': 'text-6xl',
+                    '7xl': 'text-7xl',
+                    '8xl': 'text-8xl',
+                    '9xl': 'text-9xl',
+                },
+                sm: {
+                    '2xs': 'sm:text-2xs',
+                    xs: 'sm:text-xs',
+                    sm: 'sm:text-sm',
+                    base: 'sm:text-base',
+                    lg: 'sm:text-lg',
+                    xl: 'sm:text-xl',
+                    '2xl': 'sm:text-2xl',
+                    '3xl': 'sm:text-3xl',
+                    '4xl': 'sm:text-4xl',
+                    '5xl': 'sm:text-5xl',
+                    '6xl': 'sm:text-6xl',
+                    '7xl': 'sm:text-7xl',
+                    '8xl': 'sm:text-8xl',
+                    '9xl': 'sm:text-9xl',
+                },
+                md: {
+                    '2xs': 'md:text-2xs',
+                    xs: 'md:text-xs',
+                    sm: 'md:text-sm',
+                    base: 'md:text-base',
+                    lg: 'md:text-lg',
+                    xl: 'md:text-xl',
+                    '2xl': 'md:text-2xl',
+                    '3xl': 'md:text-3xl',
+                    '4xl': 'md:text-4xl',
+                    '5xl': 'md:text-5xl',
+                    '6xl': 'md:text-6xl',
+                    '7xl': 'md:text-7xl',
+                    '8xl': 'md:text-8xl',
+                    '9xl': 'md:text-9xl',
+                },
+                lg: {
+                    '2xs': 'lg:text-2xs',
+                    xs: 'lg:text-xs',
+                    sm: 'lg:text-sm',
+                    base: 'lg:text-base',
+                    lg: 'lg:text-lg',
+                    xl: 'lg:text-xl',
+                    '2xl': 'lg:text-2xl',
+                    '3xl': 'lg:text-3xl',
+                    '4xl': 'lg:text-4xl',
+                    '5xl': 'lg:text-5xl',
+                    '6xl': 'lg:text-6xl',
+                    '7xl': 'lg:text-7xl',
+                    '8xl': 'lg:text-8xl',
+                    '9xl': 'lg:text-9xl',
+                },
+                xl: {
+                    '2xs': 'xl:text-2xs',
+                    xs: 'xl:text-xs',
+                    sm: 'xl:text-sm',
+                    base: 'xl:text-base',
+                    lg: 'xl:text-lg',
+                    xl: 'xl:text-xl',
+                    '2xl': 'xl:text-2xl',
+                    '3xl': 'xl:text-3xl',
+                    '4xl': 'xl:text-4xl',
+                    '5xl': 'xl:text-5xl',
+                    '6xl': 'xl:text-6xl',
+                    '7xl': 'xl:text-7xl',
+                    '8xl': 'xl:text-8xl',
+                    '9xl': 'xl:text-9xl',
+                },
+                '2xl': {
+                    '2xs': '2xl:text-2xs',
+                    xs: '2xl:text-xs',
+                    sm: '2xl:text-sm',
+                    base: '2xl:text-base',
+                    lg: '2xl:text-lg',
+                    xl: '2xl:text-xl',
+                    '2xl': '2xl:text-2xl',
+                    '3xl': '2xl:text-3xl',
+                    '4xl': '2xl:text-4xl',
+                    '5xl': '2xl:text-5xl',
+                    '6xl': '2xl:text-6xl',
+                    '7xl': '2xl:text-7xl',
+                    '8xl': '2xl:text-8xl',
+                    '9xl': '2xl:text-9xl',
+                },
+            },
+        });
+        return fontSizeClasses({ base: size.base, sm: size.sm, md: size.md, lg: size.lg, xl: size.xl, '2xl': size['2xl'] });
+    }
+
+    const fontSizeClasses = cva('', {
+        variants: {
+            fontSize: {
+                '2xs': 'text-2xs',
+                xs: 'text-xs',
+                sm: 'text-sm',
+                base: 'text-base',
+                lg: 'text-lg',
+                xl: 'text-xl',
+                '2xl': 'text-2xl',
+                '3xl': 'text-3xl',
+                '4xl': 'text-4xl',
+                '5xl': 'text-5xl',
+                '6xl': 'text-6xl',
+                '7xl': 'text-7xl',
+                '8xl': 'text-8xl',
+                '9xl': 'text-9xl',
+            },
+        },
+    });
+    return fontSizeClasses({ fontSize: size });
+}

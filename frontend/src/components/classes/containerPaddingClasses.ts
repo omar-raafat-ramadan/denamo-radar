@@ -1,0 +1,17 @@
+export const containerPaddingClasses = {
+    none: 'py-0',
+    xs: 'py-10',
+    sm: 'py-12',
+    md: 'py-14',
+    lg: 'py-16',
+    xl: 'py-18',
+    '2xl': 'py-20',
+    '3xl': 'py-24',
+    '4xl': 'py-28',
+    '5xl': 'py-32',
+    '6xl': 'py-36',
+    '7xl': 'py-40',
+    '8xl': 'py-44',
+    '9xl': 'py-52',
+    '10xl': 'py-56',
+};

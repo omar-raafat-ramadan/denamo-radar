@@ -1,0 +1,17 @@
+export const paddingClasses = {
+    none: 'p-0',
+    xs: 'p-0.5',
+    sm: 'p-1',
+    md: 'p-2',
+    lg: 'p-3',
+    xl: 'p-4',
+    '2xl': 'p-5',
+    '3xl': 'p-6',
+    '4xl': 'p-7',
+    '5xl': 'p-8',
+    '6xl': 'p-9',
+    '7xl': 'p-10',
+    '8xl': 'p-12',
+    '9xl': 'p-14',
+    '10xl': 'p-16',
+};

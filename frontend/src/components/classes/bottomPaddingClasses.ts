@@ -1,0 +1,17 @@
+export const bottomPaddingClasses = {
+    none: 'pb-0',
+    xs: 'pb-0.5',
+    sm: 'pb-1',
+    md: 'pb-2',
+    lg: 'pb-3',
+    xl: 'pb-4',
+    '2xl': 'pb-5',
+    '3xl': 'pb-6',
+    '4xl': 'pb-7',
+    '5xl': 'pb-8',
+    '6xl': 'pb-9',
+    '7xl': 'pb-10',
+    '8xl': 'pb-12',
+    '9xl': 'pb-14',
+    '10xl': 'pb-16',
+};
