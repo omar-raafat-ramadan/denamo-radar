@@ -1,0 +1,29 @@
+{
+  "errors": {
+    "invalidEmailDomain": "Only @yourparts.com email addresses are allowed",
+    "emailAlreadyExists": "An account with this email address already exists",
+    "departmentNotFound": "Selected department does not exist",
+    "verificationTokenRequired": "Verification token is required",
+    "invalidVerificationLink": "Invalid verification link",
+    "expiredVerificationLink": "Verification link has expired",
+    "passwordsDoNotMatch": "Password and confirmation password do not match",
+    "invalidOrUsedToken": "Invalid or already used verification token",
+    "expiredVerificationToken": "Verification token has expired",
+    "invalidCredentials": "Invalid email or password",
+    "emailNotVerified": "Please verify your email address before logging in",
+    "passwordNotCreated": "Please create your password using the verification link sent to your email",
+    "userNotFound": "User not found",
+    "tokenRequired": "Authentication token is required",
+    "invalidOrExpiredToken": "Invalid or expired authentication token",
+    "invalidTokenPayload": "Invalid authentication token payload",
+    "sessionExpiredOrRevoked": "Session has expired or been terminated",
+    "emailNotVerifiedForPortal": "Please verify your email address to access the portal",
+    "insufficientPermissions": "You do not have permission to access this resource"
+  },
+  "messages": {
+    "registerSuccess": "Registration successful. Please check your company email to verify your account.",
+    "verifyEmailSuccess": "Email verified successfully. Please create your password.",
+    "createPasswordSuccess": "Password created successfully. You can now log in.",
+    "logoutSuccess": "Logged out successfully"
+  }
+}

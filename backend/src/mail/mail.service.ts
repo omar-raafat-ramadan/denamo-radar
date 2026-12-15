@@ -1,0 +1,45 @@
+import { Injectable, Logger } from '@nestjs/common';
+import nodemailer, { Transporter } from 'nodemailer';
+
+@Injectable()
+export class MailService {
+  private readonly logger = new Logger(MailService.name);
+  private readonly transporter: Transporter | null;
+
+  constructor() {
+    if (process.env.SMTP_HOST) {
+      this.transporter = nodemailer.createTransport({
+        host: process.env.SMTP_HOST,
+        port: Number(process.env.SMTP_PORT ?? 587),
+        secure: Number(process.env.SMTP_PORT ?? 587) === 465,
+        auth: process.env.SMTP_USER
+          ? {
+              user: process.env.SMTP_USER,
+              pass: process.env.SMTP_PASS,
+            }
+          : undefined,
+      });
+    } else {
+      this.transporter = null;
+    }
+  }
+
+  async sendVerificationEmail(to: string, verificationLink: string): Promise<void> {
+    const from = process.env.SMTP_FROM ?? 'Denamo Radar <no-reply@yourparts.com>';
+
+    if (!this.transporter) {
+      this.logger.log(
+        `[DEV MAIL] Verification email to ${to} -> ${verificationLink}`,
+      );
+      return;
+    }
+
+    await this.transporter.sendMail({
+      from,
+      to,
+      subject: 'Verify your Denamo Radar account',
+      text: `Welcome to Denamo Radar! Please verify your email and create your password using this link: ${verificationLink}`,
+      html: `<p>Welcome to Denamo Radar!</p><p>Please verify your email and create your password by clicking the link below:</p><p><a href="${verificationLink}">${verificationLink}</a></p>`,
+    });
+  }
+}

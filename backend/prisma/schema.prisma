@@ -5,3 +5,62 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum Role {
+  EMPLOYEE
+  HOD
+  ADMIN
+}
+
+model Department {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  hodId     String?
+  hod       User?    @relation("DepartmentHod", fields: [hodId], references: [id], onDelete: SetNull)
+  users     User[]   @relation("DepartmentUsers")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("departments")
+}
+
+model User {
+  id                 String              @id @default(uuid())
+  email              String              @unique
+  password           String?
+  role               Role                @default(EMPLOYEE)
+  isVerified         Boolean             @default(false)
+  emailVerifiedAt    DateTime?
+  departmentId       String
+  department         Department          @relation("DepartmentUsers", fields: [departmentId], references: [id])
+  headedDepartments  Department[]        @relation("DepartmentHod")
+  verificationTokens VerificationToken[]
+  sessions           Session[]
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  @@map("users")
+}
+
+model VerificationToken {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("verification_tokens")
+}
+
+model Session {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@map("sessions")
+}

@@ -1,0 +1,29 @@
+{
+  "errors": {
+    "invalidEmailDomain": "يُسمح فقط بعناوين البريد الإلكتروني التي تنتهي بـ @yourparts.com",
+    "emailAlreadyExists": "يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل",
+    "departmentNotFound": "القسم المحدد غير موجود",
+    "verificationTokenRequired": "رمز التحقق مطلوب",
+    "invalidVerificationLink": "رابط التحقق غير صالح",
+    "expiredVerificationLink": "انتهت صلاحية رابط التحقق",
+    "passwordsDoNotMatch": "كلمة المرور وتأكيد كلمة المرور غير متطابقتين",
+    "invalidOrUsedToken": "رمز التحقق غير صالح أو تم استخدامه بالفعل",
+    "expiredVerificationToken": "انتهت صلاحية رمز التحقق",
+    "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
+    "emailNotVerified": "يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول",
+    "passwordNotCreated": "يرجى إنشاء كلمة المرور باستخدام رابط التحقق المرسل إلى بريدك الإلكتروني",
+    "userNotFound": "المستخدم غير موجود",
+    "tokenRequired": "رمز المصادقة مطلوب",
+    "invalidOrExpiredToken": "رمز المصادقة غير صالح أو منتهي الصلاحية",
+    "invalidTokenPayload": "بيانات رمز المصادقة غير صالحة",
+    "sessionExpiredOrRevoked": "انتهت الجلسة أو تم إنهاؤها",
+    "emailNotVerifiedForPortal": "يرجى تأكيد بريدك الإلكتروني للوصول إلى البوابة",
+    "insufficientPermissions": "ليس لديك صلاحية للوصول إلى هذا المورد"
+  },
+  "messages": {
+    "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
+    "verifyEmailSuccess": "تم تأكيد البريد الإلكتروني بنجاح. يرجى إنشاء كلمة المرور.",
+    "createPasswordSuccess": "تم إنشاء كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.",
+    "logoutSuccess": "تم تسجيل الخروج بنجاح"
+  }
+}
