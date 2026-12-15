@@ -48,6 +48,7 @@ model User {
   submittedRequests  Request[]           @relation("RequestedBy")
   approvingRequests  Request[]           @relation("ApprovingHod")
   ownedRequests      Request[]           @relation("CurrentOwner")
+  hodDecisions       Request[]           @relation("HodDecisionBy")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -231,7 +232,10 @@ model Request {
   preferredDeliveryDate    DateTime?
   businessDeadlineReason   String?
 
-  // Decision / Release metadata (US-022)
+  // Decision / Release metadata (US-022, US-024, US-025)
+  hodDecisionById          String?
+  hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)
+  hodDecisionAt            DateTime?
   decisionReasonId         String?
   decisionReason           Reason?                    @relation(fields: [decisionReasonId], references: [id], onDelete: SetNull)
   decisionComment          String?

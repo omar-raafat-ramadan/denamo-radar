@@ -44,7 +44,10 @@
     "gearModuleOtherRequired": "يرجى تحديد اسم وحدة Gear عند اختيار أخرى",
     "workaroundDescriptionRequired": "وصف الحل البديل مطلوب عند توفر حل بديل",
     "affectedDepartmentsRequired": "يجب اختيار قسم واحد متأثر على الأقل لطلبات الميزات",
-    "missingRequiredRequestFields": "يرجى استكمال جميع الحقول المطلوبة قبل إرسال الطلب"
+    "missingRequiredRequestFields": "يرجى استكمال جميع الحقول المطلوبة قبل إرسال الطلب",
+    "hodActionForbidden": "يمكن لمدير القسم المخوّل فقط تنفيذ هذا الإجراء",
+    "requestNotPendingHodApproval": "هذا الطلب ليس بانتظار موافقة مدير القسم",
+    "invalidHodRejectionReason": "سبب الرفض المحدد غير صالح أو غير نشط"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -63,6 +66,8 @@
     "requestUpdated": "تم تحديث الطلب بنجاح",
     "requestDraftDeleted": "تم حذف مسودة الطلب بنجاح",
     "attachmentUploaded": "تم رفع المرفق بنجاح",
-    "attachmentDeleted": "تم حذف المرفق بنجاح"
+    "attachmentDeleted": "تم حذف المرفق بنجاح",
+    "requestHodApproved": "تمت الموافقة على الطلب وتوجيهه إلى مراجعة التكنولوجيا",
+    "requestHodRejected": "تم رفض الطلب من قِبل مدير القسم"
   }
 }

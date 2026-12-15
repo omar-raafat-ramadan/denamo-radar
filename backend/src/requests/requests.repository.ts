@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma, RequestStatus, RequestType } from '@prisma/client';
+import { Prisma, ReasonType, RequestStatus, RequestType, Role } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 // ------------------------------------------------------------
@@ -47,9 +47,11 @@ export const REQUEST_DETAIL_SELECT = {
   approvingHodId: true,
   currentOwnerId: true,
   requester: { select: USER_SUMMARY_SELECT },
-  department: { select: { id: true, name: true } },
+  department: { select: { id: true, name: true, hodId: true } },
   approvingHod: { select: USER_SUMMARY_SELECT },
   currentOwner: { select: USER_SUMMARY_SELECT },
+  hodDecisionBy: { select: USER_SUMMARY_SELECT },
+  hodDecisionAt: true,
   gearModuleId: true,
   gearModule: {
     select: {
@@ -140,6 +142,34 @@ export class RequestsRepository {
       where: { id },
       select: { id: true, name: true, isOther: true, isActive: true },
     });
+  }
+
+  findHodAssignedDepartmentIds(userId: string) {
+    return this.prisma.department
+      .findMany({
+        where: { hodId: userId },
+        select: { id: true },
+      })
+      .then((depts) => depts.map((d) => d.id));
+  }
+
+  findActiveReasonByIdAndType(id: string, type: ReasonType) {
+    return this.prisma.reason.findFirst({
+      where: { id, type, isActive: true },
+      select: { id: true, label: true, type: true },
+    });
+  }
+
+  findTechReviewerEmails() {
+    return this.prisma.user
+      .findMany({
+        where: {
+          isActive: true,
+          role: { in: [Role.TECH_HOD, Role.ENGINEERING_MANAGER] },
+        },
+        select: { email: true },
+      })
+      .then((users) => users.map((u) => u.email));
   }
 
   // ------------------------------------------------------------

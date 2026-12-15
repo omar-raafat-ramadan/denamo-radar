@@ -7,12 +7,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, RequestStatus, RequestType } from '@prisma/client';
+import { Prisma, ReasonType, RequestStatus, RequestType } from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
 import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { PermissionsService } from '../auth/permissions/permissions.service.js';
+import { MailService } from '../mail/mail.service.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
+import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
@@ -34,6 +36,7 @@ export class RequestsService {
   constructor(
     private readonly requestsRepository: RequestsRepository,
     private readonly permissionsService: PermissionsService,
+    private readonly mailService: MailService,
     private readonly i18n: I18nService,
   ) {}
 
@@ -473,10 +476,12 @@ export class RequestsService {
         OR: [{ status: { not: RequestStatus.DRAFT } }, { requesterId: user.id }],
       };
     } else if (permissions.includes(Permission.REQUESTS_READ_DEPARTMENT)) {
+      const assignedDepartmentIds =
+        await this.resolveAccessibleDepartmentIds(user);
       scopeWhere = {
         OR: [
           {
-            departmentId: user.departmentId,
+            departmentId: { in: assignedDepartmentIds },
             status: { not: RequestStatus.DRAFT },
           },
           { requesterId: user.id },
@@ -495,6 +500,143 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
+  // MARK: View Department Requests (US-023)
+  // ------------------------------------------------------------
+  async findDepartmentRequests(
+    user: AuthenticatedUser,
+    query: QueryRequestsDto,
+  ) {
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+
+    const scopeWhere: Prisma.RequestWhereInput = {
+      departmentId: { in: assignedDepartmentIds },
+      status: { not: RequestStatus.DRAFT },
+    };
+
+    const where = this.buildFilterWhere(query, scopeWhere);
+    const result = await this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        isPendingApproval: item.status === RequestStatus.PENDING_HOD_APPROVAL,
+      })),
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Approve Request (US-024)
+  // ------------------------------------------------------------
+  async hodApprove(id: string, user: AuthenticatedUser) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    await this.assertCanPerformHodDecision(request, user);
+
+    if (request.status !== RequestStatus.PENDING_HOD_APPROVAL) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotPendingHodApproval'),
+      );
+    }
+
+    const now = new Date();
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.PENDING_TECH_REVIEW,
+      hodApprovedAt: now,
+      hodDecisionById: user.id,
+      hodDecisionAt: now,
+      currentOwnerId: null,
+    });
+
+    // Notify requester and Technology reviewers
+    const techEmails = await this.requestsRepository.findTechReviewerEmails();
+    const tracking = updated.trackingId ?? updated.id;
+    await Promise.allSettled([
+      this.mailService.sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} approved by HOD`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) has been approved by your department HOD and routed to Technology review.`,
+      ),
+      this.mailService.sendNotificationEmail(
+        techEmails,
+        `New request ${tracking} pending Technology review`,
+        `Request "${updated.title ?? tracking}" (${tracking}) from ${request.department.name} has been approved by HOD and is ready for Technology review.`,
+      ),
+    ]);
+
+    return {
+      message: this.i18n.t('messages.requestHodApproved'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Reject Request (US-025)
+  // ------------------------------------------------------------
+  async hodReject(
+    id: string,
+    user: AuthenticatedUser,
+    dto: HodRejectRequestDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    await this.assertCanPerformHodDecision(request, user);
+
+    if (request.status !== RequestStatus.PENDING_HOD_APPROVAL) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotPendingHodApproval'),
+      );
+    }
+
+    const reason = await this.requestsRepository.findActiveReasonByIdAndType(
+      dto.reasonId,
+      ReasonType.HOD_REJECTION,
+    );
+    if (!reason) {
+      throw new BadRequestException(
+        this.i18n.t('errors.invalidHodRejectionReason'),
+      );
+    }
+
+    const now = new Date();
+    const comment = dto.comment?.trim() ?? null;
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.HOD_REJECTED,
+      decisionReasonId: reason.id,
+      decisionComment: comment,
+      hodDecisionById: user.id,
+      hodDecisionAt: now,
+      currentOwnerId: request.requesterId,
+    });
+
+    const tracking = updated.trackingId ?? updated.id;
+    const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.mailService
+      .sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} rejected by HOD`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) was rejected by your department HOD. Reason: ${reasonText}`,
+      )
+      .catch(() => undefined);
+
+    return {
+      message: this.i18n.t('messages.requestHodRejected'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
   // MARK: View Request Details (US-022)
   // ------------------------------------------------------------
   async findOne(id: string, user: AuthenticatedUser) {
@@ -506,9 +648,16 @@ export class RequestsService {
     const permissions = await this.permissionsService.getPermissionsForRole(
       user.role,
     );
-    this.assertCanView(request, user, permissions);
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
 
-    const availableActions = computeAvailableActions(request, user, permissions);
+    const availableActions = computeAvailableActions(
+      request,
+      user,
+      permissions,
+      assignedDepartmentIds,
+    );
 
     return {
       ...request,
@@ -593,7 +742,9 @@ export class RequestsService {
     const permissions = await this.permissionsService.getPermissionsForRole(
       user.role,
     );
-    this.assertCanView(request, user, permissions);
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
 
     const attachment = await this.requestsRepository.findAttachmentById(
       requestId,
@@ -668,6 +819,40 @@ export class RequestsService {
     }
   }
 
+  private async resolveAccessibleDepartmentIds(
+    user: AuthenticatedUser,
+  ): Promise<string[]> {
+    const headedIds =
+      await this.requestsRepository.findHodAssignedDepartmentIds(user.id);
+    if (headedIds.length > 0) return headedIds;
+    return [user.departmentId];
+  }
+
+  private async assertCanPerformHodDecision(
+    request: {
+      departmentId: string;
+      approvingHodId: string | null;
+      department: { hodId: string | null };
+    },
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    if (permissions.includes(Permission.REQUESTS_READ_ALL)) return;
+
+    const headedIds =
+      await this.requestsRepository.findHodAssignedDepartmentIds(user.id);
+    const isAuthorizedHod =
+      request.approvingHodId === user.id ||
+      request.department.hodId === user.id ||
+      headedIds.includes(request.departmentId);
+
+    if (!isAuthorizedHod) {
+      throw new ForbiddenException(this.i18n.t('errors.hodActionForbidden'));
+    }
+  }
+
   private assertCanView(
     request: {
       requesterId: string;
@@ -676,6 +861,7 @@ export class RequestsService {
     },
     user: AuthenticatedUser,
     permissions: Permission[],
+    assignedDepartmentIds: string[],
   ): void {
     if (request.requesterId === user.id) return;
 
@@ -688,7 +874,7 @@ export class RequestsService {
 
     if (
       permissions.includes(Permission.REQUESTS_READ_DEPARTMENT) &&
-      request.departmentId === user.departmentId
+      assignedDepartmentIds.includes(request.departmentId)
     ) {
       return;
     }

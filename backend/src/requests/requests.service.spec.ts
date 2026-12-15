@@ -20,6 +20,9 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   let repository: {
     findRequesterContext: ReturnType<typeof vi.fn>;
     findGearModuleById: ReturnType<typeof vi.fn>;
+    findHodAssignedDepartmentIds: ReturnType<typeof vi.fn>;
+    findActiveReasonByIdAndType: ReturnType<typeof vi.fn>;
+    findTechReviewerEmails: ReturnType<typeof vi.fn>;
     createDraft: ReturnType<typeof vi.fn>;
     createAndSubmit: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
@@ -34,6 +37,9 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   };
   let permissionsService: {
     getPermissionsForRole: ReturnType<typeof vi.fn>;
+  };
+  let mailService: {
+    sendNotificationEmail: ReturnType<typeof vi.fn>;
   };
 
   const requesterUser = {
@@ -109,6 +115,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         isOther: false,
         isActive: true,
       }),
+      findHodAssignedDepartmentIds: vi.fn().mockResolvedValue(['dept-1']),
+      findActiveReasonByIdAndType: vi.fn(),
+      findTechReviewerEmails: vi
+        .fn()
+        .mockResolvedValue(['tech.hod@yourparts.com', 'em@yourparts.com']),
       createDraft: vi.fn(),
       createAndSubmit: vi.fn(),
       submitDraft: vi.fn(),
@@ -129,9 +140,14 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       ]),
     };
 
+    mailService = {
+      sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
+    };
+
     service = new RequestsService(
       repository as never,
       permissionsService as never,
+      mailService as never,
       { t: vi.fn((key: string) => key) } as never,
     );
   });
@@ -408,5 +424,151 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     await expect(service.findOne('missing-id', requesterUser)).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-023, US-024, US-025 — HOD Approval & Rejection
+  // ------------------------------------------------------------
+  it('lists non-draft requests across all departments assigned to the HOD', async () => {
+    repository.findHodAssignedDepartmentIds.mockResolvedValue([
+      'dept-1',
+      'dept-2',
+    ]);
+    repository.findManyPaginated.mockResolvedValue({
+      items: [
+        { id: 'req-1', status: RequestStatus.PENDING_HOD_APPROVAL },
+        { id: 'req-2', status: RequestStatus.PENDING_TECH_REVIEW },
+      ],
+      meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    const result = await service.findDepartmentRequests(hodUser, {});
+
+    expect(repository.findManyPaginated).toHaveBeenCalledWith(
+      {
+        AND: [
+          {
+            departmentId: { in: ['dept-1', 'dept-2'] },
+            status: { not: RequestStatus.DRAFT },
+          },
+        ],
+      },
+      1,
+      20,
+    );
+    expect(result.items[0].isPendingApproval).toBe(true);
+    expect(result.items[1].isPendingApproval).toBe(false);
+  });
+
+  it('approves a Pending HOD Approval request, routes to Tech Review, and notifies requester + Tech', async () => {
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_DEPARTMENT,
+      Permission.REQUESTS_APPROVE_BUSINESS,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      trackingId: 'DEF-00001',
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: { id: 'dept-1', name: 'Finance', hodId: hodUser.id },
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.PENDING_TECH_REVIEW,
+    });
+
+    const result = await service.hodApprove('req-1', hodUser);
+
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        status: RequestStatus.PENDING_TECH_REVIEW,
+        hodDecisionById: hodUser.id,
+        currentOwnerId: null,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
+    expect(result.request.status).toBe(RequestStatus.PENDING_TECH_REVIEW);
+  });
+
+  it('blocks an unauthorized HOD from approving another department’s request', async () => {
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_DEPARTMENT,
+      Permission.REQUESTS_APPROVE_BUSINESS,
+    ]);
+    repository.findHodAssignedDepartmentIds.mockResolvedValue(['dept-99']);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+      approvingHodId: 'another-hod',
+      department: { id: 'dept-1', name: 'Finance', hodId: 'another-hod' },
+    });
+
+    await expect(service.hodApprove('req-1', hodUser)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('rejects a Pending HOD Approval request with a valid HOD_REJECTION reason and notifies requester', async () => {
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_DEPARTMENT,
+      Permission.REQUESTS_APPROVE_BUSINESS,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      trackingId: 'DEF-00001',
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: { id: 'dept-1', name: 'Finance', hodId: hodUser.id },
+    });
+    repository.findActiveReasonByIdAndType.mockResolvedValue({
+      id: 'reason-1',
+      label: 'Not aligned with department priorities',
+      type: 'HOD_REJECTION',
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.HOD_REJECTED,
+    });
+
+    const result = await service.hodReject('req-1', hodUser, {
+      reasonId: 'reason-1',
+      comment: 'Revisit next quarter',
+    });
+
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        status: RequestStatus.HOD_REJECTED,
+        decisionReasonId: 'reason-1',
+        decisionComment: 'Revisit next quarter',
+        hodDecisionById: hodUser.id,
+        currentOwnerId: requesterUser.id,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(1);
+    expect(result.request.status).toBe(RequestStatus.HOD_REJECTED);
+  });
+
+  it('rejects HOD rejection when reason is invalid or not an active HOD_REJECTION reason', async () => {
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_DEPARTMENT,
+      Permission.REQUESTS_APPROVE_BUSINESS,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: { id: 'dept-1', name: 'Finance', hodId: hodUser.id },
+    });
+    repository.findActiveReasonByIdAndType.mockResolvedValue(null);
+
+    await expect(
+      service.hodReject('req-1', hodUser, { reasonId: 'bad-reason' }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

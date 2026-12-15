@@ -45,4 +45,34 @@ export class MailService {
       html: `<p>Welcome to Denamo Radar!</p><p>Please verify your email and create your password by clicking the link below:</p><p><a href="${verificationLink}">${verificationLink}</a></p>`,
     });
   }
+
+  // ------------------------------------------------------------
+  // MARK: Send Notification Email
+  // ------------------------------------------------------------
+  async sendNotificationEmail(
+    to: string | string[],
+    subject: string,
+    text: string,
+    html?: string,
+  ): Promise<void> {
+    const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
+    if (recipients.length === 0) return;
+
+    const from = process.env.SMTP_FROM ?? 'Denamo Radar <no-reply@yourparts.com>';
+
+    if (!this.transporter) {
+      this.logger.log(
+        `[DEV MAIL] Notification to ${recipients.join(', ')} | ${subject} -> ${text}`,
+      );
+      return;
+    }
+
+    await this.transporter.sendMail({
+      from,
+      to: recipients.join(', '),
+      subject,
+      text,
+      html: html ?? `<p>${text}</p>`,
+    });
+  }
 }
