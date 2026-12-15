@@ -3,6 +3,7 @@
     "invalidEmailDomain": "يُسمح فقط بعناوين البريد الإلكتروني التي تنتهي بـ @yourparts.com",
     "emailAlreadyExists": "يوجد حساب مسجل بهذا البريد الإلكتروني بالفعل",
     "departmentNotFound": "القسم المحدد غير موجود",
+    "departmentAlreadyExists": "يوجد قسم بهذا الاسم بالفعل",
     "verificationTokenRequired": "رمز التحقق مطلوب",
     "invalidVerificationLink": "رابط التحقق غير صالح",
     "expiredVerificationLink": "انتهت صلاحية رابط التحقق",
@@ -11,8 +12,10 @@
     "expiredVerificationToken": "انتهت صلاحية رمز التحقق",
     "invalidCredentials": "البريد الإلكتروني أو كلمة المرور غير صحيحة",
     "emailNotVerified": "يرجى تأكيد بريدك الإلكتروني قبل تسجيل الدخول",
+    "accountDeactivated": "تم إيقاف حسابك. يرجى التواصل مع مسؤول النظام",
     "passwordNotCreated": "يرجى إنشاء كلمة المرور باستخدام رابط التحقق المرسل إلى بريدك الإلكتروني",
     "userNotFound": "المستخدم غير موجود",
+    "hodUserNotFound": "مدير القسم المحدد غير موجود",
     "tokenRequired": "رمز المصادقة مطلوب",
     "invalidOrExpiredToken": "رمز المصادقة غير صالح أو منتهي الصلاحية",
     "invalidTokenPayload": "بيانات رمز المصادقة غير صالحة",
@@ -24,6 +27,9 @@
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
     "verifyEmailSuccess": "تم تأكيد البريد الإلكتروني بنجاح. يرجى إنشاء كلمة المرور.",
     "createPasswordSuccess": "تم إنشاء كلمة المرور بنجاح. يمكنك تسجيل الدخول الآن.",
-    "logoutSuccess": "تم تسجيل الخروج بنجاح"
+    "logoutSuccess": "تم تسجيل الخروج بنجاح",
+    "userStatusUpdated": "تم تحديث حالة المستخدم بنجاح",
+    "userRoleUpdated": "تم تحديث صلاحية المستخدم بنجاح",
+    "departmentHodUpdated": "تم تحديث مدير القسم بنجاح"
   }
 }

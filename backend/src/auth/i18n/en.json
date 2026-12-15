@@ -3,6 +3,7 @@
     "invalidEmailDomain": "Only @yourparts.com email addresses are allowed",
     "emailAlreadyExists": "An account with this email address already exists",
     "departmentNotFound": "Selected department does not exist",
+    "departmentAlreadyExists": "A department with this name already exists",
     "verificationTokenRequired": "Verification token is required",
     "invalidVerificationLink": "Invalid verification link",
     "expiredVerificationLink": "Verification link has expired",
@@ -11,8 +12,10 @@
     "expiredVerificationToken": "Verification token has expired",
     "invalidCredentials": "Invalid email or password",
     "emailNotVerified": "Please verify your email address before logging in",
+    "accountDeactivated": "Your account has been deactivated. Please contact an administrator",
     "passwordNotCreated": "Please create your password using the verification link sent to your email",
     "userNotFound": "User not found",
+    "hodUserNotFound": "Selected HOD user does not exist",
     "tokenRequired": "Authentication token is required",
     "invalidOrExpiredToken": "Invalid or expired authentication token",
     "invalidTokenPayload": "Invalid authentication token payload",
@@ -24,6 +27,9 @@
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
     "verifyEmailSuccess": "Email verified successfully. Please create your password.",
     "createPasswordSuccess": "Password created successfully. You can now log in.",
-    "logoutSuccess": "Logged out successfully"
+    "logoutSuccess": "Logged out successfully",
+    "userStatusUpdated": "User status updated successfully",
+    "userRoleUpdated": "User role updated successfully",
+    "departmentHodUpdated": "Department HOD updated successfully"
   }
 }

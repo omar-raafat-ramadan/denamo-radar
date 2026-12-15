@@ -214,8 +214,9 @@ describe('AuthService (Epic 01 — Authentication)', () => {
         id: 'user-1',
         email: 'employee@yourparts.com',
         password: await hashPassword('StrongP@ss1'),
-        role: 'EMPLOYEE',
+        role: 'REQUESTER',
         isVerified: true,
+        isActive: true,
         department: { id: 'dept-1', name: 'Engineering', hod: null },
       });
 
@@ -232,8 +233,9 @@ describe('AuthService (Epic 01 — Authentication)', () => {
         id: 'user-1',
         email: 'employee@yourparts.com',
         password: await hashPassword('StrongP@ss1'),
-        role: 'EMPLOYEE',
+        role: 'REQUESTER',
         isVerified: true,
+        isActive: true,
         department: {
           id: 'dept-1',
           name: 'Engineering',

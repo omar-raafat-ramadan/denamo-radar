@@ -13,6 +13,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { CreatePasswordDto } from './dto/create-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { getPermissionsForRole } from './permissions/permissions.constants.js';
 import { hashPassword, verifyPassword } from './utils/password.util.js';
 import {
   ALLOWED_EMAIL_DOMAIN,
@@ -244,6 +245,10 @@ export class AuthService {
       throw new ForbiddenException(this.t('errors.emailNotVerified'));
     }
 
+    if (!user.isActive) {
+      throw new ForbiddenException(this.t('errors.accountDeactivated'));
+    }
+
     if (!user.password) {
       throw new ForbiddenException(this.t('errors.passwordNotCreated'));
     }
@@ -278,9 +283,12 @@ export class AuthService {
       accessToken,
       user: {
         id: user.id,
+        name: user.name,
         email: user.email,
         role: user.role,
+        permissions: getPermissionsForRole(user.role),
         isVerified: user.isVerified,
+        isActive: user.isActive,
         department: {
           id: user.department.id,
           name: user.department.name,
@@ -319,9 +327,11 @@ export class AuthService {
       where: { id: userId },
       select: {
         id: true,
+        name: true,
         email: true,
         role: true,
         isVerified: true,
+        isActive: true,
         department: {
           select: {
             id: true,
@@ -343,9 +353,12 @@ export class AuthService {
 
     return {
       id: user.id,
+      name: user.name,
       email: user.email,
       role: user.role,
+      permissions: getPermissionsForRole(user.role),
       isVerified: user.isVerified,
+      isActive: user.isActive,
       department: {
         id: user.department.id,
         name: user.department.name,

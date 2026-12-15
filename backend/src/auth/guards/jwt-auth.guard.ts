@@ -72,6 +72,10 @@ export class JwtAuthGuard implements CanActivate {
       throw new ForbiddenException(this.t('errors.emailNotVerifiedForPortal'));
     }
 
+    if (!session.user.isActive) {
+      throw new ForbiddenException(this.t('errors.accountDeactivated'));
+    }
+
     request.user = {
       id: session.user.id,
       email: session.user.email,

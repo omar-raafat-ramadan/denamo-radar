@@ -7,9 +7,15 @@ datasource db {
 }
 
 enum Role {
-  EMPLOYEE
-  HOD
   ADMIN
+  REQUESTER
+  DEPARTMENT_HOD
+  PRODUCT_OWNER
+  ENGINEERING_MANAGER
+  TECH_HOD
+  DEVELOPER
+  QA_ENGINEER
+  HOD_DELEGATE
 }
 
 model Department {
@@ -26,10 +32,12 @@ model Department {
 
 model User {
   id                 String              @id @default(uuid())
+  name               String?
   email              String              @unique
   password           String?
-  role               Role                @default(EMPLOYEE)
+  role               Role                @default(REQUESTER)
   isVerified         Boolean             @default(false)
+  isActive           Boolean             @default(true)
   emailVerifiedAt    DateTime?
   departmentId       String
   department         Department          @relation("DepartmentUsers", fields: [departmentId], references: [id])
