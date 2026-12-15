@@ -2,13 +2,11 @@
 
 import type { JSX } from 'react';
 
-import { Building2, UserRound } from 'lucide-react';
-
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 
 import type { Request } from '../../types/Request';
 import type { RequestDecisionRequestBody } from '../../types/RequestDecisionRequestBody';
-import { BusinessImpactBadge, RequestTypeLabel } from '../RequestBadges';
+import RequestSummaryCard from '../RequestSummaryCard';
 
 import ApprovalDecisionForm from './ApprovalDecisionForm';
 
@@ -34,26 +32,7 @@ export default function ApprovalDecisionDialog({ target, onClose }: ApprovalDeci
                                 <DialogDescription>Check the details, then approve or reject this request.</DialogDescription>
                             </div>
 
-                            <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs">
-                                <div className="flex items-start justify-between gap-3">
-                                    <div className="min-w-0">
-                                        <p className="font-mono text-xs text-muted-foreground">{target.request.trackingId}</p>
-                                        <p className="mt-1 leading-snug font-medium text-pretty">{target.request.title}</p>
-                                    </div>
-                                    <BusinessImpactBadge impact={target.request.businessImpact} />
-                                </div>
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
-                                    <RequestTypeLabel type={target.request.type} />
-                                    <span className="inline-flex items-center gap-1.5">
-                                        <UserRound className="size-3.5" aria-hidden />
-                                        {target.request.requester.name}
-                                    </span>
-                                    <span className="inline-flex items-center gap-1.5">
-                                        <Building2 className="size-3.5" aria-hidden />
-                                        {target.request.department}
-                                    </span>
-                                </div>
-                            </div>
+                            <RequestSummaryCard request={target.request} />
                         </DialogHeader>
 
                         {/* key remounts the form (and its defaults) for each request or preset decision */}

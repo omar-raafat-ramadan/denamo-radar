@@ -15,14 +15,22 @@ import {
     SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/Sidebar';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { developersRole } from '@/features/developers/constants/developersRole';
+import { productManagerRole } from '@/features/product_manager/constants/productManagerRole';
+import { qaRole } from '@/features/qa/constants/qaRole';
+import { releaseRole } from '@/features/release/constants/releaseRole';
 import { currentUser } from '@/features/requests/constants/mockRequests';
+import { getWorkflowQueue } from '@/features/requests/functions/getWorkflowQueue';
+import useFetchWorkflowRequests from '@/features/requests/hooks/useFetchWorkflowRequests';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
+import type { WorkflowRole } from '@/features/requests/types/WorkflowRole';
 
 type NavItem = {
     title: string;
@@ -46,12 +54,14 @@ const mainNav: NavItem[] = [
     },
 ];
 
+const workflowNav: WorkflowRole[] = [productManagerRole, developersRole, qaRole, releaseRole];
+
 /**
  * Radar application sidebar — shell only.
- * Replace `mainNav` when request/workflow routes land.
  */
 export default function AppSidebar(): JSX.Element {
     const pathname = usePathname();
+    const { requests: workflowRequests } = useFetchWorkflowRequests();
 
     return (
         <Sidebar collapsible="icon">
@@ -88,6 +98,29 @@ export default function AppSidebar(): JSX.Element {
                                             <span>{item.title}</span>
                                         </Link>
                                     </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            );
+                        })}
+                    </SidebarMenu>
+                </SidebarGroup>
+
+                <SidebarGroup>
+                    <SidebarGroupLabel>Workflow</SidebarGroupLabel>
+                    <SidebarMenu>
+                        {workflowNav.map((role) => {
+                            const Icon = role.icon;
+                            const href = role.href();
+                            const isActive = pathname === href || pathname.startsWith(`${href}/`);
+                            const waiting = role.stages.reduce((total, stage) => total + getWorkflowQueue(stage, workflowRequests).length, 0);
+                            return (
+                                <SidebarMenuItem key={role.id}>
+                                    <SidebarMenuButton asChild isActive={isActive} tooltip={role.title}>
+                                        <Link href={href} className={cn(isActive && 'font-medium')}>
+                                            <Icon />
+                                            <span>{role.title}</span>
+                                        </Link>
+                                    </SidebarMenuButton>
+                                    {waiting > 0 && <SidebarMenuBadge>{waiting}</SidebarMenuBadge>}
                                 </SidebarMenuItem>
                             );
                         })}

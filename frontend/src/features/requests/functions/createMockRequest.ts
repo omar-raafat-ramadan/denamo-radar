@@ -35,6 +35,7 @@ export async function createMockRequest({ payload }: { payload: CreateRequestReq
         attachments: [],
         decisionHistory: [],
         release: null,
+        workflowData: {},
     };
     const details = applyRequestBody(empty, payload, id);
 

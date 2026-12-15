@@ -77,23 +77,49 @@ function buildDecisionHistory(request: Request, approvingHod: RequestPerson): Re
         });
     }
 
-    const progress: RequestStatus[] = ['under_assessment', 'approved', 'in_progress', 'in_uat', 'closed'];
+    const progress: RequestStatus[] = [
+        'under_assessment',
+        'planned',
+        'ready_for_dev',
+        'in_progress',
+        'testing',
+        'pending_uat',
+        'ready_for_release',
+        'released',
+        'closed',
+    ];
     const reached = progress.indexOf(request.status);
+    const techHead = person(requestOwners.tech, roles.tech);
 
-    if (reached >= 0 && !expedited) {
-        steps.push({ action: 'approved', status: 'under_assessment', actor: hod, comment: 'Valid business need. Approved for assessment.' });
+    if ((reached >= 0 || request.status === 'pending_tech_review') && !expedited) {
+        steps.push({ action: 'approved', status: 'pending_tech_review', actor: hod, comment: 'Valid business need. Approved for triage.' });
+    }
+    if (reached >= 0) {
+        steps.push({ action: 'approved', status: 'under_assessment', actor: reviewer, comment: 'Request is complete. Proceeding to assessment.' });
     }
     if (reached >= 1) {
-        steps.push({ action: 'approved', status: 'approved', actor: reviewer, comment: 'Scope confirmed and added to the delivery backlog.' });
+        steps.push({ action: 'approved', status: 'planned', actor: techHead, comment: 'Scope confirmed and approved for planning.' });
     }
     if (reached >= 2) {
-        steps.push({ action: 'assigned', status: 'in_progress', actor: person(requestOwners.dev, roles.dev), comment: 'Picked up for development.' });
+        steps.push({ action: 'status_changed', status: 'ready_for_dev', actor: person(requestOwners.analyst, roles.analyst), comment: 'Definition of Ready complete.' });
     }
     if (reached >= 3) {
-        steps.push({ action: 'status_changed', status: 'in_uat', actor: person(requestOwners.qa, roles.qa), comment: 'Ready for user acceptance testing.' });
+        steps.push({ action: 'assigned', status: 'in_progress', actor: person(requestOwners.dev, roles.dev), comment: 'Picked up for development.' });
     }
     if (reached >= 4) {
-        steps.push({ action: 'released', status: 'closed', actor: person(requestOwners.qa, roles.qa), comment: 'Verified in production.' });
+        steps.push({ action: 'status_changed', status: 'testing', actor: person(requestOwners.dev, roles.dev), comment: 'Code review completed. Sent to QA.' });
+    }
+    if (reached >= 5) {
+        steps.push({ action: 'approved', status: 'pending_uat', actor: person(requestOwners.qa, roles.qa), comment: 'QA passed. Ready for business UAT.' });
+    }
+    if (reached >= 6) {
+        steps.push({ action: 'approved', status: 'ready_for_release', actor: person(request.requester, roles.requester), comment: 'UAT passed.' });
+    }
+    if (reached >= 7) {
+        steps.push({ action: 'released', status: 'released', actor: techHead, comment: 'Deployed to production.' });
+    }
+    if (reached >= 8) {
+        steps.push({ action: 'status_changed', status: 'closed', actor: person(requestOwners.qa, roles.qa), comment: 'Verified in production.' });
     }
 
     const dates = spreadDates(request.createdAt, request.updatedAt, steps.length);
@@ -151,11 +177,24 @@ function deriveDetails(request: Request): RequestDetails {
                   additionalDetails: '',
               },
         attachments,
+        // Request 125 was assessed already, so it shows up in the prioritization queue.
+        workflowData:
+            request.id === '125'
+                ? {
+                      assessment: {
+                          feasibility: 'feasible',
+                          technicalImpact: 'Touches the sales order list and the approval service. No data migration needed.',
+                          estimatedEffort: 8,
+                          effortUnit: 'days',
+                          assessmentNotes: 'Reuses the existing bulk action pattern.',
+                      },
+                  }
+                : {},
         decisionHistory: buildDecisionHistory(request, approvingHod),
         release:
-            request.status === 'closed'
+            request.status === 'closed' || request.status === 'released'
                 ? { version: 'v2.14.0', releaseDate: request.updatedAt, notes: 'Released to all users.' }
-                : request.status === 'in_uat'
+                : request.status === 'pending_uat' || request.status === 'ready_for_release'
                   ? { version: 'v2.15.0', releaseDate: dayjs(request.updatedAt).add(7, 'day').toISOString(), notes: 'Planned release after UAT sign-off.' }
                   : null,
     };

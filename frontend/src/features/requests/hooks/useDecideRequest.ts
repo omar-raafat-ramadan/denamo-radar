@@ -8,6 +8,7 @@ import { queryClient } from '@/core/http/config';
 import { usePost } from '@/core/http/hooks/usePost';
 import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
 import type { MutationVars } from '@/core/http/types/MutationVars';
+import { syncWorkflowRequests } from '../functions/syncWorkflowRequests';
 
 import { decideMockRequest } from '../functions/decideMockRequest';
 import { getMockApprovalQueue } from '../functions/getMockApprovalQueue';
@@ -61,6 +62,7 @@ export default function useDecideRequest(id: string): UseDecideRequestReturn {
                         queryClient.setQueryData(getRequestDetailsQueryKey(id), { data: getMockRequestDetails(id) });
                         queryClient.setQueryData(approvalQueueQueryKey, { data: getMockApprovalQueue() });
                         queryClient.removeQueries({ queryKey: [requestsRoutes.api.base()] });
+                        syncWorkflowRequests();
                     } else {
                         void queryClient.invalidateQueries({ queryKey: getRequestDetailsQueryKey(id) });
                         void queryClient.invalidateQueries({ queryKey: approvalQueueQueryKey });

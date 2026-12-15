@@ -21,9 +21,15 @@ export type RequestDetailsResponse = {
             | 'pending_hod_approval'
             | 'pending_tech_review'
             | 'under_assessment'
-            | 'approved'
+            | 'declined'
+            | 'deferred'
+            | 'planned'
+            | 'ready_for_dev'
             | 'in_progress'
-            | 'in_uat'
+            | 'testing'
+            | 'pending_uat'
+            | 'ready_for_release'
+            | 'released'
             | 'rejected'
             | 'hod_rejected'
             | 'closed';
@@ -77,9 +83,15 @@ export type RequestDetailsResponse = {
                 | 'pending_hod_approval'
                 | 'pending_tech_review'
                 | 'under_assessment'
-                | 'approved'
+                | 'declined'
+                | 'deferred'
+                | 'planned'
+                | 'ready_for_dev'
                 | 'in_progress'
-                | 'in_uat'
+                | 'testing'
+                | 'pending_uat'
+                | 'ready_for_release'
+                | 'released'
                 | 'rejected'
                 | 'hod_rejected'
                 | 'closed';
@@ -93,5 +105,8 @@ export type RequestDetailsResponse = {
             releaseDate: string;
             notes: string | null;
         } | null;
+
+        // Stage data recorded by the workflow screens, keyed by stage id
+        workflowData: Record<string, Record<string, unknown>>;
     };
 };
