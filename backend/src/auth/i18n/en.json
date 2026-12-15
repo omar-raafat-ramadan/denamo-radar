@@ -70,7 +70,9 @@
     "codeReviewNotCompleted": "Code review must be completed before QA handover",
     "requestNotInQa": "Only requests currently in QA testing can be verified",
     "acceptanceCriteriaNotVerified": "Acceptance criteria must be verified before passing QA",
-    "regressionTestingNotCompleted": "Regression testing must be completed before passing QA"
+    "regressionTestingNotCompleted": "Regression testing must be completed before passing QA",
+    "requestNotPendingUat": "Only requests currently Pending UAT can be approved or rejected",
+    "uatActionForbidden": "Only the requester or an authorized HOD delegate can perform UAT actions on this request"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -102,6 +104,8 @@
     "developmentStarted": "Development started and request moved to In Progress",
     "developmentCompletedHandedToQa": "Development completed and request handed over to QA",
     "qaPassedMovedToUat": "QA verification passed and request moved to Pending UAT",
-    "qaFailedReturnedToDevelopment": "QA verification failed and request returned to Engineering"
+    "qaFailedReturnedToDevelopment": "QA verification failed and request returned to Engineering",
+    "uatApprovedReadyForRelease": "UAT approved and request moved to Ready for Release",
+    "uatRejectedReturnedToDevelopment": "UAT rejected and request returned to Engineering"
   }
 }

@@ -56,6 +56,8 @@ model User {
   scheduledRequests  Request[]           @relation("ScheduledBy")
   assignedRequests   Request[]           @relation("AssignedDeveloper")
   qaTestResults      QaTestResult[]      @relation("QaTestedBy")
+  uatDecisions       UatResult[]         @relation("UatDecidedBy")
+  uatApprovals       Request[]           @relation("UatApprovedBy")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -192,6 +194,11 @@ enum QaResultStatus {
   FAILED
 }
 
+enum UatResultStatus {
+  APPROVED
+  REJECTED
+}
+
 enum RequestStatus {
   DRAFT
   PENDING_HOD_APPROVAL
@@ -208,6 +215,7 @@ enum RequestStatus {
   IN_PROGRESS
   IN_QA
   PENDING_UAT
+  READY_FOR_RELEASE
   PENDING_RELEASE_APPROVAL
   RELEASED
   CLOSED
@@ -306,6 +314,9 @@ model Request {
   codeReviewCompleted      Boolean                    @default(false)
   codeReviewNotes          String?
   developmentCompletedAt   DateTime?
+  uatApprovedById          String?
+  uatApprovedBy            User?                      @relation("UatApprovedBy", fields: [uatApprovedById], references: [id], onDelete: SetNull)
+  uatApprovedAt            DateTime?
 
   hodDecisionById          String?
   hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)
@@ -330,6 +341,7 @@ model Request {
 
   attachments              RequestAttachment[]
   qaResults                QaTestResult[]
+  uatResults               UatResult[]
 
   @@index([requesterId, status])
   @@index([departmentId, status])
@@ -372,4 +384,18 @@ model QaTestResult {
 
   @@index([requestId, createdAt])
   @@map("qa_test_results")
+}
+
+model UatResult {
+  id          String          @id @default(uuid())
+  requestId   String
+  request     Request         @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  decidedById String
+  decidedBy   User            @relation("UatDecidedBy", fields: [decidedById], references: [id])
+  status      UatResultStatus
+  feedback    String?
+  createdAt   DateTime        @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("uat_results")
 }

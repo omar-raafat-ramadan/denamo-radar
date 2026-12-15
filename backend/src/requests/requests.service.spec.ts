@@ -14,6 +14,7 @@ import {
   RequestType,
   Role,
   TechnicalSeverity,
+  UatResultStatus,
 } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Permission } from '../auth/permissions/permissions.constants.js';
@@ -36,6 +37,8 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     findManyPaginated: ReturnType<typeof vi.fn>;
     findQaQueuePaginated: ReturnType<typeof vi.fn>;
     recordQaResultAndUpdateRequest: ReturnType<typeof vi.fn>;
+    findUatQueuePaginated: ReturnType<typeof vi.fn>;
+    recordUatResultAndUpdateRequest: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findRawWithAttachments: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -142,6 +145,8 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       findManyPaginated: vi.fn(),
       findQaQueuePaginated: vi.fn(),
       recordQaResultAndUpdateRequest: vi.fn(),
+      findUatQueuePaginated: vi.fn(),
+      recordUatResultAndUpdateRequest: vi.fn(),
       findById: vi.fn(),
       findRawWithAttachments: vi.fn(),
       update: vi.fn(),
@@ -1229,6 +1234,131 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       'dev@yourparts.com',
       expect.stringContaining('failed QA'),
       expect.stringContaining('Rounding still off by 0.01'),
+    );
+  });
+
+  // ------------------------------------------------------------
+  // MARK: Business UAT
+  // ------------------------------------------------------------
+  it('scopes Pending UAT queue to requester own requests', async () => {
+    repository.findUatQueuePaginated.mockResolvedValue({
+      items: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+    });
+
+    await service.findUatQueue(requesterUser, {});
+
+    expect(repository.findUatQueuePaginated).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: RequestStatus.PENDING_UAT,
+        requesterId: 'user-1',
+      }),
+      1,
+      20,
+    );
+  });
+
+  it('allows requester to approve UAT and moves request to READY_FOR_RELEASE', async () => {
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_UAT,
+    });
+    repository.recordUatResultAndUpdateRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.READY_FOR_RELEASE,
+      uatResults: [{ id: 'uat-1', status: UatResultStatus.APPROVED }],
+    });
+
+    const result = await service.approveUat('req-1', requesterUser, {
+      feedback: 'Looks great on staging',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.READY_FOR_RELEASE);
+    expect(repository.recordUatResultAndUpdateRequest).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        decidedById: 'user-1',
+        status: UatResultStatus.APPROVED,
+        feedback: 'Looks great on staging',
+      }),
+      expect.objectContaining({
+        status: RequestStatus.READY_FOR_RELEASE,
+        uatApprovedById: 'user-1',
+        currentOwnerId: null,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalled();
+  });
+
+  it('forbids unauthorized users from performing UAT actions', async () => {
+    const otherUser = {
+      id: 'user-99',
+      email: 'other@yourparts.com',
+      role: Role.REQUESTER,
+      departmentId: 'dept-2',
+      sessionId: 'sess-99',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_UAT,
+    });
+
+    await expect(
+      service.approveUat('req-1', otherUser, {}),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('allows authorized HOD delegate to reject UAT, preserve previous results, and return to IN_PROGRESS', async () => {
+    const delegateUser = {
+      id: 'del-1',
+      email: 'delegate@yourparts.com',
+      role: Role.HOD_DELEGATE,
+      departmentId: 'dept-1',
+      sessionId: 'sess-del',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_DEPARTMENT,
+      Permission.REQUESTS_UAT,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_UAT,
+      assignedDeveloperId: 'dev-1',
+      assignedDeveloper: { email: 'dev@yourparts.com' },
+    });
+    repository.recordUatResultAndUpdateRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.IN_PROGRESS,
+      uatResults: [{ id: 'uat-2', status: UatResultStatus.REJECTED }],
+    });
+
+    const result = await service.rejectUat('req-1', delegateUser, {
+      feedback: 'Missing VAT breakdown column in export',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.IN_PROGRESS);
+    expect(repository.recordUatResultAndUpdateRequest).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        decidedById: 'del-1',
+        status: UatResultStatus.REJECTED,
+        feedback: 'Missing VAT breakdown column in export',
+      }),
+      expect.objectContaining({
+        status: RequestStatus.IN_PROGRESS,
+        currentOwnerId: 'dev-1',
+        implementationCompleted: false,
+        codeReviewCompleted: false,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
+      'dev@yourparts.com',
+      expect.stringContaining('rejected in Business UAT'),
+      expect.stringContaining('Missing VAT breakdown column'),
     );
   });
 });
