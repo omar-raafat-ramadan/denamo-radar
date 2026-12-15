@@ -21,7 +21,13 @@
     "invalidTokenPayload": "بيانات رمز المصادقة غير صالحة",
     "sessionExpiredOrRevoked": "انتهت الجلسة أو تم إنهاؤها",
     "emailNotVerifiedForPortal": "يرجى تأكيد بريدك الإلكتروني للوصول إلى البوابة",
-    "insufficientPermissions": "ليس لديك صلاحية للوصول إلى هذا المورد"
+    "insufficientPermissions": "ليس لديك صلاحية للوصول إلى هذا المورد",
+    "gearModuleNotFound": "وحدة Gear غير موجودة",
+    "gearModuleAlreadyExists": "توجد وحدة Gear بهذا الاسم بالفعل",
+    "reasonNotFound": "السبب غير موجود",
+    "reasonAlreadyExists": "يوجد سبب بنفس النص لنوع القرار المحدد بالفعل",
+    "lockedRolePermissions": "لا يمكن تعديل صلاحيات دور المسؤول",
+    "unknownPermission": "مفتاح صلاحية واحد أو أكثر غير موجود"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -30,6 +36,10 @@
     "logoutSuccess": "تم تسجيل الخروج بنجاح",
     "userStatusUpdated": "تم تحديث حالة المستخدم بنجاح",
     "userRoleUpdated": "تم تحديث صلاحية المستخدم بنجاح",
-    "departmentHodUpdated": "تم تحديث مدير القسم بنجاح"
+    "departmentUpdated": "تم تحديث القسم بنجاح",
+    "departmentHodUpdated": "تم تحديث مدير القسم بنجاح",
+    "gearModuleUpdated": "تم تحديث وحدة Gear بنجاح",
+    "reasonUpdated": "تم تحديث السبب بنجاح",
+    "rolePermissionsUpdated": "تم تحديث صلاحيات الدور بنجاح"
   }
 }

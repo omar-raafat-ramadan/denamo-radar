@@ -8,19 +8,18 @@ import { Reflector } from '@nestjs/core';
 import { I18nService } from 'nestjs-i18n';
 import { AuthenticatedUser } from '../decorators/current-user.decorator.js';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator.js';
-import {
-  getPermissionsForRole,
-  Permission,
-} from '../permissions/permissions.constants.js';
+import { Permission } from '../permissions/permissions.constants.js';
+import { PermissionsService } from '../permissions/permissions.service.js';
 
 @Injectable()
 export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly i18n: I18nService,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
-  canActivate(context: ExecutionContext): boolean {
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const requiredPermissions = this.reflector.getAllAndOverride<Permission[]>(
       PERMISSIONS_KEY,
       [context.getHandler(), context.getClass()],
@@ -38,7 +37,9 @@ export class PermissionsGuard implements CanActivate {
       );
     }
 
-    const userPermissions = getPermissionsForRole(request.user.role);
+    const userPermissions = await this.permissionsService.getPermissionsForRole(
+      request.user.role,
+    );
     const hasAll = requiredPermissions.every((perm) =>
       userPermissions.includes(perm),
     );

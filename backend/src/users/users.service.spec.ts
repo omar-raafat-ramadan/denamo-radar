@@ -1,11 +1,19 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Role } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { Permission } from '../auth/permissions/permissions.constants.js';
+import {
+  DEFAULT_ROLE_PERMISSIONS,
+  Permission,
+  ROLE_METADATA,
+} from '../auth/permissions/permissions.constants.js';
 import { UsersService } from './users.service.js';
 
 describe('UsersService (US-006 & US-007)', () => {
   let service: UsersService;
+  let permissionsService: {
+    getPermissionsForRole: ReturnType<typeof vi.fn>;
+    getRoles: ReturnType<typeof vi.fn>;
+  };
   let usersRepository: {
     findMany: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
@@ -27,9 +35,22 @@ describe('UsersService (US-006 & US-007)', () => {
       updateStatus: vi.fn(),
     };
 
+    permissionsService = {
+      getPermissionsForRole: vi
+        .fn()
+        .mockImplementation(async (role) => DEFAULT_ROLE_PERMISSIONS[role]),
+      getRoles: vi.fn().mockResolvedValue(
+        Object.values(ROLE_METADATA).map((meta) => ({
+          ...meta,
+          permissions: DEFAULT_ROLE_PERMISSIONS[meta.role],
+        })),
+      ),
+    };
+
     service = new UsersService(
       usersRepository as never,
       { t: vi.fn((key: string) => key) } as never,
+      permissionsService as never,
     );
   });
 
@@ -54,8 +75,8 @@ describe('UsersService (US-006 & US-007)', () => {
     expect(result[0].permissions).toContain(Permission.REQUESTS_CREATE);
   });
 
-  it('returns all 9 defined roles with permissions', () => {
-    const roles = service.getRoles();
+  it('returns all 9 roles with permissions from the permissions service', async () => {
+    const roles = await service.getRoles();
     expect(roles).toHaveLength(9);
     expect(roles.find((r) => r.role === Role.ADMIN)?.permissions).toContain(
       Permission.ROLES_MANAGE,

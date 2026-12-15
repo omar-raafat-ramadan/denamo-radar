@@ -11,7 +11,7 @@ import { AuthRepository } from './auth.repository.js';
 import { CreatePasswordDto } from './dto/create-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
-import { getPermissionsForRole } from './permissions/permissions.constants.js';
+import { PermissionsService } from './permissions/permissions.service.js';
 import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
 
@@ -23,6 +23,7 @@ export class AuthService {
     private readonly passwordService: PasswordService,
     private readonly mailService: MailService,
     private readonly i18n: I18nService,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
   // ------------------------------------------------------------
@@ -199,7 +200,9 @@ export class AuthService {
       name: user.name,
       email: user.email,
       role: user.role,
-      permissions: getPermissionsForRole(user.role),
+      permissions: await this.permissionsService.getPermissionsForRole(
+        user.role,
+      ),
       isVerified: user.isVerified,
       isActive: user.isActive,
       department: {

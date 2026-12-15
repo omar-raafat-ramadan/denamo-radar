@@ -68,6 +68,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
       passwordService,
       mailService as never,
       { t: vi.fn((key: string) => key) } as never,
+      { getPermissionsForRole: vi.fn().mockResolvedValue([]) } as never,
     );
   });
 

@@ -3,11 +3,14 @@ import {
   Controller,
   Get,
   Param,
+  ParseEnumPipe,
   ParseUUIDPipe,
   Patch,
+  Put,
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Role } from '@prisma/client';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -19,6 +22,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
+import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto.js';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto.js';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
@@ -55,6 +59,35 @@ export class UsersController {
   @ApiResponse({ status: 200, description: 'List of role definitions' })
   getRoles() {
     return this.usersService.getRoles();
+  }
+
+  // ------------------------------------------------------------
+  // MARK: List Permission Catalog
+  // ------------------------------------------------------------
+  @Get('permissions')
+  @RequirePermissions(Permission.ROLES_READ)
+  @ApiOperation({ summary: 'List all permission keys available to grant' })
+  @ApiResponse({ status: 200, description: 'Permission catalog' })
+  listPermissions() {
+    return this.usersService.listPermissions();
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Update Role Permissions
+  // ------------------------------------------------------------
+  @Put('roles/:role/permissions')
+  @RequirePermissions(Permission.ROLES_MANAGE)
+  @ApiOperation({
+    summary: 'Replace the set of permissions granted to a role',
+  })
+  @ApiResponse({ status: 200, description: 'Role permissions updated' })
+  @ApiResponse({ status: 400, description: 'Unknown permission key' })
+  @ApiResponse({ status: 403, description: 'Role permissions are locked' })
+  updateRolePermissions(
+    @Param('role', new ParseEnumPipe(Role)) role: Role,
+    @Body() dto: UpdateRolePermissionsDto,
+  ) {
+    return this.usersService.updateRolePermissions(role, dto);
   }
 
   // ------------------------------------------------------------
