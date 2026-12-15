@@ -3,7 +3,7 @@
 import type { JSX } from 'react';
 
 import dayjs from 'dayjs';
-import { ArrowLeft, CircleAlert, FileQuestion, RotateCw } from 'lucide-react';
+import { ArrowLeft, Calendar, CircleAlert, FileQuestion, GitBranch, Paperclip, RotateCw, User } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/Button';
@@ -29,6 +29,7 @@ import RequestCoreDetailsSections from './RequestCoreDetailsSections';
 import RequestDecisionHistory from './RequestDecisionHistory';
 import RequestDeliveryDetailsSections from './RequestDeliveryDetailsSections';
 import RequestDetailsActions from './RequestDetailsActions';
+import RequestDetailsSection from './RequestDetailsSection';
 import RequestDetailsSkeleton from './RequestDetailsSkeleton';
 
 export default function RequestDetailsView({ id }: { id: string }): JSX.Element {
@@ -39,7 +40,7 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
 
     if (isNotFound) {
         return (
-            <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8">
+            <div className="w-full p-4 sm:p-6 lg:p-8">
                 <StateView
                     icon={<FileQuestion />}
                     title="Request not found"
@@ -57,7 +58,7 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
 
     if (isError || !request) {
         return (
-            <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8">
+            <div className="w-full p-4 sm:p-6 lg:p-8">
                 <StateView
                     variant="destructive"
                     icon={<CircleAlert />}
@@ -89,18 +90,20 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
               : request.prioritizedAt ?? request.triagedAt ?? request.hodDecisionAt ?? null;
 
     return (
-        <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
+        <div className="flex w-full min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <Link
                 href={requestsRoutes.pages.list()}
-                className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+                className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
                 <ArrowLeft className="size-4" /> {t.common.backToRequests}
             </Link>
 
-            <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-start sm:justify-between">
-                <div className="flex min-w-0 flex-col gap-2">
+            <header className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs sm:p-6 lg:flex-row lg:items-start lg:justify-between">
+                <div className="flex min-w-0 flex-col gap-2.5">
                     <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">{request.trackingId ?? 'DRAFT'}</span>
+                        <span className="rounded-md border bg-muted/60 px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                            {request.trackingId ?? 'DRAFT'}
+                        </span>
                         <RequestStatusBadge status={request.status} />
                         <RequestTypeLabel type={request.type} />
                         {request.priority && <RequestPriorityBadge priority={request.priority} />}
@@ -109,18 +112,28 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                     <h1 className="text-2xl font-bold tracking-tight text-pretty sm:text-3xl">
                         {request.title || 'Untitled draft'}
                     </h1>
-                    <p className="text-sm text-muted-foreground">
-                        Submitted by{' '}
-                        <span className="font-medium text-foreground">
-                            {request.requester.name || request.requester.email}
-                        </span>{' '}
-                        ({request.department.name}) · Created{' '}
-                        {dayjs(request.createdAt).format(appConfig.formatter.dateTime)}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                        <span className="inline-flex items-center gap-1.5">
+                            <User className="size-3.5 shrink-0" aria-hidden />
+                            <span>
+                                Submitted by{' '}
+                                <span className="font-medium text-foreground">
+                                    {request.requester.name || request.requester.email}
+                                </span>{' '}
+                                ({request.department.name})
+                            </span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                            <Calendar className="size-3.5 shrink-0" aria-hidden />
+                            <span>Created {dayjs(request.createdAt).format(appConfig.formatter.dateTime)}</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div className="shrink-0 lg:pt-1">
+                    <RequestDetailsActions request={request} />
                 </div>
             </header>
-
-            <RequestDetailsActions request={request} />
 
             {(request.decisionReason || request.decisionComment || request.deferralReason) && (
                 <section className="rounded-xl border border-amber-300/60 bg-amber-50/50 p-4 text-sm dark:border-amber-500/30 dark:bg-amber-500/5">
@@ -149,19 +162,21 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                 </section>
             )}
 
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-                <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_340px] 2xl:grid-cols-[minmax(0,1fr)_380px]">
+                <div className="flex min-w-0 flex-col gap-6">
                     <RequestCoreDetailsSections request={request} />
 
                     {request.attachments.length > 0 && (
-                        <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
-                            <h2 className="mb-3 text-sm font-bold">Attachments ({request.attachments.length})</h2>
+                        <RequestDetailsSection
+                            title={`Attachments (${request.attachments.length})`}
+                            icon={Paperclip}
+                        >
                             <RequestAttachmentList
                                 requestId={request.id}
                                 attachments={request.attachments}
                                 canDelete={request.availableActions.includes('EDIT')}
                             />
-                        </section>
+                        </RequestDetailsSection>
                     )}
 
                     <RequestDeliveryDetailsSections request={request} />
@@ -171,11 +186,10 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                     <RequestDecisionHistory request={request} />
                 </div>
 
-                <aside className="flex flex-col gap-6">
-                    <section className="rounded-xl border bg-card p-5 shadow-xs">
-                        <h2 className="mb-4 text-sm font-bold">Workflow Progress</h2>
+                <aside className="flex flex-col gap-6 xl:sticky xl:top-6 xl:self-start">
+                    <RequestDetailsSection title="Workflow Progress" icon={GitBranch}>
                         <VerticalStepper steps={steps} />
-                    </section>
+                    </RequestDetailsSection>
                 </aside>
             </div>
         </div>

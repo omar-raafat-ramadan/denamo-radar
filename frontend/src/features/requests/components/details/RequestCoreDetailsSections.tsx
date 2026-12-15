@@ -32,7 +32,7 @@ export default function RequestCoreDetailsSections({ request }: RequestCoreDetai
     return (
         <>
             <RequestDetailsSection title="General Information" icon={FileText}>
-                <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     <DetailItem label="Requester">
                         <UserChip name={request.requester.name || request.requester.email} />
                     </DetailItem>
