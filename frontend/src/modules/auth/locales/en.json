@@ -1,0 +1,109 @@
+{
+  "common": {
+    "appName": "Denamo Radar",
+    "loading": "Loading...",
+    "backToLogin": "Back to login",
+    "required": "Required"
+  },
+  "login": {
+    "title": "Sign in",
+    "description": "Access the request management portal with your company credentials.",
+    "emailLabel": "Company email",
+    "emailPlaceholder": "name@yourparts.com",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "forgotPasswordLink": "Forgot password?",
+    "submit": "Sign in",
+    "registerPrompt": "Don't have an account?",
+    "registerLink": "Register",
+    "success": "Signed in successfully."
+  },
+  "register": {
+    "title": "Create your account",
+    "description": "Register with your company email and department to access Denamo Radar.",
+    "emailLabel": "Company email",
+    "emailPlaceholder": "name@yourparts.com",
+    "departmentLabel": "Department",
+    "departmentPlaceholder": "Search departments",
+    "departmentEmpty": "No departments found",
+    "submit": "Register",
+    "loginPrompt": "Already have an account?",
+    "loginLink": "Sign in",
+    "success": "Registration successful. Check your email to continue."
+  },
+  "checkEmail": {
+    "title": "Check your email",
+    "description": "We sent a verification link to {{email}}.",
+    "instructions": "Open the link in that email to verify your account and create a password.",
+    "missingContext": "Registration details were not found. Please register again.",
+    "openVerification": "Open verification link (dev)",
+    "backToRegister": "Back to registration"
+  },
+  "verifyEmail": {
+    "title": "Email verification",
+    "verifying": "Verifying your email...",
+    "success": "Email verified successfully. Redirecting to create password...",
+    "invalid": "This verification link is invalid.",
+    "expired": "This verification link has expired.",
+    "alreadyUsed": "This verification link has already been used.",
+    "error": "We could not verify your email. Please try again.",
+    "missingToken": "Verification token is missing."
+  },
+  "createPassword": {
+    "title": "Create password",
+    "description": "Choose a strong password to secure your account.",
+    "passwordLabel": "Password",
+    "passwordPlaceholder": "Create a password",
+    "confirmLabel": "Confirm password",
+    "confirmPlaceholder": "Re-enter your password",
+    "submit": "Create password",
+    "success": "Password created. You can now sign in.",
+    "missingToken": "Password setup token is missing or invalid.",
+    "requirements": {
+      "title": "Password requirements",
+      "minLength": "At least 8 characters",
+      "uppercase": "One uppercase letter",
+      "lowercase": "One lowercase letter",
+      "number": "One number",
+      "special": "One special character"
+    }
+  },
+  "logout": {
+    "action": "Log out",
+    "success": "You have been signed out.",
+    "error": "Unable to sign out. Please try again."
+  },
+  "forgotPassword": {
+    "title": "Forgot password",
+    "description": "Enter your email address and we'll send you a link to reset your password.",
+    "emailLabel": "Email address",
+    "emailPlaceholder": "name@yourparts.com",
+    "submit": "Send reset link",
+    "successTitle": "Check your email",
+    "successDescription": "If an account exists for {{email}}, we've sent a password reset link. Please check your inbox.",
+    "successToast": "If an account exists for that email, a password reset link has been sent.",
+    "sendAnother": "Send another link"
+  },
+  "resetPassword": {
+    "title": "Reset password",
+    "description": "Choose a strong new password for your account.",
+    "passwordLabel": "New password",
+    "passwordPlaceholder": "Enter your new password",
+    "confirmLabel": "Confirm password",
+    "confirmPlaceholder": "Re-enter your new password",
+    "submit": "Reset password",
+    "success": "Your password has been reset. You can now sign in with your new password.",
+    "missingToken": "This password reset link is missing or invalid.",
+    "invalidToken": "This password reset link is invalid.",
+    "expiredToken": "This password reset link has expired. Please request a new one.",
+    "usedToken": "This password reset link has already been used. Please request a new one.",
+    "requestNewLink": "Request a new reset link"
+  },
+  "guard": {
+    "checking": "Checking authentication...",
+    "permissionDenied": "You do not have permission to view this content."
+  },
+  "errors": {
+    "unexpected": "Something went wrong. Please try again."
+  }
+}

@@ -16,7 +16,7 @@ type DefaultLayoutProps = {
 
 /**
  * Application shell — sidebar, header, and scrollable content.
- * Auth guards deferred until backend authentication is ready.
+ * Route-level AuthGuard wraps protected pages; this layout renders the shell only.
  */
 export default function DefaultLayout({
     children,

@@ -54,5 +54,7 @@ export type AppConfig = {
     };
     routes: {
         home: string;
+        login: string;
+        register: string;
     };
 };
