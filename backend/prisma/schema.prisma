@@ -72,3 +72,79 @@ model Session {
 
   @@map("sessions")
 }
+
+// Permission catalog: one row per permission key defined in code.
+model Permission {
+  id              String           @id @default(uuid())
+  key             String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+// Which permissions each role holds. Managed by admins at runtime.
+model RolePermission {
+  id           String     @id @default(uuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([role, permissionId])
+  @@index([role])
+  @@map("role_permissions")
+}
+
+enum ReasonType {
+  HOD_REJECTION
+  FEATURE_DECLINE
+  DEFECT_DECLINE
+}
+
+enum BusinessImpact {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TechnicalSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum AffectedDepartmentOption {
+  OPERATIONS
+  COMMERCIAL
+  LOGISTICS
+  FINANCE
+  OTHER
+}
+
+model GearModule {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  isOther   Boolean  @default(false)
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("gear_modules")
+}
+
+model Reason {
+  id        String     @id @default(uuid())
+  label     String
+  type      ReasonType
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([type, label])
+  @@map("reasons")
+}

@@ -21,7 +21,13 @@
     "invalidTokenPayload": "Invalid authentication token payload",
     "sessionExpiredOrRevoked": "Session has expired or been terminated",
     "emailNotVerifiedForPortal": "Please verify your email address to access the portal",
-    "insufficientPermissions": "You do not have permission to access this resource"
+    "insufficientPermissions": "You do not have permission to access this resource",
+    "gearModuleNotFound": "Gear module not found",
+    "gearModuleAlreadyExists": "A Gear module with this name already exists",
+    "reasonNotFound": "Reason not found",
+    "reasonAlreadyExists": "A reason with this label already exists for the selected decision type",
+    "lockedRolePermissions": "The Admin role's permissions cannot be changed",
+    "unknownPermission": "One or more permission keys do not exist"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -30,6 +36,10 @@
     "logoutSuccess": "Logged out successfully",
     "userStatusUpdated": "User status updated successfully",
     "userRoleUpdated": "User role updated successfully",
-    "departmentHodUpdated": "Department HOD updated successfully"
+    "departmentUpdated": "Department updated successfully",
+    "departmentHodUpdated": "Department HOD updated successfully",
+    "gearModuleUpdated": "Gear module updated successfully",
+    "reasonUpdated": "Reason updated successfully",
+    "rolePermissionsUpdated": "Role permissions updated successfully"
   }
 }
