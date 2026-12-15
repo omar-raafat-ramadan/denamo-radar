@@ -54,7 +54,12 @@ export class AuthService {
       expiresAt,
     });
 
-    await this.mailService.sendVerificationEmail(user.email, token);
+    const frontendUrl = (
+      process.env.FRONTEND_URL ?? 'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(token)}`;
+
+    await this.mailService.sendVerificationEmail(user.email, verificationLink);
 
     return {
       message: this.i18n.t('messages.registerSuccess'),

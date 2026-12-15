@@ -119,7 +119,10 @@ describe('AuthService (Epic 01 — Authentication)', () => {
 
       expect(result.user.email).toBe('employee@yourparts.com');
       expect(tokenService.generateVerificationToken).toHaveBeenCalledOnce();
-      expect(mailService.sendVerificationEmail).toHaveBeenCalledOnce();
+      expect(mailService.sendVerificationEmail).toHaveBeenCalledWith(
+        'employee@yourparts.com',
+        `${(process.env.FRONTEND_URL ?? 'http://localhost:5173').replace(/\/+$/, '')}/verify-email?token=generated-verification-token`,
+      );
     });
   });
 
