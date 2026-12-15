@@ -1,5 +1,6 @@
 import type { Request, RequestPerson, RequestStatus } from './Request';
 import type { RequestFormValues } from './RequestFormValues';
+import type { WorkflowStageData } from './WorkflowStage';
 
 export type RequestAttachment = {
     id: string;
@@ -57,4 +58,6 @@ export type RequestDetails = Request & {
     attachments: RequestAttachment[];
     decisionHistory: RequestDecision[];
     release: RequestRelease | null;
+    /** What each workflow stage recorded for this request. Dummy data until the API stores it. */
+    workflowData: WorkflowStageData;
 };

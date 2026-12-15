@@ -42,3 +42,47 @@ export const toneClasses: Record<Tone, { badge: string; dot: string; icon: strin
         icon: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
     },
 };
+
+/** Selected state of a choice card colored by its tone: the card, its icon and its check mark. */
+export const toneSelectedClasses: Record<Tone, { card: string; icon: string; check: string }> = {
+    neutral: {
+        card: 'border-foreground/30 bg-linear-to-br from-muted to-background ring-4 ring-foreground/5',
+        icon: 'bg-foreground text-background shadow-sm',
+        check: 'border-foreground bg-foreground text-background',
+    },
+    amber: {
+        card: 'border-amber-400 bg-linear-to-br from-amber-50 to-background ring-4 ring-amber-500/10 dark:from-amber-500/10',
+        icon: 'bg-amber-500 text-white shadow-sm shadow-amber-500/30',
+        check: 'border-amber-500 bg-amber-500 text-white',
+    },
+    blue: {
+        card: 'border-blue-400 bg-linear-to-br from-blue-50 to-background ring-4 ring-blue-500/10 dark:from-blue-500/10',
+        icon: 'bg-blue-500 text-white shadow-sm shadow-blue-500/30',
+        check: 'border-blue-500 bg-blue-500 text-white',
+    },
+    violet: {
+        card: 'border-violet-400 bg-linear-to-br from-violet-50 to-background ring-4 ring-violet-500/10 dark:from-violet-500/10',
+        icon: 'bg-violet-500 text-white shadow-sm shadow-violet-500/30',
+        check: 'border-violet-500 bg-violet-500 text-white',
+    },
+    sky: {
+        card: 'border-sky-400 bg-linear-to-br from-sky-50 to-background ring-4 ring-sky-500/10 dark:from-sky-500/10',
+        icon: 'bg-sky-500 text-white shadow-sm shadow-sky-500/30',
+        check: 'border-sky-500 bg-sky-500 text-white',
+    },
+    green: {
+        card: 'border-emerald-400 bg-linear-to-br from-emerald-50 to-background ring-4 ring-emerald-500/10 dark:from-emerald-500/10',
+        icon: 'bg-emerald-500 text-white shadow-sm shadow-emerald-500/30',
+        check: 'border-emerald-500 bg-emerald-500 text-white',
+    },
+    red: {
+        card: 'border-rose-400 bg-linear-to-br from-rose-50 to-background ring-4 ring-rose-500/10 dark:from-rose-500/10',
+        icon: 'bg-rose-500 text-white shadow-sm shadow-rose-500/30',
+        check: 'border-rose-500 bg-rose-500 text-white',
+    },
+    orange: {
+        card: 'border-orange-400 bg-linear-to-br from-orange-50 to-background ring-4 ring-orange-500/10 dark:from-orange-500/10',
+        icon: 'bg-orange-500 text-white shadow-sm shadow-orange-500/30',
+        check: 'border-orange-500 bg-orange-500 text-white',
+    },
+};

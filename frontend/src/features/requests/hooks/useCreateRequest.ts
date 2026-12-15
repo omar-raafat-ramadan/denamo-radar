@@ -15,6 +15,7 @@ import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
 import type { MutationVars } from '@/core/http/types/MutationVars';
 import type { ValidationError } from '@/core/http/types/ValidationError';
 import useNavigation from '@/core/navigation/hooks/useNavigation';
+import { syncWorkflowRequests } from '../functions/syncWorkflowRequests';
 
 import { currentUser } from '../constants/mockRequests';
 import { requestFormDefaultValues } from '../constants/requestFormDefaultValues';
@@ -101,7 +102,10 @@ export default function useCreateRequest(): UseCreateRequestReturn {
     }
 
     function refreshRequests(): void {
-        if (isUsingDummyData) queryClient.removeQueries({ queryKey: [requestsRoutes.api.base()] });
+        if (isUsingDummyData) {
+            queryClient.removeQueries({ queryKey: [requestsRoutes.api.base()] });
+            syncWorkflowRequests();
+        }
         else void queryClient.invalidateQueries({ queryKey: [requestsRoutes.api.base()] });
     }
 

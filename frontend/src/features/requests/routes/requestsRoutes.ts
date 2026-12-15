@@ -4,6 +4,8 @@ export const requestsRoutes = {
         details: (id: string): string => `/requests/${id}`,
         decision: (id: string): string => `/requests/${id}/decision`,
         approvals: (): string => '/requests/approvals',
+        workflow: (): string => '/requests/workflow',
+        workflowStage: (id: string, stageId: string): string => `/requests/${id}/workflow/${stageId}`,
     },
     pages: {
         list: (): string => '/',
