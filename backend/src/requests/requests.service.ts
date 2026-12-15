@@ -188,6 +188,19 @@ export class RequestsService {
       currentOwnerId: route.currentOwnerId,
     });
 
+    await this.recordHistory(
+      submitted.id,
+      user.id,
+      'SUBMIT',
+      RequestStatus.DRAFT,
+      submitted.status,
+    );
+    await this.notifyAfterSubmission(
+      submitted,
+      context.email,
+      context.department.hod?.email ?? null,
+    );
+
     return {
       message: this.i18n.t('messages.requestSubmitted'),
       request: submitted,
@@ -1755,10 +1768,149 @@ export class RequestsService {
       currentOwnerId: null,
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'CLOSE',
+      RequestStatus.RELEASED,
+      RequestStatus.CLOSED,
+      dto.productionVerificationNotes?.trim() ?? null,
+    );
+
     return {
       message: this.i18n.t('messages.requestClosed'),
       request: updated,
     };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Dashboards & Request History
+  // ------------------------------------------------------------
+  async getRequesterDashboard(user: AuthenticatedUser) {
+    return this.requestsRepository.getDashboardStats({
+      requesterId: user.id,
+    });
+  }
+
+  async getDepartmentDashboard(user: AuthenticatedUser) {
+    const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+    const scopeWhere: Prisma.RequestWhereInput = {
+      departmentId: { in: departmentIds },
+    };
+
+    const [stats, pendingApprovals] = await Promise.all([
+      this.requestsRepository.getDashboardStats(scopeWhere),
+      this.requestsRepository.findManyPaginated(
+        {
+          ...scopeWhere,
+          status: RequestStatus.PENDING_HOD_APPROVAL,
+        },
+        1,
+        10,
+      ),
+    ]);
+
+    return {
+      ...stats,
+      pendingApprovalsCount: pendingApprovals.meta.total,
+      pendingApprovals: pendingApprovals.items,
+    };
+  }
+
+  async getPipelineDashboard() {
+    const [stats, breakdown] = await Promise.all([
+      this.requestsRepository.getDashboardStats({}),
+      this.requestsRepository.getPipelineBreakdown(),
+    ]);
+
+    return {
+      ...stats,
+      ...breakdown,
+    };
+  }
+
+  async getRequestHistory(id: string, user: AuthenticatedUser) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+
+    const history = await this.requestsRepository.findHistoryByRequestId(id);
+    return {
+      requestId: request.id,
+      trackingId: request.trackingId,
+      currentStatus: request.status,
+      history,
+    };
+  }
+
+  private async recordHistory(
+    requestId: string,
+    actorId: string,
+    action: string,
+    fromStatus: RequestStatus | null,
+    toStatus: RequestStatus,
+    comment?: string | null,
+  ) {
+    await this.requestsRepository
+      .addHistory?.({
+        requestId,
+        actorId,
+        action,
+        fromStatus,
+        toStatus,
+        comment: comment ?? null,
+      })
+      .catch(() => undefined);
+  }
+
+  private async notifyAfterSubmission(
+    submitted: {
+      id: string;
+      trackingId: string | null;
+      title: string | null;
+      status: RequestStatus;
+    },
+    requesterEmail: string,
+    hodEmail: string | null,
+  ) {
+    const tracking = submitted.trackingId ?? submitted.id;
+    const notifications: Promise<unknown>[] = [
+      this.mailService.sendNotificationEmail(
+        requesterEmail,
+        `Request ${tracking} submitted`,
+        `Your request "${submitted.title ?? tracking}" (${tracking}) has been submitted with status ${submitted.status}.`,
+      ),
+    ];
+
+    if (submitted.status === RequestStatus.PENDING_HOD_APPROVAL && hodEmail) {
+      notifications.push(
+        this.mailService.sendNotificationEmail(
+          hodEmail,
+          `Request ${tracking} requires your approval`,
+          `Request "${submitted.title ?? tracking}" (${tracking}) has been submitted and is awaiting your HOD approval.`,
+        ),
+      );
+    } else if (submitted.status === RequestStatus.PENDING_TECH_REVIEW) {
+      const techEmails = await this.requestsRepository.findTechReviewerEmails();
+      const recipients = hodEmail ? [...techEmails, hodEmail] : techEmails;
+      notifications.push(
+        this.mailService.sendNotificationEmail(
+          recipients,
+          `Critical defect ${tracking} submitted for immediate Tech Review`,
+          `Critical defect "${submitted.title ?? tracking}" (${tracking}) bypassed HOD approval and is awaiting Technology review.`,
+        ),
+      );
+    }
+
+    await Promise.allSettled(notifications);
   }
 
   // ------------------------------------------------------------
