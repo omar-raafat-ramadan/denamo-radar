@@ -25,6 +25,7 @@ export type RequestDetailsResponse = {
             | 'in_progress'
             | 'in_uat'
             | 'rejected'
+            | 'hod_rejected'
             | 'closed';
         requester: { id: string; name: string };
         currentOwner: { id: string; name: string };
@@ -80,6 +81,7 @@ export type RequestDetailsResponse = {
                 | 'in_progress'
                 | 'in_uat'
                 | 'rejected'
+                | 'hod_rejected'
                 | 'closed';
             actor: { id: string; name: string; role: string };
             comment: string | null;

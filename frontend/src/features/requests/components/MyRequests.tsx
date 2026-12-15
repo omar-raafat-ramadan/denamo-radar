@@ -222,7 +222,7 @@ export default function MyRequests(): JSX.Element {
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex min-w-0 flex-col gap-1">
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{scope === 'team' ? 'Team Requests' : 'My Requests'}</h1>
+                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{scope === 'team' ? 'Team Requests' : 'My Requests'}</h1>
                     <p className="text-sm text-pretty text-muted-foreground">
                         {scope === 'team' ? "Monitor and follow up on your team's requests." : 'Manage and track your requests.'}
                     </p>

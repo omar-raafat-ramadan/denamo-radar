@@ -1,11 +1,17 @@
 import type { Request, RequestPerson } from '../types/Request';
 
-export const currentUser: RequestPerson & { isHod: boolean; department: string; approvingHod: RequestPerson } = {
+export const currentUser: RequestPerson & {
+    isHod: boolean;
+    department: string;
+    approvingHod: RequestPerson;
+    assignedDepartments: string[];
+} = {
     id: 'u-1',
     name: 'Mona Adel',
     isHod: true,
     department: 'Commercial – Sales',
     approvingHod: { id: 'o-1', name: 'Ahmed Samir' },
+    assignedDepartments: ['Sales', 'Logistics', 'Procurement', 'Finance'],
 };
 
 export const team: Record<string, RequestPerson> = {

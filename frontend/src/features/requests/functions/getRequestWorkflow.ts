@@ -7,7 +7,7 @@ import { isExpedited } from './mockRequestStore';
 
 type StageId = 'submitted' | 'hod' | 'assessment' | 'development' | 'uat' | 'closed';
 
-const stageByStatus: Record<Exclude<RequestStatus, 'rejected'>, StageId> = {
+const stageByStatus: Record<Exclude<RequestStatus, 'rejected' | 'hod_rejected'>, StageId> = {
     draft: 'submitted',
     pending_hod_approval: 'hod',
     pending_tech_review: 'assessment',
@@ -30,8 +30,9 @@ export function getRequestWorkflow(request: RequestDetails): VerticalStep[] {
         { id: 'closed', title: 'Released & closed', description: request.release?.version },
     ];
 
-    const isRejected = request.status === 'rejected';
-    const activeStage: StageId = request.status === 'rejected' ? (expedited ? 'assessment' : 'hod') : stageByStatus[request.status];
+    const isRejected = request.status === 'rejected' || request.status === 'hod_rejected';
+    const activeStage: StageId =
+        request.status === 'rejected' || request.status === 'hod_rejected' ? (expedited ? 'assessment' : 'hod') : stageByStatus[request.status];
     const activeIndex = stages.findIndex((stage) => stage.id === activeStage);
 
     return stages.map((stage, index) => {

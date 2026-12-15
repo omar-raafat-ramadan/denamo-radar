@@ -1,4 +1,6 @@
 export type RequestDecisionRequestBody = {
     decision: 'approved' | 'rejected';
-    comment: string;
+    /** Required when rejecting. */
+    reasonId?: string;
+    comment?: string;
 };

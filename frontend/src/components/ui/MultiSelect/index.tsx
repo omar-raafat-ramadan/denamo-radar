@@ -1,6 +1,6 @@
 'use client';
 import type { JSX } from 'react';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 import clsx from 'clsx';
 import { CheckIcon, ChevronsUpDownIcon, Loader2, X } from 'lucide-react';
@@ -11,6 +11,7 @@ import type { Option } from '@/components/types/Option';
 import { Button } from '@/components/ui/Button';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/Command';
 import Label from '@/components/ui/Label';
+import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import Text from '@/components/ui/Text';
 import { cn } from '@/components/utils';
@@ -54,6 +55,7 @@ export default function MultiSelect({
     const selectedValues = value.map(String);
     const selectedSet = new Set(selectedValues);
     const isTriggerDisabled = Boolean(isDisabled) || loading;
+    const listboxId = useId();
     // ----------------------------------------------------------------------------------------------------
     // MARK: Handlers
     // ----------------------------------------------------------------------------------------------------
@@ -96,14 +98,28 @@ export default function MultiSelect({
         return 0;
     }
     function renderTrigger(): JSX.Element {
+        // A div (not a button) so the clear button can sit inside without nesting interactive elements.
         return (
-            <Button
-                variant="outline"
+            <div
                 role="combobox"
+                tabIndex={isTriggerDisabled ? -1 : 0}
                 aria-expanded={open}
+                aria-controls={listboxId}
                 aria-invalid={ariaInvalid}
-                disabled={isTriggerDisabled}
-                className={clsx('justify-between !px-4 w-full aria-invalid:border-destructive', triggerClassName)}
+                aria-disabled={isTriggerDisabled || undefined}
+                data-disabled={isTriggerDisabled || undefined}
+                onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault();
+                        event.currentTarget.click();
+                    }
+                }}
+                className={clsx(
+                    buttonVariants({ variant: 'outline' }),
+                    'justify-between !px-4 w-full aria-invalid:border-destructive',
+                    isTriggerDisabled && 'pointer-events-none opacity-50',
+                    triggerClassName
+                )}
             >
                 <>
                     <HStack justify="start" gap={2} className="truncate">
@@ -115,6 +131,8 @@ export default function MultiSelect({
                             <Button
                                 variant="ghost"
                                 size="icon"
+                                aria-label="Clear selection"
+                                disabled={isTriggerDisabled}
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     clearAll();
@@ -126,7 +144,7 @@ export default function MultiSelect({
                         <ChevronsUpDownIcon className="h-4 w-4 shrink-0 opacity-50" />
                     </HStack>
                 </>
-            </Button>
+            </div>
         );
     }
     // ----------------------------------------------------------------------------------------------------
@@ -145,6 +163,7 @@ export default function MultiSelect({
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>{renderTrigger()}</PopoverTrigger>
                 <PopoverContent
+                    id={listboxId}
                     className="w-[var(--radix-popover-trigger-width)] max-h-[300px] p-0"
                     align="start"
                     onWheel={(e) => {

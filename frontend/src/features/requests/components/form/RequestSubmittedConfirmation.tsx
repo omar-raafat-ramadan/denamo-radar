@@ -52,7 +52,7 @@ export default function RequestSubmittedConfirmation({ request, onStartNewReques
                     <CircleCheck className="size-6" aria-hidden />
                 </span>
                 <div className="flex flex-col gap-1">
-                    <h2 className="text-lg font-semibold tracking-tight">Request submitted successfully.</h2>
+                    <h2 className="text-lg font-bold tracking-tight">Request submitted successfully.</h2>
                     <p className="text-sm text-muted-foreground">Use this tracking ID to follow its progress.</p>
                 </div>
                 <CopyButton value={request.trackingId} aria-label={`Copy tracking ID ${request.trackingId}`}>

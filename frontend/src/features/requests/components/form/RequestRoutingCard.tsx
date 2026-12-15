@@ -42,7 +42,7 @@ export default function RequestRoutingCard({ requestType, businessImpact }: Requ
         <section className="rounded-xl border bg-card p-5 shadow-xs">
             <div className="flex items-center gap-2">
                 <Route className="size-4 text-muted-foreground" />
-                <h2 className="text-sm font-semibold">How this request is routed</h2>
+                <h2 className="text-sm font-bold">How this request is routed</h2>
             </div>
 
             {requestType ? (

@@ -33,6 +33,7 @@ export const requestStatusOptions: Record<RequestStatus, { label: string; tone: 
     in_progress: { label: 'In Progress', tone: 'blue', group: 'in_progress' },
     in_uat: { label: 'In UAT', tone: 'violet', group: 'in_progress' },
     rejected: { label: 'Rejected', tone: 'red', group: 'closed' },
+    hod_rejected: { label: 'HOD Rejection', tone: 'red', group: 'closed' },
     closed: { label: 'Closed', tone: 'green', group: 'closed' },
 };
 
@@ -68,6 +69,14 @@ export const requestScopeOptions: { value: RequestScope; label: string }[] = [
 
 /** Statuses in which the requester can still edit the request. */
 export const editableStatuses: RequestStatus[] = ['draft', 'pending_hod_approval'];
+
+export const hodRejectionReasons: { id: string; label: string }[] = [
+    { id: 'not_priority', label: 'Not a priority this quarter' },
+    { id: 'duplicate', label: 'Duplicate of an existing request' },
+    { id: 'out_of_scope', label: 'Out of scope for Gear' },
+    { id: 'needs_information', label: 'Needs more information' },
+    { id: 'other', label: 'Other (see comments)' },
+  ];
 
 export const perPageOptions = [10, 20, 50];
 

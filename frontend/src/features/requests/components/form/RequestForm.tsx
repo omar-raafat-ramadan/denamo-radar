@@ -91,7 +91,7 @@ export default function RequestForm({
                     <ArrowLeft className="size-4" /> {backLink.label}
                 </Link>
                 <div className="flex flex-col gap-1">
-                    <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{title}</h1>
+                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
                     <p className="text-sm text-pretty text-muted-foreground">{description}</p>
                 </div>
                 {headerSlot}
@@ -132,7 +132,7 @@ export default function RequestForm({
                     <section className="rounded-xl border bg-card p-5 shadow-xs">
                         <div className="flex items-center gap-2">
                             <Lightbulb className="size-4 text-amber-500" />
-                            <h2 className="text-sm font-semibold">Tips for a faster response</h2>
+                            <h2 className="text-sm font-bold">Tips for a faster response</h2>
                         </div>
                         <ul className="mt-3 flex list-disc flex-col gap-2 ps-5 text-sm text-muted-foreground marker:text-border">
                             {tips.map((tip) => (

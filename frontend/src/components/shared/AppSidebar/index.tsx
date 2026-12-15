@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 
-import { ClipboardList, Radar } from 'lucide-react';
+import { ClipboardCheck, ClipboardList, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -19,13 +19,17 @@ import {
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/Sidebar';
-import { appConfig } from '@/config/appConfig';
 import { cn } from '@/components/utils';
+import { appConfig } from '@/config/appConfig';
+import { currentUser } from '@/features/requests/constants/mockRequests';
+import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
 
 type NavItem = {
     title: string;
     href: string;
     icon: typeof ClipboardList;
+    /** Only shown to heads of department. */
+    hodOnly?: boolean;
 };
 
 const mainNav: NavItem[] = [
@@ -33,6 +37,12 @@ const mainNav: NavItem[] = [
         title: 'My Requests',
         href: appConfig.routes.home,
         icon: ClipboardList,
+    },
+    {
+        title: 'Approvals',
+        href: requestsRoutes.pages.approvals(),
+        icon: ClipboardCheck,
+        hodOnly: true,
     },
 ];
 
@@ -67,7 +77,7 @@ export default function AppSidebar(): JSX.Element {
                 <SidebarGroup>
                     <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                     <SidebarMenu>
-                        {mainNav.map((item) => {
+                        {mainNav.filter((item) => !item.hodOnly || currentUser.isHod).map((item) => {
                             const Icon = item.icon;
                             const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
                             return (

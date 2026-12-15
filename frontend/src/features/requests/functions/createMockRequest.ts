@@ -40,12 +40,12 @@ export async function createMockRequest({ payload }: { payload: CreateRequestReq
 
     if (payload.isDraft) {
         saveMockRequestDetails(details);
-        return { id, trackingId: details.trackingId, status: 'draft', currentOwner: { ...requester, role: mockRoles.requester } };
+        return { id, trackingId: details.trackingId, title: details.title, status: 'draft', currentOwner: { ...requester, role: mockRoles.requester } };
     }
 
     const { status, currentOwner } = getSubmittedRouting(details);
     const submitted = { ...details, status, currentOwner: { id: currentOwner.id, name: currentOwner.name } };
     saveMockRequestDetails({ ...submitted, decisionHistory: buildSubmittedDecision(submitted) });
 
-    return { id, trackingId: details.trackingId, status, currentOwner };
+    return { id, trackingId: details.trackingId, title: details.title, status, currentOwner };
 }
