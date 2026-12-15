@@ -2,11 +2,12 @@
 
 import type { JSX, ReactNode } from 'react';
 
-import { type FieldValues, type UseFormReturn } from 'react-hook-form';
+import { type FieldErrors, type FieldValues, type UseFormReturn } from 'react-hook-form';
 
 type FormProps<T extends FieldValues> = {
     form: UseFormReturn<T>;
     onSubmit: (() => void) | ((data: T) => void);
+    onInvalid?: (errors: FieldErrors<T>) => void;
     children: ReactNode;
     method?: 'POST' | 'PUT' | 'DELETE' | 'PATCH';
     className?: string;
@@ -16,6 +17,7 @@ type FormProps<T extends FieldValues> = {
 export default function Form<T extends FieldValues>({
     form,
     onSubmit,
+    onInvalid,
     method = 'POST',
     className,
     children,
@@ -34,7 +36,7 @@ export default function Form<T extends FieldValues>({
                     } else {
                         (onSubmit as (data: T) => void)(data);
                     }
-                })(e);
+                }, onInvalid)(e);
             }}
         >
             {children}
