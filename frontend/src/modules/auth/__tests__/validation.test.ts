@@ -5,6 +5,7 @@ import { createPasswordSchema, loginSchema, registerSchema } from '../utils/vali
 describe('auth validation schemas', () => {
     test('accepts valid registration payload', () => {
         const result = registerSchema.safeParse({
+            name: 'New User',
             email: '  New.User@YourParts.com ',
             departmentId: 'dept-it',
         });

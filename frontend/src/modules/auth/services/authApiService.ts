@@ -1,9 +1,9 @@
 import axios, { type AxiosError, type AxiosInstance } from 'axios';
 
 import { env } from '@/core/env';
+import { getSharedAxiosInstance } from '@/core/http/hooks/useAxios';
 
 import { AUTH_ENDPOINTS, SESSION_TTL_MS } from '../constants/defaultValues';
-import { AUTH_STORAGE_KEYS } from '../constants/storageKeys';
 import { AuthErrorCode } from '../enums/AuthErrorCode';
 import type { Permission } from '../enums/Permission';
 import type { UserRole } from '../enums/UserRole';
@@ -94,17 +94,6 @@ type BackendLoginResponse =
     user: BackendUser;
 };
 
-function readStoredSession(): AuthSession | null {
-    if (typeof window === 'undefined') return null;
-    try {
-        const raw = window.localStorage.getItem(AUTH_STORAGE_KEYS.session);
-        if (!raw) return null;
-        return JSON.parse(raw) as AuthSession;
-    } catch {
-        return null;
-    }
-}
-
 function normalizeUser(raw: BackendUser): User {
     return {
         id: raw.id,
@@ -163,23 +152,7 @@ function createClient(): AxiosInstance {
         );
     }
 
-    const client = axios.create({
-        baseURL: env.apiBaseUrl,
-        headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-        },
-    });
-
-    client.interceptors.request.use((config) => {
-        const session = readStoredSession();
-        if (session?.accessToken) {
-            config.headers.Authorization = `Bearer ${session.accessToken}`;
-        }
-        return config;
-    });
-
-    return client;
+    return getSharedAxiosInstance();
 }
 
 function extractMessage(body?: NestErrorBody): string | undefined {

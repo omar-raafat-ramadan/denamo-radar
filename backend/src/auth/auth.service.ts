@@ -50,6 +50,7 @@ export class AuthService {
     const { token, expiresAt } = this.tokenService.generateVerificationToken();
 
     const user = await this.authRepository.createUserWithVerificationToken({
+      name: dto.name?.trim() || null,
       email,
       departmentId: department.id,
       token,
@@ -178,8 +179,10 @@ export class AuthService {
       jti: session.id,
     });
 
+    const { password: _password, ...safeUser } = user;
+
     return {
-      ...user,
+      ...safeUser,
       accessToken,
     };
   }

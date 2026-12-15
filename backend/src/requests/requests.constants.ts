@@ -83,6 +83,41 @@ export enum RequestAction {
 }
 
 // ------------------------------------------------------------
+// MARK: Request History Actions
+// ------------------------------------------------------------
+export enum RequestHistoryAction {
+  SUBMIT = 'SUBMIT',
+  CRITICAL_ESCALATION = 'CRITICAL_ESCALATION',
+  HOD_APPROVE = 'HOD_APPROVE',
+  HOD_REJECT = 'HOD_REJECT',
+  TRIAGE = 'TRIAGE',
+  DECLINE = 'DECLINE',
+  ASSESS = 'ASSESS',
+  PRIORITIZE_APPROVE = 'PRIORITIZE_APPROVE',
+  PRIORITIZE_DEFER = 'PRIORITIZE_DEFER',
+  PRIORITIZE_DECLINE = 'PRIORITIZE_DECLINE',
+  FINALIZE_REQUIREMENTS = 'FINALIZE_REQUIREMENTS',
+  SCHEDULE_DEVELOPMENT = 'SCHEDULE_DEVELOPMENT',
+  START_DEVELOPMENT = 'START_DEVELOPMENT',
+  COMPLETE_DEVELOPMENT = 'COMPLETE_DEVELOPMENT',
+  QA_PASS = 'QA_PASS',
+  QA_FAIL = 'QA_FAIL',
+  UAT_APPROVE = 'UAT_APPROVE',
+  UAT_REJECT = 'UAT_REJECT',
+  APPROVE_RELEASE = 'APPROVE_RELEASE',
+  RECORD_RELEASE = 'RECORD_RELEASE',
+  CLOSE = 'CLOSE',
+}
+
+/** Actor and status context written to `request_history` in the same transaction as the status change. */
+export interface RequestHistoryInput {
+  actorId: string;
+  action: RequestHistoryAction;
+  fromStatus: RequestStatus | null;
+  comment?: string | null;
+}
+
+// ------------------------------------------------------------
 // MARK: Uploaded File Interface
 // ------------------------------------------------------------
 export interface UploadedRequestFile {

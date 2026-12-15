@@ -70,6 +70,8 @@ export class MailService {
 
   // ------------------------------------------------------------
   // MARK: Send Notification Email
+  // Never throws: the workflow change is already committed when this runs,
+  // so a mail failure is logged instead of failing the HTTP request.
   // ------------------------------------------------------------
   async sendNotificationEmail(
     to: string | string[],
@@ -77,7 +79,7 @@ export class MailService {
     text: string,
     html?: string,
   ): Promise<void> {
-    const recipients = Array.isArray(to) ? to.filter(Boolean) : [to].filter(Boolean);
+    const recipients = (Array.isArray(to) ? to : [to]).filter(Boolean);
     if (recipients.length === 0) return;
 
     const from = process.env.SMTP_FROM ?? 'Denamo Radar <no-reply@yourparts.com>';
@@ -89,12 +91,19 @@ export class MailService {
       return;
     }
 
-    await this.transporter.sendMail({
-      from,
-      to: recipients.join(', '),
-      subject,
-      text,
-      html: html ?? `<p>${text}</p>`,
-    });
+    try {
+      await this.transporter.sendMail({
+        from,
+        to: recipients.join(', '),
+        subject,
+        text,
+        html: html ?? `<p>${text}</p>`,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Failed to send notification "${subject}" to ${recipients.join(', ')}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 }

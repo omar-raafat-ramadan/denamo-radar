@@ -5,12 +5,23 @@ import type { ValidationError } from '@/core/http/types/ValidationError';
 
 export type AnyObject = Record<string, unknown>;
 
-export function toQueryString(params: Record<string, unknown>): string {
-    const queryString = Object.keys(params)
-        .filter((key) => params[key] !== null && params[key] !== undefined && params[key] !== '' && !Number.isNaN(params[key]))
-        .map((key) => `${key}=${params[key]?.toString()}`)
-        .join('&');
+function isPlainObject(value: unknown): value is AnyObject {
+    if (!value || typeof value !== 'object') return false;
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
+}
 
+export function toQueryString(params: Record<string, unknown>): string {
+    const searchParams = new URLSearchParams();
+
+    for (const [key, value] of Object.entries(params)) {
+        if (value === null || value === undefined || value === '' || Number.isNaN(value)) {
+            continue;
+        }
+        searchParams.append(key, String(value));
+    }
+
+    const queryString = searchParams.toString();
     return queryString ? `?${queryString}` : '';
 }
 
@@ -19,26 +30,28 @@ export function cleanObject<T extends AnyObject>(obj?: T): T | undefined {
 
     if (Array.isArray(obj)) {
         return obj.map((item) => {
-            if (typeof item === 'object' && item !== null) {
-                return cleanObject(item as AnyObject);
+            if (isPlainObject(item)) {
+                return cleanObject(item);
             }
             return item === '' ? null : (item as unknown);
         }) as unknown as T;
     }
 
+    if (!isPlainObject(obj)) return obj;
+
     const cleanedObj: AnyObject = {};
 
     Object.entries(obj).forEach(([key, value]) => {
-        if (value && typeof value === 'object' && !Array.isArray(value)) {
-            const nestedCleaned = cleanObject(value as AnyObject);
+        if (isPlainObject(value)) {
+            const nestedCleaned = cleanObject(value);
             if (nestedCleaned) cleanedObj[key] = nestedCleaned;
             return;
         }
 
         if (Array.isArray(value)) {
             cleanedObj[key] = value.map((item) => {
-                if (typeof item === 'object' && item !== null) {
-                    return cleanObject(item as AnyObject);
+                if (isPlainObject(item)) {
+                    return cleanObject(item);
                 }
                 return item === '' ? null : (item as unknown);
             });

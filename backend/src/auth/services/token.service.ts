@@ -18,7 +18,7 @@ export class TokenService {
   // MARK: Generate Verification Token
   // ------------------------------------------------------------
   generateVerificationToken(): { token: string; expiresAt: Date } {
-    const token = randomBytes(32).toString('base64');
+    const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(
       Date.now() + Number(process.env.VERIFICATION_TOKEN_TTL_MS ?? 24 * 60 * 60 * 1000),
     );

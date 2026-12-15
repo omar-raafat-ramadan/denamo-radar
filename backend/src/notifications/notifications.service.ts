@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 export type CreateNotificationInput = {
@@ -11,6 +11,8 @@ export type CreateNotificationInput = {
 
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(private readonly prisma: PrismaService) {}
 
   async create(input: CreateNotificationInput) {
@@ -38,6 +40,18 @@ export class NotificationsService {
         type: input.type ?? 'INFO',
       })),
     });
+  }
+
+  /** In-app notifications are secondary to the change that triggered them, so failures are logged rather than thrown. */
+  async createManySafely(inputs: CreateNotificationInput[]): Promise<void> {
+    try {
+      await this.createMany(inputs);
+    } catch (error) {
+      this.logger.error(
+        'Failed to create in-app notifications',
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
   }
 
   async listForUser(userId: string, limit = 30) {
