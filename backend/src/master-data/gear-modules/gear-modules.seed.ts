@@ -1,5 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 
+// ------------------------------------------------------------
+// MARK: Default Gear Modules
+// ------------------------------------------------------------
 export interface SeedGearModuleInput {
   name: string;
   isOther?: boolean;
@@ -17,6 +20,9 @@ export const DEFAULT_GEAR_MODULES: readonly SeedGearModuleInput[] = [
   { name: 'Other', isOther: true, sortOrder: 8 },
 ] as const;
 
+// ------------------------------------------------------------
+// MARK: Seed Gear Modules
+// ------------------------------------------------------------
 export async function seedGearModules(prisma: PrismaClient): Promise<void> {
   for (const mod of DEFAULT_GEAR_MODULES) {
     await prisma.gearModule.upsert({

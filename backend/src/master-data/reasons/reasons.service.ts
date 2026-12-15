@@ -16,10 +16,16 @@ export class ReasonsService {
     private readonly i18n: I18nService,
   ) {}
 
+  // ------------------------------------------------------------
+  // MARK: Find All Reasons
+  // ------------------------------------------------------------
   async findAll(params: { type?: ReasonType; includeInactive?: boolean } = {}) {
     return this.reasonsRepository.findAll(params);
   }
 
+  // ------------------------------------------------------------
+  // MARK: Create Reason
+  // ------------------------------------------------------------
   async create(dto: CreateReasonDto) {
     const label = dto.label.trim();
     const existing = await this.reasonsRepository.findByTypeAndLabel(
@@ -36,6 +42,9 @@ export class ReasonsService {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Update Reason
+  // ------------------------------------------------------------
   async update(id: string, dto: UpdateReasonDto) {
     const reason = await this.reasonsRepository.findById(id);
     if (!reason) {

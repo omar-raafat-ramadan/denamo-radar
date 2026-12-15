@@ -11,6 +11,9 @@ interface SeedUserInput {
   hodForDepartments?: string[];
 }
 
+// ------------------------------------------------------------
+// MARK: Default Users
+// ------------------------------------------------------------
 const DEFAULT_USERS: SeedUserInput[] = [
   {
     name: 'System Admin',
@@ -84,6 +87,9 @@ const DEFAULT_USERS: SeedUserInput[] = [
   },
 ];
 
+// ------------------------------------------------------------
+// MARK: Seed Users & Department HODs
+// ------------------------------------------------------------
 export async function seedUsersAndHods(
   prisma: PrismaClient,
   departmentIds: Record<string, string>,

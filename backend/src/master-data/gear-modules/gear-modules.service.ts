@@ -15,10 +15,16 @@ export class GearModulesService {
     private readonly i18n: I18nService,
   ) {}
 
+  // ------------------------------------------------------------
+  // MARK: Find All Gear Modules
+  // ------------------------------------------------------------
   async findAll(includeInactive = false) {
     return this.gearModulesRepository.findAll(includeInactive);
   }
 
+  // ------------------------------------------------------------
+  // MARK: Create Gear Module
+  // ------------------------------------------------------------
   async create(dto: CreateGearModuleDto) {
     const name = dto.name.trim();
     const existing = await this.gearModulesRepository.findByName(name);
@@ -35,6 +41,9 @@ export class GearModulesService {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Update Gear Module
+  // ------------------------------------------------------------
   async update(id: string, dto: UpdateGearModuleDto) {
     const gearModule = await this.gearModulesRepository.findById(id);
     if (!gearModule) {

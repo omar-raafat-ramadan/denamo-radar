@@ -11,6 +11,7 @@ describe('UsersService (US-006 & US-007)', () => {
   let service: UsersService;
   let permissionsService: {
     getPermissionsForRole: ReturnType<typeof vi.fn>;
+    getPermissionsMapForRoles: ReturnType<typeof vi.fn>;
   };
   let usersRepository: {
     findMany: ReturnType<typeof vi.fn>;
@@ -36,7 +37,16 @@ describe('UsersService (US-006 & US-007)', () => {
     permissionsService = {
       getPermissionsForRole: vi
         .fn()
-        .mockImplementation(async (role) => DEFAULT_ROLE_PERMISSIONS[role]),
+        .mockImplementation(async (role: Role) => DEFAULT_ROLE_PERMISSIONS[role]),
+      getPermissionsMapForRoles: vi
+        .fn()
+        .mockImplementation(async (roles: Role[]) => {
+          const map = new Map<Role, Permission[]>();
+          for (const role of roles) {
+            map.set(role, DEFAULT_ROLE_PERMISSIONS[role]);
+          }
+          return map;
+        }),
     };
 
     service = new UsersService(

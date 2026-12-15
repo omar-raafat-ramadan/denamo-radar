@@ -14,6 +14,9 @@ export class PrismaService
     super({ adapter });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Lifecycle Hooks
+  // ------------------------------------------------------------
   async onModuleInit() {
     await this.$connect();
   }

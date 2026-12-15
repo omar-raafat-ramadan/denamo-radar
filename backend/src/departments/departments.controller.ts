@@ -8,7 +8,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { AuthorizationGuard, Can } from '@nestjs/authorization';
+import { AuthorizationGuard } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -16,7 +16,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { PermissionPolicy } from '../auth/permissions/permission.policy.js';
+import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { DepartmentsService } from './departments.service.js';
 import { AssignHodDto } from './dto/assign-hod.dto.js';
@@ -47,7 +47,7 @@ export class DepartmentsController {
   @Post()
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, AuthorizationGuard)
-  @Can(PermissionPolicy, 'has', () => [Permission.DEPARTMENTS_MANAGE] as const)
+  @RequirePermission(Permission.DEPARTMENTS_MANAGE)
   @ApiOperation({ summary: 'Create a new department' })
   @ApiResponse({ status: 201, description: 'Department created' })
   @ApiResponse({ status: 409, description: 'Department already exists' })
@@ -61,7 +61,7 @@ export class DepartmentsController {
   @Patch(':id')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, AuthorizationGuard)
-  @Can(PermissionPolicy, 'has', () => [Permission.DEPARTMENTS_MANAGE] as const)
+  @RequirePermission(Permission.DEPARTMENTS_MANAGE)
   @ApiOperation({ summary: 'Update department name and/or assigned HOD' })
   @ApiResponse({ status: 200, description: 'Department updated' })
   @ApiResponse({ status: 404, description: 'Department not found' })
@@ -79,7 +79,7 @@ export class DepartmentsController {
   @Patch(':id/hod')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, AuthorizationGuard)
-  @Can(PermissionPolicy, 'has', () => [Permission.DEPARTMENTS_MANAGE] as const)
+  @RequirePermission(Permission.DEPARTMENTS_MANAGE)
   @ApiOperation({
     summary: 'Assign (or unassign) an existing user as HOD for a department',
   })
@@ -98,7 +98,7 @@ export class DepartmentsController {
   @Get('hod/:userId')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard, AuthorizationGuard)
-  @Can(PermissionPolicy, 'has', () => [Permission.DEPARTMENTS_READ] as const)
+  @RequirePermission(Permission.DEPARTMENTS_READ)
   @ApiOperation({ summary: 'List all departments managed by a specific HOD' })
   @ApiResponse({ status: 200, description: 'List of departments for HOD' })
   @ApiResponse({ status: 404, description: 'User not found' })

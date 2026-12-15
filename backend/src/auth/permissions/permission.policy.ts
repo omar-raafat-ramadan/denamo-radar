@@ -1,17 +1,18 @@
-import { Policy } from '@nestjs/authorization';
+import { Can, Policy } from '@nestjs/authorization';
 import { AuthenticatedUser } from '../decorators/current-user.decorator.js';
 import { Permission } from './permissions.constants.js';
 import { PermissionsService } from './permissions.service.js';
 
 // ------------------------------------------------------------
-// Used on routes as:
-//   @Can(PermissionPolicy, 'has', () => [Permission.USERS_READ] as const)
-// Grants come from the database (role → permissions), see PermissionsService.
+// MARK: Permission Policy
 // ------------------------------------------------------------
 @Policy()
 export class PermissionPolicy {
   constructor(private readonly permissionsService: PermissionsService) {}
 
+  // ------------------------------------------------------------
+  // MARK: Has Permission Ability
+  // ------------------------------------------------------------
   async has(
     user: AuthenticatedUser | null,
     permission: Permission,
@@ -24,3 +25,9 @@ export class PermissionPolicy {
     return granted.includes(permission);
   }
 }
+
+// ------------------------------------------------------------
+// MARK: Route Permission Decorator
+// ------------------------------------------------------------
+export const RequirePermission = (permission: Permission) =>
+  Can(PermissionPolicy, 'has', () => [permission] as const);

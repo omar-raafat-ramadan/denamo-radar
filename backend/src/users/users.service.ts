@@ -53,8 +53,15 @@ export class UsersService {
     if (query.isActive !== undefined) where.isActive = query.isActive;
 
     const users = await this.usersRepository.findMany(where);
+    const permissionsByRole =
+      await this.permissionsService.getPermissionsMapForRoles(
+        users.map((user) => user.role),
+      );
 
-    return Promise.all(users.map((user) => this.withPermissions(user)));
+    return users.map((user) => ({
+      ...user,
+      permissions: permissionsByRole.get(user.role) ?? [],
+    }));
   }
 
   // ------------------------------------------------------------

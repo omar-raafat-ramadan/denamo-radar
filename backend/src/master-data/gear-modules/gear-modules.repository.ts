@@ -5,6 +5,9 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 export class GearModulesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  // ------------------------------------------------------------
+  // MARK: Find All
+  // ------------------------------------------------------------
   findAll(includeInactive = false) {
     return this.prisma.gearModule.findMany({
       where: includeInactive ? undefined : { isActive: true },
@@ -12,6 +15,9 @@ export class GearModulesRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Find By ID / Name
+  // ------------------------------------------------------------
   findById(id: string) {
     return this.prisma.gearModule.findUnique({ where: { id } });
   }
@@ -20,10 +26,16 @@ export class GearModulesRepository {
     return this.prisma.gearModule.findUnique({ where: { name } });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Create
+  // ------------------------------------------------------------
   create(data: { name: string; isOther?: boolean; sortOrder?: number }) {
     return this.prisma.gearModule.create({ data });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Update
+  // ------------------------------------------------------------
   update(
     id: string,
     data: {

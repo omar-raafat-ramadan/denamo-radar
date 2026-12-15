@@ -6,6 +6,9 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 export class PermissionsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  // ------------------------------------------------------------
+  // MARK: Find All Permissions
+  // ------------------------------------------------------------
   findAllPermissions() {
     return this.prisma.permission.findMany({
       orderBy: { key: 'asc' },
@@ -13,6 +16,9 @@ export class PermissionsRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Find Grants For Role
+  // ------------------------------------------------------------
   findGrantsForRole(role: Role) {
     return this.prisma.rolePermission.findMany({
       where: { role },
@@ -20,6 +26,22 @@ export class PermissionsRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Find Grants For Roles (Batch)
+  // ------------------------------------------------------------
+  findGrantsForRoles(roles: Role[]) {
+    return this.prisma.rolePermission.findMany({
+      where: { role: { in: roles } },
+      select: {
+        role: true,
+        permission: { select: { key: true } },
+      },
+    });
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Find All Grants
+  // ------------------------------------------------------------
   findAllGrants() {
     return this.prisma.rolePermission.findMany({
       select: {
@@ -29,6 +51,9 @@ export class PermissionsRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Find Permissions By Keys
+  // ------------------------------------------------------------
   findPermissionsByKeys(keys: string[]) {
     return this.prisma.permission.findMany({
       where: { key: { in: keys } },
@@ -36,6 +61,9 @@ export class PermissionsRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Replace Role Grants
+  // ------------------------------------------------------------
   replaceRoleGrants(role: Role, permissionIds: string[]) {
     return this.prisma.$transaction([
       this.prisma.rolePermission.deleteMany({ where: { role } }),

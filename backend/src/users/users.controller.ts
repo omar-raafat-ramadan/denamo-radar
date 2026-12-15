@@ -8,7 +8,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { AuthorizationGuard, Can } from '@nestjs/authorization';
+import { AuthorizationGuard } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -16,7 +16,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { PermissionPolicy } from '../auth/permissions/permission.policy.js';
+import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto.js';
@@ -35,7 +35,7 @@ export class UsersController {
   // MARK: List Users
   // ------------------------------------------------------------
   @Get()
-  @Can(PermissionPolicy, 'has', () => [Permission.USERS_READ] as const)
+  @RequirePermission(Permission.USERS_READ)
   @ApiOperation({
     summary: 'View all registered users with search & filters',
   })
@@ -48,7 +48,7 @@ export class UsersController {
   // MARK: Get User Details
   // ------------------------------------------------------------
   @Get(':id')
-  @Can(PermissionPolicy, 'has', () => [Permission.USERS_READ] as const)
+  @RequirePermission(Permission.USERS_READ)
   @ApiOperation({ summary: 'View user details by ID' })
   @ApiResponse({ status: 200, description: 'User details' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -60,7 +60,7 @@ export class UsersController {
   // MARK: Update User
   // ------------------------------------------------------------
   @Patch(':id')
-  @Can(PermissionPolicy, 'has', () => [Permission.USERS_MANAGE] as const)
+  @RequirePermission(Permission.USERS_MANAGE)
   @ApiOperation({
     summary: 'Update user name, role, or department assignment',
   })
@@ -77,7 +77,7 @@ export class UsersController {
   // MARK: Assign Role
   // ------------------------------------------------------------
   @Patch(':id/role')
-  @Can(PermissionPolicy, 'has', () => [Permission.ROLES_MANAGE] as const)
+  @RequirePermission(Permission.ROLES_MANAGE)
   @ApiOperation({ summary: 'Assign a role to a user' })
   @ApiResponse({ status: 200, description: 'User role updated' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -92,7 +92,7 @@ export class UsersController {
   // MARK: Activate / Deactivate User
   // ------------------------------------------------------------
   @Patch(':id/status')
-  @Can(PermissionPolicy, 'has', () => [Permission.USERS_MANAGE] as const)
+  @RequirePermission(Permission.USERS_MANAGE)
   @ApiOperation({ summary: 'Activate or deactivate a user account' })
   @ApiResponse({ status: 200, description: 'User status updated' })
   @ApiResponse({ status: 404, description: 'User not found' })

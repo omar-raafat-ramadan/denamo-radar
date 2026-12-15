@@ -6,6 +6,9 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 export class ReasonsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  // ------------------------------------------------------------
+  // MARK: Find All
+  // ------------------------------------------------------------
   findAll(params: { type?: ReasonType; includeInactive?: boolean } = {}) {
     const { type, includeInactive = false } = params;
     return this.prisma.reason.findMany({
@@ -17,6 +20,9 @@ export class ReasonsRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Find By ID / Type & Label
+  // ------------------------------------------------------------
   findById(id: string) {
     return this.prisma.reason.findUnique({ where: { id } });
   }
@@ -27,10 +33,16 @@ export class ReasonsRepository {
     });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Create
+  // ------------------------------------------------------------
   create(data: { label: string; type: ReasonType }) {
     return this.prisma.reason.create({ data });
   }
 
+  // ------------------------------------------------------------
+  // MARK: Update
+  // ------------------------------------------------------------
   update(
     id: string,
     data: { label?: string; type?: ReasonType; isActive?: boolean },

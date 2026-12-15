@@ -7,7 +7,7 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { AuthorizationGuard, Can } from '@nestjs/authorization';
+import { AuthorizationGuard } from '@nestjs/authorization';
 import { Role } from '@prisma/client';
 import {
   ApiBearerAuth,
@@ -16,7 +16,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { PermissionPolicy } from '../auth/permissions/permission.policy.js';
+import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { UpdateRolePermissionsDto } from './dto/update-role-permissions.dto.js';
 import { RolesService } from './roles.service.js';
@@ -32,7 +32,7 @@ export class RolesController {
   // MARK: List Roles
   // ------------------------------------------------------------
   @Get()
-  @Can(PermissionPolicy, 'has', () => [Permission.ROLES_READ] as const)
+  @RequirePermission(Permission.ROLES_READ)
   @ApiOperation({
     summary: 'List all roles with their responsibilities and permissions',
   })
@@ -45,7 +45,7 @@ export class RolesController {
   // MARK: List Permission Catalog
   // ------------------------------------------------------------
   @Get('permissions')
-  @Can(PermissionPolicy, 'has', () => [Permission.ROLES_READ] as const)
+  @RequirePermission(Permission.ROLES_READ)
   @ApiOperation({ summary: 'List all permission keys available to grant' })
   @ApiResponse({ status: 200, description: 'Permission catalog' })
   listPermissions() {
@@ -56,7 +56,7 @@ export class RolesController {
   // MARK: Update Role Permissions
   // ------------------------------------------------------------
   @Put(':role/permissions')
-  @Can(PermissionPolicy, 'has', () => [Permission.ROLES_MANAGE] as const)
+  @RequirePermission(Permission.ROLES_MANAGE)
   @ApiOperation({ summary: 'Replace the set of permissions granted to a role' })
   @ApiResponse({ status: 200, description: 'Role permissions updated' })
   @ApiResponse({ status: 400, description: 'Unknown permission key' })

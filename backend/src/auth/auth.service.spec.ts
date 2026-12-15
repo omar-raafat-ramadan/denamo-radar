@@ -262,7 +262,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
       const result = await service.logout('session-1');
 
       expect(authRepository.revokeSession).toHaveBeenCalledWith('session-1');
-      expect(result.message).toBe('Session terminated successfully');
+      expect(result.message).toBe('messages.logoutSuccess');
     });
   });
 });
