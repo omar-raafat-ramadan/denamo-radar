@@ -9,6 +9,10 @@ export enum Permission {
     DEPARTMENTS_READ = 'departments:read',
     DEPARTMENTS_MANAGE = 'departments:manage',
 
+    // Master Data
+    MASTER_DATA_READ = 'master-data:read',
+    MASTER_DATA_MANAGE = 'master-data:manage',
+
     // Requests
     REQUESTS_CREATE = 'requests:create',
     REQUESTS_READ_OWN = 'requests:read:own',

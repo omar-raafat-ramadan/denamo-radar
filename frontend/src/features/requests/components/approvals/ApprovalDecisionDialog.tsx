@@ -5,14 +5,13 @@ import type { JSX } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 
 import type { Request } from '../../types/Request';
-import type { RequestDecisionRequestBody } from '../../types/RequestDecisionRequestBody';
 import RequestSummaryCard from '../RequestSummaryCard';
 
 import ApprovalDecisionForm from './ApprovalDecisionForm';
 
 export type ApprovalDecisionTarget = {
     request: Request;
-    decision: RequestDecisionRequestBody['decision'];
+    decision: 'approved' | 'rejected';
 };
 
 type ApprovalDecisionDialogProps = {
@@ -35,7 +34,6 @@ export default function ApprovalDecisionDialog({ target, onClose }: ApprovalDeci
                             <RequestSummaryCard request={target.request} />
                         </DialogHeader>
 
-                        {/* key remounts the form (and its defaults) for each request or preset decision */}
                         <ApprovalDecisionForm
                             key={`${target.request.id}-${target.decision}`}
                             request={target.request}

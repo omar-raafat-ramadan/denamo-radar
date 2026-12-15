@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
-import { CircleCheck, CircleX, ClipboardCheck } from 'lucide-react';
+import { CircleAlert, CircleCheck, CircleX, ClipboardCheck, RotateCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -21,11 +21,9 @@ import TableSkeleton from '@/components/ui/TableSkeleton';
 import UserChip from '@/components/ui/UserChip';
 import { appConfig } from '@/config/appConfig';
 
-import { currentUser } from '../../constants/mockRequests';
 import useFetchApprovalQueue from '../../hooks/useFetchApprovalQueue';
 import { requestsRoutes } from '../../routes/requestsRoutes';
 import type { Request } from '../../types/Request';
-import type { RequestDecisionRequestBody } from '../../types/RequestDecisionRequestBody';
 import { BusinessImpactBadge, RequestTypeLabel } from '../RequestBadges';
 
 import type { ApprovalDecisionTarget } from './ApprovalDecisionDialog';
@@ -36,25 +34,32 @@ dayjs.extend(relativeTime);
 const columns = ['Tracking ID', 'Request Title', 'Type', 'Business Impact', 'Requester', 'Department', 'Submitted'] as const;
 
 export default function ApprovalsQueue(): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
     const router = useRouter();
-    const { requests, showLoader } = useFetchApprovalQueue();
+    const { requests, showLoader, isError, refetch } = useFetchApprovalQueue();
     const [target, setTarget] = useState<ApprovalDecisionTarget | null>(null);
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Functions
-    // ----------------------------------------------------------------------------------------------------
-    function openDecision(request: Request, decision: RequestDecisionRequestBody['decision']): void {
+    function openDecision(request: Request, decision: 'approved' | 'rejected'): void {
         setTarget({ request, decision });
     }
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
     function renderContent(): JSX.Element {
         if (showLoader) return <TableSkeleton rows={4} />;
+
+        if (isError) {
+            return (
+                <StateView
+                    variant="destructive"
+                    icon={<CircleAlert />}
+                    title="Couldn't load approval queue"
+                    description="Something went wrong while fetching pending approvals."
+                    action={
+                        <Button variant="outline" onClick={refetch}>
+                            <RotateCw className="size-4" /> Try again
+                        </Button>
+                    }
+                />
+            );
+        }
 
         if (requests.length === 0) {
             return (
@@ -90,14 +95,14 @@ export default function ApprovalsQueue(): JSX.Element {
                                     router.push(requestsRoutes.pages.details(request.id));
                                 }}
                             >
-                                <TableCell className="py-3 font-mono text-xs text-muted-foreground">{request.trackingId}</TableCell>
+                                <TableCell className="py-3 font-mono text-xs text-muted-foreground">{request.trackingId ?? 'DRAFT'}</TableCell>
                                 <TableCell className="max-w-72 py-3">
                                     <Link
                                         href={requestsRoutes.pages.details(request.id)}
                                         className="block truncate font-medium hover:underline focus-visible:underline focus-visible:outline-none"
-                                        title={request.title}
+                                        title={request.title ?? undefined}
                                     >
-                                        {request.title}
+                                        {request.title || 'Untitled request'}
                                     </Link>
                                 </TableCell>
                                 <TableCell className="py-3">
@@ -107,11 +112,11 @@ export default function ApprovalsQueue(): JSX.Element {
                                     <BusinessImpactBadge impact={request.businessImpact} />
                                 </TableCell>
                                 <TableCell className="py-3">
-                                    <UserChip name={request.requester.name} />
+                                    <UserChip name={request.requester.name || request.requester.email} />
                                 </TableCell>
-                                <TableCell className="py-3 text-muted-foreground">{request.department}</TableCell>
-                                <TableCell className="py-3 tabular-nums" title={dayjs(request.createdAt).format(appConfig.formatter.dateTime)}>
-                                    {dayjs(request.createdAt).fromNow()}
+                                <TableCell className="py-3 text-muted-foreground">{request.department.name}</TableCell>
+                                <TableCell className="py-3 tabular-nums" title={dayjs(request.submittedAt ?? request.createdAt).format(appConfig.formatter.dateTime)}>
+                                    {dayjs(request.submittedAt ?? request.createdAt).fromNow()}
                                 </TableCell>
                                 <TableCell className="py-3">
                                     <div className="flex items-center justify-end gap-2">
@@ -145,7 +150,7 @@ export default function ApprovalsQueue(): JSX.Element {
             <header className="flex flex-col gap-1">
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Approvals</h1>
                 <p className="text-sm text-pretty text-muted-foreground">
-                    Review requests from your departments ({currentUser.assignedDepartments.join(', ')}) and approve or reject them.
+                    Review requests from your departments and approve or reject them.
                 </p>
             </header>
 

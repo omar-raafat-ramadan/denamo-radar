@@ -15,7 +15,7 @@ import { appConfig } from '@/config/appConfig';
 import { userRoleOptions } from '@/features/users/constants/userOptions';
 import useFetchUsers from '@/features/users/hooks/useFetchUsers';
 
-import { departmentNameMaxLength } from '../constants/mockDepartments';
+import { departmentNameMaxLength } from '../constants/departmentValidation';
 import type { DepartmentFormValues } from '../functions/buildDepartmentSchema';
 import { buildDepartmentSchema, noHodValue } from '../functions/buildDepartmentSchema';
 import useSaveDepartment from '../hooks/useSaveDepartment';

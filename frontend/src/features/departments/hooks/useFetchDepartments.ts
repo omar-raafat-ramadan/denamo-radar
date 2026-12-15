@@ -1,36 +1,33 @@
 import useGet from '@/core/http/hooks/useGet';
 import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
 import type { UseGetResult } from '@/core/http/types/UseGetResult';
+import type { AdminDepartment } from '@/features/admin/types/Admin';
 
-import { getMockDepartmentList } from '../functions/getMockDepartmentList';
 import { departmentsQueryKey, departmentsRoutes } from '../routes/departmentsRoutes';
 import type { DepartmentListItem } from '../types/Department';
-import type { DepartmentsResponse } from '../types/DepartmentsResponse';
 
-/** Serve dummy data through `useGet`'s cache without hitting the network until the API is ready. */
-export const isUsingDummyDepartments = true;
-
-type UseFetchDepartmentsReturn = UseGetResult<DepartmentsResponse, ErrorResponse> & {
+type UseFetchDepartmentsReturn = UseGetResult<AdminDepartment[], ErrorResponse> & {
     departments: DepartmentListItem[];
     showLoader: boolean;
 };
 
 export default function useFetchDepartments(): UseFetchDepartmentsReturn {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const result = useGet<DepartmentsResponse, ErrorResponse>(departmentsRoutes.api.base(), {
+    const result = useGet<AdminDepartment[], ErrorResponse>(departmentsRoutes.api.base(), {
         keys: departmentsQueryKey,
-        enabled: !isUsingDummyDepartments,
-        initialData: isUsingDummyDepartments ? { data: getMockDepartmentList() } : undefined,
     });
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Return
-    // ----------------------------------------------------------------------------------------------------
+    const departments: DepartmentListItem[] = (result.response ?? []).map((dept) => ({
+        id: dept.id,
+        name: dept.name,
+        hodId: dept.hodId ?? null,
+        updatedAt: dept.updatedAt,
+        hod: dept.hod ? { id: dept.hod.id, name: dept.hod.name || dept.hod.email } : null,
+        memberCount: dept._count?.users ?? 0,
+    }));
+
     return {
         ...result,
-        departments: result.response?.data ?? [],
-        showLoader: !isUsingDummyDepartments && (result.isLoading || result.isPending),
+        departments,
+        showLoader: result.isLoading || result.isPending,
     };
 }

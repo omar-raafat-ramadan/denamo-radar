@@ -1,3 +1,5 @@
+'use client';
+
 import type { JSX } from 'react';
 
 import { Bug } from 'lucide-react';
@@ -18,24 +20,19 @@ import {
     issueFrequencyOptions,
     workaroundOptions,
 } from '../../constants/requestFormOptions';
-import type { RequestFormValues } from '../../types/RequestFormValues';
 import type { RequestAttachment } from '../../types/RequestDetails';
+import type { RequestFormValues } from '../../types/RequestFormValues';
 import RequestAttachmentList from '../RequestAttachmentList';
 
 type DefectFieldsProps = {
     form: UseFormReturn<RequestFormValues>;
+    requestId?: string;
     existingAttachments?: RequestAttachment[];
 };
 
-export default function DefectFields({ form, existingAttachments = [] }: DefectFieldsProps): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
+export default function DefectFields({ form, requestId, existingAttachments = [] }: DefectFieldsProps): JSX.Element {
     const workaroundAvailable = useWatch({ control: form.control, name: 'workaroundAvailable' });
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
     return (
         <FormSection
             icon={Bug}
@@ -91,7 +88,7 @@ export default function DefectFields({ form, existingAttachments = [] }: DefectF
                 />
                 <Select
                     form={form}
-                    name="affectedUsers"
+                    name="whoIsAffected"
                     label="Who is affected?"
                     placeholder="Select affected users"
                     emptyMessage="No options"
@@ -121,13 +118,14 @@ export default function DefectFields({ form, existingAttachments = [] }: DefectF
                     label="Workaround description"
                     rows={3}
                     placeholder="How are you getting around the issue for now?"
+                    isRequired
                 />
             )}
 
-            {existingAttachments.length > 0 && (
+            {requestId && existingAttachments.length > 0 && (
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">Already attached</p>
-                    <RequestAttachmentList attachments={existingAttachments} />
+                    <RequestAttachmentList requestId={requestId} attachments={existingAttachments} canDelete />
                 </div>
             )}
             <FileUpload
@@ -135,9 +133,9 @@ export default function DefectFields({ form, existingAttachments = [] }: DefectF
                 name="evidence"
                 label="Evidence: screenshot or video"
                 title="Upload a screenshot or screen recording"
-                description="Attach at least one image or short video showing the issue."
+                description="Attach at least one image or short video showing the issue (PNG, JPG, WEBP, MP4, MOV; max 5 files, 100 MB each)."
                 rules={evidenceUploadRules}
-                isRequired
+                isRequired={existingAttachments.length === 0}
             />
 
             <TextArea form={form} name="additionalNotes" label="Additional notes" rows={3} placeholder="Anything else that might help us investigate?" />

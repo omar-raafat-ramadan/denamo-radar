@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
 import Callout from '@/components/ui/Callout';
 import StateView from '@/components/ui/StateView';
+import useAuth from '@/modules/auth/hooks/useAuth';
 
 import { getEditRestriction } from '../../functions/requestPermissions';
 import useFetchRequestDetails from '../../hooks/useFetchRequestDetails';
@@ -20,24 +21,20 @@ import RequestDetailsSkeleton from '../details/RequestDetailsSkeleton';
 import RequestForm from './RequestForm';
 
 function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
     const { form, isDraft, submit, saveDraft, cancel, isPending, isSubmitting, isSavingDraft } = useUpdateRequest({ request });
+    const tracking = request.trackingId ?? 'DRAFT';
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
     return (
         <RequestForm
             form={form}
+            requestId={request.id}
             title={isDraft ? 'Continue draft' : 'Edit request'}
             description={
                 isDraft
                     ? 'Finish your draft and submit it when you’re ready. It isn’t visible to approvers yet.'
                     : 'Correct information or add evidence before your HOD reviews this request.'
             }
-            backLink={{ href: requestsRoutes.pages.details(request.id), label: `Back to ${request.trackingId}` }}
+            backLink={{ href: requestsRoutes.pages.details(request.id), label: `Back to ${tracking}` }}
             submitLabel={isDraft ? 'Submit request' : 'Save changes'}
             onSubmit={submit}
             onCancel={cancel}
@@ -47,10 +44,12 @@ function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.E
             isSavingDraft={isSavingDraft}
             isTypeLocked
             existingAttachments={request.attachments}
-            people={{ requester: request.requester, department: request.department, approvingHod: request.approvingHod }}
+            requesterName={request.requester.name || request.requester.email}
+            departmentName={request.department.name}
+            approvingHodName={request.approvingHod?.name || request.approvingHod?.email || 'Unassigned'}
             headerSlot={
                 <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-                    <span className="font-mono">{request.trackingId}</span>
+                    <span className="font-mono">{tracking}</span>
                     <RequestStatusBadge status={request.status} />
                     {!isDraft && (
                         <Callout tone="amber" className="w-full">
@@ -64,23 +63,18 @@ function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.E
 }
 
 export default function EditRequestForm({ id }: { id: string }): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const { request, isNotFound, showLoader } = useFetchRequestDetails({ id });
-    const restriction = request ? getEditRestriction(request) : null;
+    const { user } = useAuth();
+    const { request, isNotFound, isForbidden, showLoader } = useFetchRequestDetails({ id });
+    const restriction = request ? getEditRestriction(request, user) : null;
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
     if (showLoader) return <RequestDetailsSkeleton />;
 
-    if (isNotFound || !request) {
+    if (isNotFound || isForbidden || !request) {
         return (
             <StateView
                 icon={<FileQuestion />}
-                title="Request not found"
-                description="It may have been removed, or the link is incorrect."
+                title={isForbidden ? 'Access denied' : 'Request not found'}
+                description={isForbidden ? 'You do not have access to this request.' : 'It may have been removed, or the link is incorrect.'}
                 action={
                     <Link href={requestsRoutes.pages.list()} className={buttonVariants({ variant: 'outline' })}>
                         Back to My Requests

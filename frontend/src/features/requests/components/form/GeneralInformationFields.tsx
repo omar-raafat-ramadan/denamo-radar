@@ -1,3 +1,5 @@
+'use client';
+
 import type { JSX } from 'react';
 
 import { ClipboardList, ShieldAlert } from 'lucide-react';
@@ -10,44 +12,50 @@ import TextInput from '@/components/forms/TextInput';
 import Callout from '@/components/ui/Callout';
 import FormSection from '@/components/ui/FormSection';
 import ReadOnlyField from '@/components/ui/ReadOnlyField';
+import { useBusinessImpacts, useGearModules } from '@/features/master-data/hooks/useMasterData';
 
-import { currentUser } from '../../constants/mockRequests';
 import { titleLength } from '../../constants/requestFormOptions';
-import { businessImpactOptions, gearModuleOptions, requestTypeOptions, toFilterOptions } from '../../constants/requestOptions';
-import type { RequestPerson, RequestType } from '../../types/Request';
+import { businessImpactOptions, requestTypeOptions, toFilterOptions } from '../../constants/requestOptions';
+import type { RequestType } from '../../types/Request';
 import type { RequestFormValues } from '../../types/RequestFormValues';
 
 const typeCards = (Object.keys(requestTypeOptions) as RequestType[]).map((value) => {
     const { formLabel, description, icon, tone } = requestTypeOptions[value];
     return { value, label: formLabel, description, icon, tone };
 });
-const moduleOptions = toFilterOptions(gearModuleOptions);
-const impactOptions = toFilterOptions(businessImpactOptions);
+const fallbackImpactOptions = toFilterOptions(businessImpactOptions);
 
 type GeneralInformationFieldsProps = {
     form: UseFormReturn<RequestFormValues>;
     isTypeLocked?: boolean;
-    requester?: RequestPerson;
-    department?: string;
-    approvingHod?: RequestPerson;
+    requesterName: string;
+    departmentName: string;
+    approvingHodName: string;
 };
 
 export default function GeneralInformationFields({
     form,
     isTypeLocked = false,
-    requester = currentUser,
-    department = currentUser.department,
-    approvingHod = currentUser.approvingHod,
+    requesterName,
+    departmentName,
+    approvingHodName,
 }: GeneralInformationFieldsProps): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const [requestType, gearModule, businessImpact] = useWatch({ control: form.control, name: ['requestType', 'gearModule', 'businessImpact'] });
-    const isCritical = businessImpact === 'critical';
+    const { gearModules, isLoading: isLoadingModules } = useGearModules(false);
+    const { businessImpacts } = useBusinessImpacts();
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
+    const [requestType, gearModuleId, businessImpact] = useWatch({
+        control: form.control,
+        name: ['requestType', 'gearModuleId', 'businessImpact'],
+    });
+
+    const selectedModule = gearModules.find((m) => m.id === gearModuleId);
+    const isCritical = businessImpact === 'CRITICAL';
+
+    const impactOptions =
+        businessImpacts.length > 0
+            ? businessImpacts.map((opt) => ({ value: opt.value, label: opt.label }))
+            : fallbackImpactOptions;
+
     return (
         <FormSection
             icon={ClipboardList}
@@ -67,13 +75,14 @@ export default function GeneralInformationFields({
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <Select
                     form={form}
-                    name="gearModule"
+                    name="gearModuleId"
                     label="Gear module"
-                    placeholder="Select the Gear module"
+                    placeholder={isLoadingModules ? 'Loading modules…' : 'Select the Gear module'}
                     emptyMessage="No modules available"
-                    options={moduleOptions}
-                    idKey="value"
-                    labelKey="label"
+                    options={gearModules}
+                    idKey="id"
+                    labelKey="name"
+                    disabled={isLoadingModules}
                     isRequired
                 />
                 <Select
@@ -90,16 +99,23 @@ export default function GeneralInformationFields({
                 />
             </div>
 
-            {gearModule === 'other' && (
-                <TextInput form={form} name="otherModule" label="Other module" type="text" placeholder="Which module or system is this about?" isRequired />
+            {selectedModule?.isOther && (
+                <TextInput
+                    form={form}
+                    name="gearModuleOther"
+                    label="Specify other module"
+                    type="text"
+                    placeholder="Which module or system is this about?"
+                    isRequired
+                />
             )}
 
-            {isCritical && requestType === 'defect' && (
+            {isCritical && requestType === 'DEFECT' && (
                 <Callout tone="red" icon={ShieldAlert} title="Critical defects skip HOD approval">
-                    This request goes straight to Technology triage, and {approvingHod.name} will be notified.
+                    This request goes straight to Technology review, and {approvingHodName} will be notified.
                 </Callout>
             )}
-            {isCritical && requestType === 'enhancement' && (
+            {isCritical && requestType === 'FEATURE' && (
                 <Callout tone="amber" title="HOD approval is still required">
                     New feature requests are reviewed by your HOD first, even when the business impact is critical.
                 </Callout>
@@ -126,9 +142,9 @@ export default function GeneralInformationFields({
             />
 
             <div className="grid grid-cols-1 gap-5 rounded-lg bg-muted/30 p-4 sm:grid-cols-3">
-                <ReadOnlyField label="Requester" value={requester.name} />
-                <ReadOnlyField label="Department" value={department} />
-                <ReadOnlyField label="Approving HOD" value={approvingHod.name} />
+                <ReadOnlyField label="Requester" value={requesterName} />
+                <ReadOnlyField label="Department" value={departmentName} />
+                <ReadOnlyField label="Approving HOD" value={approvingHodName} />
             </div>
         </FormSection>
     );

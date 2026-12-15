@@ -47,6 +47,28 @@ export class MailService {
   }
 
   // ------------------------------------------------------------
+  // MARK: Send Password Reset Email
+  // ------------------------------------------------------------
+  async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
+    const from = process.env.SMTP_FROM ?? 'Denamo Radar <no-reply@yourparts.com>';
+
+    if (!this.transporter) {
+      this.logger.log(
+        `[DEV MAIL] Password reset email to ${to} -> ${resetLink}`,
+      );
+      return;
+    }
+
+    await this.transporter.sendMail({
+      from,
+      to,
+      subject: 'Reset your Denamo Radar password',
+      text: `You requested a password reset for your Denamo Radar account. Use this link to set a new password: ${resetLink}`,
+      html: `<p>You requested a password reset for your Denamo Radar account.</p><p>Click the link below to set a new password:</p><p><a href="${resetLink}">${resetLink}</a></p>`,
+    });
+  }
+
+  // ------------------------------------------------------------
   // MARK: Send Notification Email
   // ------------------------------------------------------------
   async sendNotificationEmail(

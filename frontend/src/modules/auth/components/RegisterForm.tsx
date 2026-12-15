@@ -24,6 +24,8 @@ type RegisterFormProps = {
     isSubmitting: boolean;
     onSubmit: (values: RegisterFormValues) => void;
     labels: {
+        nameLabel: string;
+        namePlaceholder: string;
         emailLabel: string;
         emailPlaceholder: string;
         departmentLabel: string;
@@ -46,6 +48,16 @@ export default function RegisterForm({
     return (
         <Form form={form} onSubmit={onSubmit} className="w-full" autoComplete="on">
             <VStack gap={6} className="w-full">
+                <TextInput
+                    form={form}
+                    name="name"
+                    type="text"
+                    label={labels.nameLabel}
+                    placeholder={labels.namePlaceholder}
+                    isRequired
+                    autoComplete="name"
+                    disabled={isSubmitting}
+                />
                 <TextInput
                     form={form}
                     name="email"

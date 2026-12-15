@@ -1,96 +1,70 @@
+'use client';
+
 import useFilters from '@/core/filters/hooks/useFilters';
 import useGet from '@/core/http/hooks/useGet';
 import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
 import type { Meta } from '@/core/http/types/Meta';
-import type { UseGetResult } from '@/core/http/types/UseGetResult';
+import { Permission } from '@/modules/auth/enums/Permission';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
-import { filterParams as defaultFilterParams } from '../constants/filterParams';
-import { buildMockRequestsResponse } from '../functions/buildMockRequestsResponse';
+import { filterParams } from '../constants/filterParams';
 import { requestsRoutes } from '../routes/requestsRoutes';
 import type { Request } from '../types/Request';
-import type { RequestsResponse, RequestsSummary } from '../types/RequestsResponse';
+import type { PaginatedRequestsResponse, RequestScope } from '../types/RequestsResponse';
+import { toTableMeta } from '../types/RequestsResponse';
 
-/** Serve dummy data through `useGet`'s cache without hitting the network until the API is ready. */
-const isUsingDummyData = true;
+export default function useFetchRequests() {
+    const filters = useFilters({ schema: filterParams });
+    const { hasPermission } = usePermission();
 
-type UseFetchRequestsParams = {
-    namespace?: string;
-    keys?: string[];
-    page?: number;
-    perPage?: number;
-    sortBy?: string;
-    orderBy?: string;
-    search?: string;
-    scope?: string;
-    type?: string;
-    status?: string;
-    gearModule?: string;
-    businessImpact?: string;
-    statusGroup?: string;
-    enabled?: boolean;
-};
+    const canReadOwn = hasPermission(Permission.REQUESTS_READ_OWN);
+    const canReadDepartment = hasPermission(Permission.REQUESTS_READ_DEPARTMENT);
+    const canReadAll = hasPermission(Permission.REQUESTS_READ_ALL);
 
-type UseFetchRequestsReturn = UseGetResult<RequestsResponse, ErrorResponse> & {
-    requests: Request[];
-    meta: Meta | null;
-    summary: RequestsSummary | null;
-    showLoader: boolean;
-};
+    const rawScope = (filters.get('scope') as RequestScope | null) ?? (canReadOwn ? 'mine' : canReadDepartment ? 'department' : 'all');
 
-export default function useFetchRequests({
-    namespace,
-    keys,
-    page,
-    perPage,
-    sortBy,
-    orderBy,
-    search,
-    scope,
-    type,
-    status,
-    gearModule,
-    businessImpact,
-    statusGroup,
-    enabled = true,
-}: UseFetchRequestsParams = {}): UseFetchRequestsReturn {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const filters = useFilters({
-        schema: defaultFilterParams,
-        namespace,
-        overrides: {
-            page,
-            perPage,
-            sortBy,
-            orderBy,
-            search,
-            scope,
-            type,
-            status,
-            gearModule,
-            businessImpact,
-            statusGroup,
-        },
+    const effectiveScope: RequestScope =
+        rawScope === 'mine' && canReadOwn
+            ? 'mine'
+            : rawScope === 'department' && canReadDepartment
+              ? 'department'
+              : rawScope === 'all' && canReadAll
+                ? 'all'
+                : canReadOwn
+                  ? 'mine'
+                  : canReadDepartment
+                    ? 'department'
+                    : 'all';
+
+    const endpoint =
+        effectiveScope === 'mine'
+            ? requestsRoutes.api.mine()
+            : effectiveScope === 'department'
+              ? requestsRoutes.api.department()
+              : requestsRoutes.api.base();
+
+    const queryParams = {
+        page: Number(filters.get('page') ?? 1),
+        limit: Number(filters.get('perPage') ?? 20),
+        ...(filters.get('search') ? { search: filters.get('search') } : {}),
+        ...(filters.get('type') ? { type: filters.get('type') } : {}),
+        ...(filters.get('status') ? { status: filters.get('status') } : {}),
+        ...(filters.get('gearModuleId') ? { gearModuleId: filters.get('gearModuleId') } : {}),
+    };
+
+    const result = useGet<PaginatedRequestsResponse, ErrorResponse>(endpoint, {
+        keys: ['requests', 'list', effectiveScope, JSON.stringify(queryParams)],
+        queryParams,
     });
 
-    const apiParams = filters.buildQueries().apiParams;
+    const requests: Request[] = result.response?.items ?? [];
+    const meta: Meta | undefined = result.response?.meta ? toTableMeta(result.response.meta) : undefined;
 
-    const result = useGet<RequestsResponse, ErrorResponse>(requestsRoutes.api.base(), {
-        keys: keys ?? [namespace ?? requestsRoutes.api.base(), ...(isUsingDummyData ? [JSON.stringify(apiParams)] : [])],
-        queryParams: apiParams,
-        enabled: enabled && !isUsingDummyData,
-        initialData: isUsingDummyData ? buildMockRequestsResponse(apiParams) : undefined,
-    });
-
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Return
-    // ----------------------------------------------------------------------------------------------------
     return {
-        requests: result.response?.data ?? [],
-        meta: result.response?.meta ?? null,
-        summary: result.response?.summary ?? null,
         ...result,
-        showLoader: result.isLoading || result.isFetching || result.isRefetching || result.isPending,
+        effectiveScope,
+        requests,
+        meta,
+        showLoader: result.isLoading || result.isPending,
     };
 }

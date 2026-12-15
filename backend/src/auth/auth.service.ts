@@ -9,8 +9,10 @@ import { I18nService } from 'nestjs-i18n';
 import { MailService } from '../mail/mail.service.js';
 import { AuthRepository } from './auth.repository.js';
 import { CreatePasswordDto } from './dto/create-password.dto.js';
+import { ForgotPasswordDto } from './dto/forgot-password.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
+import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { PermissionsService } from './permissions/permissions.service.js';
 import { PasswordService } from './services/password.service.js';
 import { TokenService } from './services/token.service.js';
@@ -215,6 +217,63 @@ export class AuthService {
         name: user.department.name,
       },
       approvingHod: user.department.hod,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Forgot Password
+  // ------------------------------------------------------------
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.authRepository.findUserByEmail(email);
+
+    if (user && user.isActive && user.isVerified) {
+      const { token, expiresAt } = this.tokenService.generateVerificationToken();
+      await this.authRepository.createPasswordResetToken(user.id, token, expiresAt);
+
+      const frontendUrl = (
+        process.env.FRONTEND_URL ?? 'http://localhost:3000'
+      ).replace(/\/+$/, '');
+      const resetLink = `${frontendUrl}/reset-password?token=${encodeURIComponent(token)}`;
+      await this.mailService.sendPasswordResetEmail(user.email, resetLink);
+    }
+
+    return {
+      message:
+        'If an account exists for that email, a password reset link has been sent.',
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Reset Password
+  // ------------------------------------------------------------
+  async resetPassword(dto: ResetPasswordDto) {
+    if (dto.password !== dto.confirmPassword) {
+      throw new BadRequestException(this.i18n.t('errors.passwordsDoNotMatch'));
+    }
+
+    const record = await this.authRepository.findPasswordResetTokenWithUser(
+      dto.token,
+    );
+
+    if (!record || record.usedAt !== null) {
+      throw new BadRequestException('Invalid or already used password reset link.');
+    }
+
+    if (record.expiresAt <= new Date()) {
+      throw new BadRequestException('Password reset link has expired.');
+    }
+
+    const passwordHash = await this.passwordService.hash(dto.password);
+    await this.authRepository.resetPasswordAndRevokeSessions({
+      userId: record.userId,
+      tokenId: record.id,
+      passwordHash,
+      now: new Date(),
+    });
+
+    return {
+      message: 'Password has been reset successfully. You can now sign in.',
     };
   }
 }

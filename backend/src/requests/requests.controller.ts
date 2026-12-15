@@ -38,6 +38,7 @@ import { Permission } from '../auth/permissions/permissions.constants.js';
 import { ApproveReleaseDto } from './dto/approve-release.dto.js';
 import { CloseRequestDto } from './dto/close-request.dto.js';
 import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
+import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
@@ -299,6 +300,44 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.requestsService.getRequestHistory(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Request Comments
+  // ------------------------------------------------------------
+  @Get(':id/comments')
+  @Can.Anyone()
+  @ApiOperation({ summary: 'List comments on a request' })
+  @ApiResponse({ status: 200, description: 'Request comments' })
+  getComments(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.getComments(id, user);
+  }
+
+  @Post(':id/comments')
+  @Can.Anyone()
+  @ApiOperation({ summary: 'Add a comment to a request' })
+  @ApiResponse({ status: 201, description: 'Comment added' })
+  addComment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateCommentDto,
+  ) {
+    return this.requestsService.addComment(id, user, dto);
+  }
+
+  @Delete(':id/comments/:commentId')
+  @Can.Anyone()
+  @ApiOperation({ summary: 'Delete a comment (author or admin)' })
+  @ApiResponse({ status: 200, description: 'Comment deleted' })
+  deleteComment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('commentId', ParseUUIDPipe) commentId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.deleteComment(id, commentId, user);
   }
 
   // ------------------------------------------------------------

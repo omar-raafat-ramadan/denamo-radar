@@ -1,4 +1,5 @@
 export type RegisterRequest = {
+    name: string;
     email: string;
     departmentId: string;
 };

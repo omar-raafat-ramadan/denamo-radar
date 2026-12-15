@@ -5,6 +5,7 @@ import Header from '@/components/shared/Header';
 import type { BreadcrumbItem } from '@/components/ui/Breadcrumb/types/BreadcrumbItem';
 import { SidebarInset, SidebarProvider } from '@/components/ui/Sidebar';
 import { cn } from '@/components/utils';
+import AuthGuard from '@/modules/auth/routes/AuthGuard';
 
 type DefaultLayoutProps = {
     children: ReactNode;
@@ -16,7 +17,7 @@ type DefaultLayoutProps = {
 
 /**
  * Application shell — sidebar, header, and scrollable content.
- * Route-level AuthGuard wraps protected pages; this layout renders the shell only.
+ * Wraps protected app pages in AuthGuard.
  */
 export default function DefaultLayout({
     children,
@@ -33,12 +34,14 @@ export default function DefaultLayout({
     }
 
     return (
-        <SidebarProvider>
-            <AppSidebar />
-            <SidebarInset className="flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden">
-                <Header breadcrumbItems={breadcrumbItems} />
-                <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-auto', className)}>{children}</div>
-            </SidebarInset>
-        </SidebarProvider>
+        <AuthGuard>
+            <SidebarProvider>
+                <AppSidebar />
+                <SidebarInset className="flex min-h-dvh min-w-0 flex-1 flex-col overflow-hidden">
+                    <Header breadcrumbItems={breadcrumbItems} />
+                    <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col overflow-auto', className)}>{children}</div>
+                </SidebarInset>
+            </SidebarProvider>
+        </AuthGuard>
     );
 }

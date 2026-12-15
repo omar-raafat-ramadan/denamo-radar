@@ -1,191 +1,118 @@
-import { useEffect, useState } from 'react';
+'use client';
+
+import { useMemo, useState } from 'react';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation } from '@tanstack/react-query';
-import type { AxiosError } from 'axios';
-import type { FieldErrors, Resolver, UseFormReturn } from 'react-hook-form';
+import { useRouter } from 'next/navigation';
+import type { Resolver } from 'react-hook-form';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { appConfig } from '@/config/appConfig';
-import { getFieldErrorsFromValidationErrors } from '@/core/helpers';
 import { queryClient } from '@/core/http/config';
-import { usePut } from '@/core/http/hooks/usePut';
-import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
-import type { MutationVars } from '@/core/http/types/MutationVars';
-import type { ValidationError } from '@/core/http/types/ValidationError';
-import useNavigation from '@/core/navigation/hooks/useNavigation';
-import { syncWorkflowRequests } from '../functions/syncWorkflowRequests';
+import useAxios from '@/core/http/hooks/useAxios';
+import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
+import { useGearModules } from '@/features/master-data/hooks/useMasterData';
 
 import { buildRequestFormSchema } from '../functions/buildRequestFormSchema';
-import { buildRequestRequestBody } from '../functions/buildRequestRequestBody';
-import { getMockRequestDetails } from '../functions/mockRequestStore';
+import { buildUpdateRequestBody } from '../functions/buildRequestRequestBody';
 import { toRequestFormValues } from '../functions/toRequestFormValues';
-import { updateMockRequest } from '../functions/updateMockRequest';
 import { requestsRoutes } from '../routes/requestsRoutes';
-import type { UpdateRequestRequestBody } from '../types/CreateRequestRequestBody';
 import type { RequestDetails } from '../types/RequestDetails';
 import type { RequestFormValues } from '../types/RequestFormValues';
-import type { RequestUpserted } from '../types/RequestUpserted';
+import type { RequestMutationResponse } from '../types/RequestUpserted';
 
-import { getRequestDetailsQueryKey } from './useFetchRequestDetails';
+export default function useUpdateRequest({ request }: { request: RequestDetails }) {
+    const router = useRouter();
+    const { axiosInstance } = useAxios();
+    const { gearModules } = useGearModules(false);
 
-export type UpdateRequestFormValues = RequestFormValues;
+    const isDraft = request.status === 'DRAFT';
+    const [pendingMode, setPendingMode] = useState<'submit' | 'draft' | null>(null);
 
-type UseUpdateRequestParams = {
-    request: RequestDetails;
-};
+    const schema = useMemo(
+        () =>
+            buildRequestFormSchema({
+                existingAttachmentCount: request.attachments.length,
+                gearModules,
+            }),
+        [request.attachments.length, gearModules]
+    );
 
-type UseUpdateRequestReturn = {
-    form: UseFormReturn<UpdateRequestFormValues>;
-    isDraft: boolean;
-    isValid: boolean;
-    isPending: boolean;
-    isSubmitting: boolean;
-    isSavingDraft: boolean;
-    isError: boolean;
-    isSuccess: boolean;
-    reset: () => void;
-    validationErrors: ValidationError[];
-    errors: FieldErrors<UpdateRequestFormValues>;
-    submit: () => void;
-    saveDraft: () => void;
-    cancel: () => void;
-    error?: ErrorResponse | null;
-};
-
-const isUsingDummyData = true;
-
-// ----------------------------------------------------------------------------------------------------
-// MARK: Hook Implementation
-// ----------------------------------------------------------------------------------------------------
-export default function useUpdateRequest({ request }: UseUpdateRequestParams): UseUpdateRequestReturn {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const { push } = useNavigation();
-    const [isDraftSubmission, setIsDraftSubmission] = useState(false);
-    const isDraft = request.status === 'draft';
-
-    const apiMutation = usePut<RequestUpserted, UpdateRequestRequestBody, ErrorResponse>(requestsRoutes.api.details(request.id), {
-        showErrorToast: false,
-    });
-    const dummyMutation = useMutation<RequestUpserted, AxiosError<ErrorResponse>, MutationVars<UpdateRequestRequestBody>>({
-        mutationFn: (variables) => updateMockRequest(request.id, variables),
-    });
-    const {
-        submit: submitHandler,
-        isPending,
-        isError,
-        error,
-        isSuccess,
-        reset,
-        validationErrors,
-    } = isUsingDummyData
-        ? {
-              ...apiMutation,
-              submit: dummyMutation.mutate,
-              isPending: dummyMutation.isPending,
-              isError: dummyMutation.isError,
-              isSuccess: dummyMutation.isSuccess,
-              reset: dummyMutation.reset,
-          }
-        : apiMutation;
-
-    const updateRequestSchema = buildRequestFormSchema({
-        existingEvidenceCount: request.attachments.filter((attachment) => attachment.category === 'evidence').length,
-        existingSupportingCount: request.attachments.filter((attachment) => attachment.category === 'supporting').length,
-    });
-
-    const form = useForm<UpdateRequestFormValues>({
-        resolver: zodResolver(updateRequestSchema) as Resolver<UpdateRequestFormValues>,
+    const form = useForm<RequestFormValues>({
+        resolver: zodResolver(schema) as Resolver<RequestFormValues>,
         mode: appConfig.formValidation.mode,
         defaultValues: toRequestFormValues(request),
     });
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Functions
-    // ----------------------------------------------------------------------------------------------------
-    function refreshRequest(): void {
-        if (isUsingDummyData) {
-            queryClient.setQueryData(getRequestDetailsQueryKey(request.id), { data: getMockRequestDetails(request.id) });
-            queryClient.removeQueries({ queryKey: [requestsRoutes.api.base()] });
-            syncWorkflowRequests();
-            return;
-        }
-        void queryClient.invalidateQueries({ queryKey: getRequestDetailsQueryKey(request.id) });
-        void queryClient.invalidateQueries({ queryKey: [requestsRoutes.api.base()] });
-    }
+    const mutation = useMutation({
+        mutationFn: async ({ values, shouldSubmit }: { values: RequestFormValues; shouldSubmit: boolean }) => {
+            const updateBody = buildUpdateRequestBody(values);
+            const updateRes = await axiosInstance.patch<RequestMutationResponse>(
+                requestsRoutes.api.details(request.id),
+                updateBody
+            );
+            let latest = updateRes.data.request;
+
+            const files = values.requestType === 'DEFECT' ? values.evidence : values.supportingMaterial;
+            for (const file of files) {
+                const formData = new FormData();
+                formData.append('file', file);
+                await axiosInstance.post(requestsRoutes.api.attachments(request.id), formData, {
+                    headers: { 'Content-Type': 'multipart/form-data' },
+                });
+            }
+
+            if (isDraft && shouldSubmit) {
+                const submitRes = await axiosInstance.post<RequestMutationResponse>(requestsRoutes.api.submit(request.id));
+                latest = submitRes.data.request;
+            }
+
+            return latest;
+        },
+        onSuccess: (updated, { shouldSubmit }) => {
+            void queryClient.invalidateQueries({ queryKey: ['requests'] });
+            setPendingMode(null);
+            toast.success(
+                isDraft && shouldSubmit
+                    ? 'Request submitted successfully.'
+                    : isDraft
+                      ? 'Draft updated.'
+                      : 'Request updated.'
+            );
+            router.push(requestsRoutes.pages.details(updated.id));
+        },
+        onError: (err) => {
+            setPendingMode(null);
+            toast.error(getApiErrorMessage(err, 'Failed to update request.'));
+        },
+    });
 
     function submit(): void {
-        if (isPending) return;
-        setIsDraftSubmission(false);
-
-        submitHandler(
-            { payload: buildRequestRequestBody(form.getValues(), false) },
-            {
-                onSuccess: ({ trackingId }) => {
-                    refreshRequest();
-                    form.reset(form.getValues());
-                    push(requestsRoutes.pages.details(request.id));
-                    if (isDraft) toast.success(`Request ${trackingId} submitted`, { description: 'You can follow its progress from the request page.' });
-                    else toast.success('Changes saved', { description: `${trackingId} has been updated.` });
-                },
-                onError: (requestError) => {
-                    toast.error(requestError.response?.data?.message ?? 'Failed to save your changes. Please try again.');
-                },
-            }
-        );
+        if (mutation.isPending) return;
+        setPendingMode('submit');
+        mutation.mutate({ values: form.getValues(), shouldSubmit: true });
     }
 
     function saveDraft(): void {
-        if (isPending) return;
-        setIsDraftSubmission(true);
-
-        submitHandler(
-            { payload: buildRequestRequestBody(form.getValues(), true) },
-            {
-                onSuccess: () => {
-                    refreshRequest();
-                    form.reset({ ...form.getValues(), evidence: [], supportingMaterial: [] });
-                    toast.success('Draft saved', { description: 'It won’t be sent for approval until you submit it.' });
-                },
-                onError: (requestError) => {
-                    toast.error(requestError.response?.data?.message ?? 'Failed to save the draft. Please try again.');
-                },
-            }
-        );
+        if (mutation.isPending) return;
+        setPendingMode('draft');
+        mutation.mutate({ values: form.getValues(), shouldSubmit: false });
     }
 
     function cancel(): void {
-        push(requestsRoutes.pages.details(request.id));
+        router.push(requestsRoutes.pages.details(request.id));
     }
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Side Effects
-    // ----------------------------------------------------------------------------------------------------
-    useEffect(() => {
-        getFieldErrorsFromValidationErrors(validationErrors, form);
-    }, [validationErrors, form]);
-
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Return
-    // ----------------------------------------------------------------------------------------------------
     return {
         form,
         isDraft,
-        isValid: form.formState.isValid,
-        isPending,
-        isSubmitting: isPending && !isDraftSubmission,
-        isSavingDraft: isPending && isDraftSubmission,
-        isError,
-        isSuccess,
-        reset,
-        validationErrors,
-        errors: form.formState.errors,
         submit,
         saveDraft,
         cancel,
-        error,
+        isPending: mutation.isPending,
+        isSubmitting: mutation.isPending && pendingMode === 'submit',
+        isSavingDraft: mutation.isPending && pendingMode === 'draft',
     };
 }

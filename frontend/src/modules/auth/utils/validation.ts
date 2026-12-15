@@ -14,6 +14,7 @@ export const companyEmailSchema = z
     });
 
 export const registerSchema = z.object({
+    name: z.string().trim().min(1, 'Full name is required'),
     email: companyEmailSchema,
     departmentId: z.string().min(1, 'Department is required'),
 });

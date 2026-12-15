@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   DevelopmentPlanType,
@@ -22,9 +23,11 @@ import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js'
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { NotificationsService } from '../notifications/notifications.service.js';
 import { ApproveReleaseDto } from './dto/approve-release.dto.js';
 import { CloseRequestDto } from './dto/close-request.dto.js';
 import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
+import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
@@ -61,6 +64,7 @@ export class RequestsService {
     private readonly permissionsService: PermissionsService,
     private readonly mailService: MailService,
     private readonly i18n: I18nService,
+    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   // ------------------------------------------------------------
@@ -1869,6 +1873,97 @@ export class RequestsService {
         comment: comment ?? null,
       })
       .catch(() => undefined);
+
+    if (this.notificationsService) {
+      const req = await this.requestsRepository.findById(requestId).catch(() => null);
+      if (req) {
+        const recipients = new Set<string>();
+        if (req.requesterId && req.requesterId !== actorId) recipients.add(req.requesterId);
+        if (req.currentOwnerId && req.currentOwnerId !== actorId) recipients.add(req.currentOwnerId);
+        if (req.approvingHodId && req.approvingHodId !== actorId && toStatus === RequestStatus.PENDING_HOD_APPROVAL) {
+          recipients.add(req.approvingHodId);
+        }
+        const label = req.trackingId ?? req.title ?? 'Request';
+        await this.notificationsService
+          .createMany(
+            [...recipients].map((userId) => ({
+              userId,
+              requestId,
+              title: `${label} updated`,
+              message: `Status changed to ${toStatus.replace(/_/g, ' ')} (${action.replace(/_/g, ' ')}).`,
+              type: 'WORKFLOW',
+            })),
+          )
+          .catch(() => undefined);
+      }
+    }
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Request Comments
+  // ------------------------------------------------------------
+  async getComments(id: string, user: AuthenticatedUser) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(user.role);
+    const assignedDepartmentIds = await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+
+    return this.requestsRepository.findCommentsByRequestId(id);
+  }
+
+  async addComment(id: string, user: AuthenticatedUser, dto: CreateCommentDto) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(user.role);
+    const assignedDepartmentIds = await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+
+    const created = await this.requestsRepository.createComment({
+      requestId: id,
+      authorId: user.id,
+      body: dto.body.trim(),
+    });
+
+    if (this.notificationsService) {
+      const recipients = new Set<string>();
+      if (request.requesterId !== user.id) recipients.add(request.requesterId);
+      if (request.currentOwnerId && request.currentOwnerId !== user.id) recipients.add(request.currentOwnerId);
+      const label = request.trackingId ?? request.title ?? 'Request';
+      await this.notificationsService
+        .createMany(
+          [...recipients].map((userId) => ({
+            userId,
+            requestId: id,
+            title: `New comment on ${label}`,
+            message: dto.body.trim().slice(0, 140),
+            type: 'COMMENT',
+          })),
+        )
+        .catch(() => undefined);
+    }
+
+    return created;
+  }
+
+  async deleteComment(id: string, commentId: string, user: AuthenticatedUser) {
+    const comment = await this.requestsRepository.findCommentById(commentId);
+    if (!comment || comment.requestId !== id) {
+      throw new NotFoundException('Comment not found');
+    }
+
+    if (comment.authorId !== user.id && user.role !== 'ADMIN') {
+      throw new ForbiddenException('You can only delete your own comments');
+    }
+
+    await this.requestsRepository.deleteComment(commentId);
+    return { message: 'Comment deleted' };
   }
 
   private async notifyAfterSubmission(

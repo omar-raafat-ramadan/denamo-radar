@@ -21,6 +21,8 @@
   "register": {
     "title": "Create your account",
     "description": "Register with your company email and department to access Denamo Radar.",
+    "nameLabel": "Full name",
+    "namePlaceholder": "Enter your full name",
     "emailLabel": "Company email",
     "emailPlaceholder": "name@yourparts.com",
     "departmentLabel": "Department",

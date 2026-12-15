@@ -1,31 +1,29 @@
+'use client';
+
 import useGet from '@/core/http/hooks/useGet';
 import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
-import type { UseGetResult } from '@/core/http/types/UseGetResult';
+import { Permission } from '@/modules/auth/enums/Permission';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
-import { getMockApprovalQueue } from '../functions/getMockApprovalQueue';
 import { requestsRoutes } from '../routes/requestsRoutes';
-import type { ApprovalQueueResponse } from '../types/ApprovalQueueResponse';
-import type { Request } from '../types/Request';
+import type { PaginatedRequestsResponse } from '../types/RequestsResponse';
 
-export const isUsingDummyApprovalQueue = true;
+export const approvalQueueQueryKey = ['requests', 'approvals'] as const;
 
-export const approvalQueueQueryKey = [requestsRoutes.api.approvals()];
+export default function useFetchApprovalQueue() {
+    const { hasAnyPermission } = usePermission();
+    const canApprove = hasAnyPermission([Permission.REQUESTS_APPROVE_BUSINESS, Permission.REQUESTS_READ_DEPARTMENT]);
 
-type UseFetchApprovalQueueReturn = UseGetResult<ApprovalQueueResponse, ErrorResponse> & {
-    requests: Request[];
-    showLoader: boolean;
-};
-
-export default function useFetchApprovalQueue(): UseFetchApprovalQueueReturn {
-    const result = useGet<ApprovalQueueResponse, ErrorResponse>(requestsRoutes.api.approvals(), {
-        keys: approvalQueueQueryKey,
-        enabled: !isUsingDummyApprovalQueue,
-        initialData: isUsingDummyApprovalQueue ? { data: getMockApprovalQueue() } : undefined,
+    const result = useGet<PaginatedRequestsResponse, ErrorResponse>(requestsRoutes.api.department(), {
+        keys: [...approvalQueueQueryKey],
+        queryParams: { status: 'PENDING_HOD_APPROVAL', limit: 100 },
+        enabled: canApprove,
     });
 
     return {
         ...result,
-        requests: result.response?.data ?? [],
-        showLoader: !isUsingDummyApprovalQueue && (result.isLoading || result.isPending),
+        requests: result.response?.items ?? [],
+        total: result.response?.meta.total ?? 0,
+        showLoader: canApprove && (result.isLoading || result.isPending),
     };
 }

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { departmentNameMaxLength, departmentNameMinLength } from '../constants/mockDepartments';
+import { departmentNameMaxLength, departmentNameMinLength } from '../constants/departmentValidation';
 
 /** Form value for "no HOD", since a select can't hold `null`. */
 export const noHodValue = 'none';

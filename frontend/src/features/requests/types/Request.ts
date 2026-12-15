@@ -1,51 +1,102 @@
-export type RequestType = 'defect' | 'enhancement';
+import type {
+    AffectedDepartmentOption,
+    BusinessImpact,
+    ReasonType,
+    TechnicalSeverity,
+} from '@/features/master-data/types/MasterData';
+import type { UserRole } from '@/modules/auth/enums/UserRole';
+
+export type { AffectedDepartmentOption, BusinessImpact, ReasonType, TechnicalSeverity };
+
+export type RequestType = 'DEFECT' | 'FEATURE';
 
 export type RequestStatus =
-    | 'draft'
-    | 'pending_hod_approval'
-    | 'pending_tech_review'
-    | 'under_assessment'
-    | 'declined'
-    | 'deferred'
-    | 'planned'
-    | 'ready_for_dev'
-    | 'in_progress'
-    | 'testing'
-    | 'pending_uat'
-    | 'ready_for_release'
-    | 'released'
-    | 'rejected'
-    | 'hod_rejected'
-    | 'closed';
+    | 'DRAFT'
+    | 'PENDING_HOD_APPROVAL'
+    | 'PENDING_TECH_REVIEW'
+    | 'UNDER_ASSESSMENT'
+    | 'ASSESSED'
+    | 'APPROVED_FOR_PLANNING'
+    | 'PLANNED'
+    | 'HOD_REJECTED'
+    | 'PENDING_PRODUCT_TRIAGE'
+    | 'FEATURE_DECLINED'
+    | 'DEFECT_DECLINED'
+    | 'DEFERRED'
+    | 'IN_PROGRESS'
+    | 'IN_QA'
+    | 'PENDING_UAT'
+    | 'READY_FOR_RELEASE'
+    | 'PENDING_RELEASE_APPROVAL'
+    | 'RELEASED'
+    | 'CLOSED';
 
-export type GearModule =
-    | 'sales_customers'
-    | 'purchasing_suppliers'
-    | 'inventory_warehousing'
-    | 'logistics_dispatching'
-    | 'catalog_master_data'
-    | 'worker_app'
-    | 'courier_app'
-    | 'other';
+export type RequestPriority = 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW';
+export type PrioritizationDecision = 'APPROVE' | 'DEFER' | 'DECLINE';
+export type DevelopmentPlanType = 'BACKLOG' | 'SPRINT';
 
-export type BusinessImpact = 'critical' | 'high' | 'medium' | 'low';
+export type RequestAction =
+    | 'EDIT'
+    | 'SUBMIT'
+    | 'DELETE_DRAFT'
+    | 'UPLOAD_ATTACHMENT'
+    | 'HOD_APPROVE'
+    | 'HOD_REJECT'
+    | 'PRODUCT_TRIAGE'
+    | 'DECLINE_REQUEST'
+    | 'TECH_ASSESS'
+    | 'PRIORITIZE'
+    | 'FINALIZE_REQUIREMENTS'
+    | 'SCHEDULE_DEVELOPMENT'
+    | 'START_IMPLEMENTATION'
+    | 'COMPLETE_DEVELOPMENT'
+    | 'QA_TEST'
+    | 'UAT_VERIFY'
+    | 'APPROVE_RELEASE'
+    | 'RECORD_RELEASE'
+    | 'CLOSE_REQUEST';
 
 export type RequestPerson = {
     id: string;
+    name: string | null;
+    email: string;
+    role: UserRole;
+};
+
+export type RequestGearModule = {
+    id: string;
     name: string;
+    isOther: boolean;
+};
+
+export type RequestDepartment = {
+    id: string;
+    name: string;
+    hodId?: string | null;
 };
 
 export type Request = {
     id: string;
-    trackingId: string;
-    title: string;
+    trackingId: string | null;
     type: RequestType;
-    gearModule: GearModule;
-    businessImpact: BusinessImpact;
-    department: string;
     status: RequestStatus;
+    title: string | null;
+    businessImpact: BusinessImpact | null;
+    technicalSeverity: TechnicalSeverity | null;
+    priority: RequestPriority | null;
+    developmentPlanType: DevelopmentPlanType | null;
+    sprintName: string | null;
+    assignedDeveloper: RequestPerson | null;
+    gearModule: RequestGearModule | null;
+    gearModuleOther: string | null;
     requester: RequestPerson;
-    currentOwner: RequestPerson;
+    department: RequestDepartment;
+    currentOwner: RequestPerson | null;
+    _count?: { attachments: number };
+    hodApprovedAt: string | null;
+    submittedAt: string | null;
     createdAt: string;
     updatedAt: string;
+    isPendingApproval?: boolean;
+    isExpeditedCriticalDefect?: boolean;
 };

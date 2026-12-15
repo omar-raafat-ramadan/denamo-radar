@@ -2,7 +2,23 @@
 
 import type { JSX } from 'react';
 
-import { Building2, ClipboardCheck, ClipboardList, Loader2Icon, LogOut, MessageSquareX, Radar, Users } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import {
+    Building2,
+    ClipboardCheck,
+    ClipboardList,
+    Code2,
+    Database,
+    FlaskConical,
+    Layers,
+    Loader2Icon,
+    LogOut,
+    MessageSquareX,
+    Radar,
+    Rocket,
+    Shield,
+    Users,
+} from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -15,38 +31,37 @@ import {
     SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
-    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
 } from '@/components/ui/Sidebar';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { adminRoutes } from '@/features/admin/routes/adminRoutes';
 import { departmentsRoutes } from '@/features/departments/routes/departmentsRoutes';
-import { developersRole } from '@/features/developers/constants/developersRole';
-import { productManagerRole } from '@/features/product_manager/constants/productManagerRole';
+import { developersRoutes } from '@/features/developers/routes/developersRoutes';
+import { masterDataRoutes } from '@/features/master-data/routes/masterDataRoutes';
+import { productManagerRoutes } from '@/features/product_manager/routes/productManagerRoutes';
+import { qaRoutes } from '@/features/qa/routes/qaRoutes';
 import { reasonsRoutes } from '@/features/rejection_reasons/routes/reasonsRoutes';
-import { qaRole } from '@/features/qa/constants/qaRole';
-import { releaseRole } from '@/features/release/constants/releaseRole';
-import { currentUser } from '@/features/requests/constants/mockRequests';
-import { getWorkflowQueue } from '@/features/requests/functions/getWorkflowQueue';
-import useFetchWorkflowRequests from '@/features/requests/hooks/useFetchWorkflowRequests';
+import { releaseRoutes } from '@/features/release/routes/releaseRoutes';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
-import type { WorkflowRole } from '@/features/requests/types/WorkflowRole';
 import { usersRoutes } from '@/features/users/routes/usersRoutes';
+import { Permission } from '@/modules/auth/enums/Permission';
+import useAuth from '@/modules/auth/hooks/useAuth';
 import useLogout from '@/modules/auth/hooks/useLogout';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
 type NavItem = {
     title: string;
     href: string;
-    icon: typeof ClipboardList;
-    /** Only shown to heads of department. */
-    hodOnly?: boolean;
+    icon: LucideIcon;
+    requiredPermissions?: Permission[];
 };
 
 const mainNav: NavItem[] = [
     {
-        title: 'My Requests',
+        title: 'Requests',
         href: appConfig.routes.home,
         icon: ClipboardList,
     },
@@ -54,25 +69,88 @@ const mainNav: NavItem[] = [
         title: 'Approvals',
         href: requestsRoutes.pages.approvals(),
         icon: ClipboardCheck,
-        hodOnly: true,
+        requiredPermissions: [Permission.REQUESTS_APPROVE_BUSINESS, Permission.REQUESTS_READ_DEPARTMENT],
+    },
+];
+
+const workflowNav: NavItem[] = [
+    {
+        title: 'Product Manager',
+        href: productManagerRoutes.pages.queues(),
+        icon: Layers,
+        requiredPermissions: [Permission.REQUESTS_TRIAGE_PRODUCT, Permission.REQUESTS_READ_ALL],
+    },
+    {
+        title: 'Developers',
+        href: developersRoutes.pages.queues(),
+        icon: Code2,
+        requiredPermissions: [
+            Permission.REQUESTS_ASSESS_TECHNICAL,
+            Permission.REQUESTS_IMPLEMENT,
+            Permission.REQUESTS_READ_ALL,
+        ],
+    },
+    {
+        title: 'QA',
+        href: qaRoutes.pages.queues(),
+        icon: FlaskConical,
+        requiredPermissions: [Permission.REQUESTS_TEST, Permission.REQUESTS_UAT, Permission.REQUESTS_READ_ALL],
+    },
+    {
+        title: 'Release',
+        href: releaseRoutes.pages.queues(),
+        icon: Rocket,
+        requiredPermissions: [Permission.REQUESTS_APPROVE_RELEASE, Permission.REQUESTS_READ_ALL],
     },
 ];
 
 const masterDataNav: NavItem[] = [
-    { title: 'Departments', href: departmentsRoutes.pages.list(), icon: Building2 },
-    { title: 'Rejection Reasons', href: reasonsRoutes.pages.list(), icon: MessageSquareX },
-    { title: 'Users', href: usersRoutes.pages.list(), icon: Users },
+    {
+        title: 'Departments',
+        href: departmentsRoutes.pages.list(),
+        icon: Building2,
+        requiredPermissions: [Permission.DEPARTMENTS_READ, Permission.DEPARTMENTS_MANAGE],
+    },
+    {
+        title: 'Rejection Reasons',
+        href: reasonsRoutes.pages.list(),
+        icon: MessageSquareX,
+        requiredPermissions: [Permission.MASTER_DATA_READ, Permission.MASTER_DATA_MANAGE],
+    },
+    {
+        title: 'Gear Modules',
+        href: masterDataRoutes.pages.admin(),
+        icon: Database,
+        requiredPermissions: [Permission.MASTER_DATA_READ, Permission.MASTER_DATA_MANAGE],
+    },
+    {
+        title: 'Users',
+        href: usersRoutes.pages.list(),
+        icon: Users,
+        requiredPermissions: [Permission.USERS_READ, Permission.USERS_MANAGE],
+    },
+    {
+        title: 'Roles & Permissions',
+        href: adminRoutes.pages.roles(),
+        icon: Shield,
+        requiredPermissions: [Permission.ROLES_READ, Permission.ROLES_MANAGE],
+    },
 ];
 
-const workflowNav: WorkflowRole[] = [productManagerRole, developersRole, qaRole, releaseRole];
-
-/**
- * Radar application sidebar — shell only.
- */
 export default function AppSidebar(): JSX.Element {
     const pathname = usePathname();
-    const { requests: workflowRequests } = useFetchWorkflowRequests();
+    const { user } = useAuth();
+    const { hasAnyPermission } = usePermission();
     const { logout, isLoggingOut, t } = useLogout();
+
+    const canSee = (item: NavItem): boolean => {
+        if (!item.requiredPermissions || item.requiredPermissions.length === 0) return true;
+        return hasAnyPermission(item.requiredPermissions);
+    };
+
+    const visibleMain = mainNav.filter(canSee);
+    const visibleWorkflow = workflowNav.filter(canSee);
+    const visibleMasterData = masterDataNav.filter(canSee);
 
     return (
         <Sidebar collapsible="icon">
@@ -86,7 +164,9 @@ export default function AppSidebar(): JSX.Element {
                                 </div>
                                 <div className="grid min-w-0 flex-1 text-start text-sm leading-tight">
                                     <span className="truncate font-semibold">{appConfig.appInfo.name}</span>
-                                    <span className="truncate text-xs text-muted-foreground">Workspace</span>
+                                    <span className="truncate text-xs text-muted-foreground">
+                                        {user?.department?.name ?? 'Workspace'}
+                                    </span>
                                 </div>
                             </Link>
                         </SidebarMenuButton>
@@ -98,7 +178,7 @@ export default function AppSidebar(): JSX.Element {
                 <SidebarGroup>
                     <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                     <SidebarMenu>
-                        {mainNav.filter((item) => !item.hodOnly || currentUser.isHod).map((item) => {
+                        {visibleMain.map((item) => {
                             const Icon = item.icon;
                             const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
                             return (
@@ -115,34 +195,33 @@ export default function AppSidebar(): JSX.Element {
                     </SidebarMenu>
                 </SidebarGroup>
 
-                <SidebarGroup>
-                    <SidebarGroupLabel>Workflow</SidebarGroupLabel>
-                    <SidebarMenu>
-                        {workflowNav.map((role) => {
-                            const Icon = role.icon;
-                            const href = role.href();
-                            const isActive = pathname === href || pathname.startsWith(`${href}/`);
-                            const waiting = role.stages.reduce((total, stage) => total + getWorkflowQueue(stage, workflowRequests).length, 0);
-                            return (
-                                <SidebarMenuItem key={role.id}>
-                                    <SidebarMenuButton asChild isActive={isActive} tooltip={role.title}>
-                                        <Link href={href} className={cn(isActive && 'font-medium')}>
-                                            <Icon />
-                                            <span>{role.title}</span>
-                                        </Link>
-                                    </SidebarMenuButton>
-                                    {waiting > 0 && <SidebarMenuBadge>{waiting}</SidebarMenuBadge>}
-                                </SidebarMenuItem>
-                            );
-                        })}
-                    </SidebarMenu>
-                </SidebarGroup>
+                {visibleWorkflow.length > 0 && (
+                    <SidebarGroup>
+                        <SidebarGroupLabel>Workflow</SidebarGroupLabel>
+                        <SidebarMenu>
+                            {visibleWorkflow.map((item) => {
+                                const Icon = item.icon;
+                                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                                return (
+                                    <SidebarMenuItem key={item.href}>
+                                        <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+                                            <Link href={item.href} className={cn(isActive && 'font-medium')}>
+                                                <Icon />
+                                                <span>{item.title}</span>
+                                            </Link>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                );
+                            })}
+                        </SidebarMenu>
+                    </SidebarGroup>
+                )}
 
-                {currentUser.isAdmin && (
+                {visibleMasterData.length > 0 && (
                     <SidebarGroup>
                         <SidebarGroupLabel>Master Data</SidebarGroupLabel>
                         <SidebarMenu>
-                            {masterDataNav.map((item) => {
+                            {visibleMasterData.map((item) => {
                                 const Icon = item.icon;
                                 const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                                 return (
@@ -162,6 +241,12 @@ export default function AppSidebar(): JSX.Element {
             </SidebarContent>
 
             <SidebarFooter className="border-t border-sidebar-border/80 p-3">
+                {user && (
+                    <div className="mb-2 flex flex-col px-1 group-data-[collapsible=icon]:hidden">
+                        <span className="truncate text-xs font-semibold">{user.name || user.email}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">{user.role.replace(/_/g, ' ')}</span>
+                    </div>
+                )}
                 <div className="flex items-center justify-between gap-2 group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:justify-center">
                     <SidebarMenu className="flex-1">
                         <SidebarMenuItem>

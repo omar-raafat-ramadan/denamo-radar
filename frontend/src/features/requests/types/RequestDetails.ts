@@ -1,63 +1,133 @@
-import type { Request, RequestPerson, RequestStatus } from './Request';
-import type { RequestFormValues } from './RequestFormValues';
-import type { WorkflowStageData } from './WorkflowStage';
+import type {
+    AffectedDepartmentOption,
+    PrioritizationDecision,
+    ReasonType,
+    Request,
+    RequestAction,
+    RequestPerson,
+} from './Request';
 
 export type RequestAttachment = {
     id: string;
-    name: string;
-    size: number;
+    originalName: string;
     mimeType: string;
-    category: 'evidence' | 'supporting';
-    url: string | null;
-};
-
-export type RequestDecisionAction = 'submitted' | 'approved' | 'rejected' | 'expedited' | 'assigned' | 'status_changed' | 'released';
-
-export type RequestDecision = {
-    id: string;
-    action: RequestDecisionAction;
-    status: RequestStatus;
-    actor: RequestPerson & { role: string };
-    comment: string | null;
+    size: number;
+    uploadedBy: RequestPerson;
     createdAt: string;
+    downloadUrl: string;
 };
 
-export type RequestRelease = {
-    version: string;
-    releaseDate: string;
+export type RequestReleaseInfo = {
+    version: string | null;
     notes: string | null;
+    releasedAt: string | null;
 };
 
-export type DefectDetails = Pick<
-    RequestFormValues,
-    | 'affectedScreen'
-    | 'stepsToReproduce'
-    | 'actualResult'
-    | 'expectedResult'
-    | 'issueFrequency'
-    | 'affectedUsers'
-    | 'workaroundAvailable'
-    | 'workaroundDescription'
-    | 'deviceBrowser'
-    | 'additionalNotes'
->;
-
-export type EnhancementDetails = Pick<
-    RequestFormValues,
-    'currentProcess' | 'requestedFunctionality' | 'expectedBusinessOutcome' | 'affectedDepartments' | 'businessDeadlineReason' | 'additionalDetails'
-> & {
-    preferredDeliveryDate: string | null;
+export type RequestDecisionReason = {
+    id: string;
+    label: string;
+    type: ReasonType;
 };
 
 export type RequestDetails = Request & {
-    otherModule: string | null;
+    requesterId: string;
+    departmentId: string;
+    approvingHodId: string | null;
+    currentOwnerId: string | null;
+    approvingHod: RequestPerson | null;
+    gearModuleId: string | null;
     relatedRecordId: string | null;
-    approvingHod: RequestPerson;
-    defect: DefectDetails | null;
-    enhancement: EnhancementDetails | null;
+    additionalNotes: string | null;
+
+    // Defect fields
+    affectedScreen: string | null;
+    stepsToReproduce: string | null;
+    actualResult: string | null;
+    expectedResult: string | null;
+    issueFrequency: string | null;
+    whoIsAffected: string | null;
+    deviceBrowser: string | null;
+    workaroundAvailable: boolean | null;
+    workaroundDescription: string | null;
+
+    // Feature fields
+    currentProcessPainPoint: string | null;
+    requestedFunctionality: string | null;
+    expectedBusinessOutcome: string | null;
+    affectedDepartments: AffectedDepartmentOption[];
+    affectedDepartmentsOther: string | null;
+    preferredDeliveryDate: string | null;
+    businessDeadlineReason: string | null;
+
+    // HOD & Triage
+    hodDecisionBy: RequestPerson | null;
+    hodDecisionAt: string | null;
+    triagedBy: RequestPerson | null;
+    triagedAt: string | null;
+    assignedTeam: string | null;
+    triageNotes: string | null;
+
+    // Technical Assessment
+    isReproducible: boolean | null;
+    reproducibilityNotes: string | null;
+    technicalImpact: string | null;
+    technicalRisks: string | null;
+    technicalDependencies: string | null;
+    estimatedEffort: string | null;
+    assessedBy: RequestPerson | null;
+    assessedAt: string | null;
+
+    // Prioritization
+    prioritizationDecision: PrioritizationDecision | null;
+    prioritizedBy: RequestPerson | null;
+    prioritizedAt: string | null;
+    deferralReason: string | null;
+
+    // Requirements Readiness
+    finalizedSpecification: string | null;
+    acceptanceCriteria: string | null;
+    readinessDependencies: string | null;
+    definitionOfReadyConfirmed: boolean;
+    stakeholdersConsulted: string | null;
+    plannedBy: RequestPerson | null;
+    plannedAt: string | null;
+
+    // Development Scheduling & Progress
+    targetStartDate: string | null;
+    targetCompletionDate: string | null;
+    developmentNotes: string | null;
+    assignedDeveloperId: string | null;
+    scheduledBy: RequestPerson | null;
+    scheduledAt: string | null;
+    developmentStartedAt: string | null;
+    implementationCompleted: boolean;
+    implementationNotes: string | null;
+    pullRequestUrl: string | null;
+    codeReviewCompleted: boolean;
+    codeReviewNotes: string | null;
+    developmentCompletedAt: string | null;
+
+    // Decision & Release
+    decisionReason: RequestDecisionReason | null;
+    decisionComment: string | null;
+    releaseVersion: string | null;
+    releaseNotes: string | null;
+    releasedAt: string | null;
+    releaseInfo: RequestReleaseInfo | null;
+
     attachments: RequestAttachment[];
-    decisionHistory: RequestDecision[];
-    release: RequestRelease | null;
-    /** What each workflow stage recorded for this request. Dummy data until the API stores it. */
-    workflowData: WorkflowStageData;
+    availableActions: RequestAction[];
+};
+
+export type RequestFormContext = {
+    requester: {
+        id: string;
+        name: string | null;
+        email: string;
+    };
+    department: {
+        id: string;
+        name: string;
+    };
+    approvingHod: RequestPerson | null;
 };

@@ -1,9 +1,8 @@
-import type { RequestPerson, RequestStatus } from './Request';
+import type { RequestDetails } from './RequestDetails';
 
-export type RequestUpserted = {
-    id: string;
-    trackingId: string;
-    title: string;
-    status: RequestStatus;
-    currentOwner: RequestPerson & { role: string };
+export type RequestMutationResponse = {
+    message: string;
+    request: RequestDetails;
 };
+
+export type RequestUpserted = RequestDetails;

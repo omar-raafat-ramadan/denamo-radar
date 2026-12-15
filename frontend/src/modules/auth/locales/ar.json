@@ -21,6 +21,8 @@
   "register": {
     "title": "إنشاء حساب",
     "description": "سجّل ببريد الشركة والقسم للوصول إلى دينامو رادار.",
+    "nameLabel": "الاسم الكامل",
+    "namePlaceholder": "أدخل اسمك الكامل",
     "emailLabel": "البريد الإلكتروني للشركة",
     "emailPlaceholder": "name@yourparts.com",
     "departmentLabel": "القسم",

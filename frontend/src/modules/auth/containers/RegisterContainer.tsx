@@ -16,6 +16,8 @@ export default function RegisterContainer(): JSX.Element {
             isSubmitting={isSubmitting}
             onSubmit={onSubmit}
             labels={{
+                nameLabel: t.register.nameLabel,
+                namePlaceholder: t.register.namePlaceholder,
                 emailLabel: t.register.emailLabel,
                 emailPlaceholder: t.register.emailPlaceholder,
                 departmentLabel: t.register.departmentLabel,

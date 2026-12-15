@@ -3,55 +3,71 @@ import type { VerticalStep, VerticalStepState } from '@/components/ui/VerticalSt
 import type { RequestStatus } from '../types/Request';
 import type { RequestDetails } from '../types/RequestDetails';
 
-import { isExpedited } from './mockRequestStore';
+import { isExpeditedCriticalDefect } from './requestPermissions';
 
-type StageId = 'submitted' | 'hod' | 'assessment' | 'development' | 'uat' | 'closed';
+type StageId = 'submitted' | 'hod' | 'triage' | 'assessment' | 'planning' | 'development' | 'qa' | 'release';
 
-const stageByStatus: Record<Exclude<RequestStatus, 'rejected' | 'hod_rejected' | 'declined'>, StageId> = {
-    draft: 'submitted',
-    pending_hod_approval: 'hod',
-    pending_tech_review: 'assessment',
-    under_assessment: 'assessment',
-    deferred: 'assessment',
-    planned: 'development',
-    ready_for_dev: 'development',
-    in_progress: 'development',
-    testing: 'development',
-    pending_uat: 'uat',
-    ready_for_release: 'closed',
-    released: 'closed',
-    closed: 'closed',
+const STAGE_BY_STATUS: Record<RequestStatus, StageId> = {
+    DRAFT: 'submitted',
+    PENDING_HOD_APPROVAL: 'hod',
+    HOD_REJECTED: 'hod',
+    PENDING_TECH_REVIEW: 'triage',
+    PENDING_PRODUCT_TRIAGE: 'triage',
+    FEATURE_DECLINED: 'triage',
+    DEFECT_DECLINED: 'triage',
+    UNDER_ASSESSMENT: 'assessment',
+    ASSESSED: 'assessment',
+    DEFERRED: 'assessment',
+    APPROVED_FOR_PLANNING: 'planning',
+    PLANNED: 'planning',
+    IN_PROGRESS: 'development',
+    IN_QA: 'qa',
+    PENDING_UAT: 'qa',
+    READY_FOR_RELEASE: 'release',
+    PENDING_RELEASE_APPROVAL: 'release',
+    RELEASED: 'release',
+    CLOSED: 'release',
 };
 
-/** Maps a request's status onto the delivery stages it goes through. Expedited critical defects skip HOD approval. */
+const TERMINAL_REJECTED: RequestStatus[] = ['HOD_REJECTED', 'FEATURE_DECLINED', 'DEFECT_DECLINED'];
+
 export function getRequestWorkflow(request: RequestDetails): VerticalStep[] {
-    const expedited = isExpedited(request);
+    const expedited = isExpeditedCriticalDefect(request);
+    const requesterName = request.requester.name || request.requester.email;
+    const hodName = request.approvingHod?.name || request.approvingHod?.email || 'Unassigned';
+
     const stages: { id: StageId; title: string; description?: string }[] = [
-        { id: 'submitted', title: 'Submitted', description: request.status === 'draft' ? 'Draft · not submitted yet' : `By ${request.requester.name}` },
-        ...(expedited ? [] : [{ id: 'hod' as const, title: 'HOD approval', description: request.approvingHod.name }]),
-        { id: 'assessment', title: request.type === 'defect' ? 'Technology triage' : 'Product assessment' },
+        {
+            id: 'submitted',
+            title: 'Submitted',
+            description: request.status === 'DRAFT' ? 'Draft · not submitted yet' : `By ${requesterName}`,
+        },
+        ...(expedited ? [] : [{ id: 'hod' as const, title: 'HOD Approval', description: hodName }]),
+        { id: 'triage', title: 'Tech Triage' },
+        { id: 'assessment', title: 'Technical Assessment & Prioritization' },
+        { id: 'planning', title: 'Requirements & Planning' },
         { id: 'development', title: 'Development' },
-        { id: 'uat', title: 'User acceptance testing' },
-        { id: 'closed', title: 'Released & closed', description: request.release?.version },
+        { id: 'qa', title: 'QA & Business UAT' },
+        {
+            id: 'release',
+            title: 'Release & Closure',
+            description: request.releaseInfo?.version ?? undefined,
+        },
     ];
 
-    const isRejected = request.status === 'rejected' || request.status === 'hod_rejected' || request.status === 'declined';
-    const activeStage: StageId =
-        request.status === 'declined'
-            ? 'assessment'
-            : request.status === 'rejected' || request.status === 'hod_rejected'
-              ? expedited
-                  ? 'assessment'
-                  : 'hod'
-              : stageByStatus[request.status];
-    const activeIndex = stages.findIndex((stage) => stage.id === activeStage);
+    const isRejected = TERMINAL_REJECTED.includes(request.status);
+    const activeStage = STAGE_BY_STATUS[request.status];
+    const activeIndex = Math.max(0, stages.findIndex((stage) => stage.id === activeStage));
 
     return stages.map((stage, index) => {
         let state: VerticalStepState = index < activeIndex ? 'complete' : index === activeIndex ? 'current' : 'upcoming';
         if (index === activeIndex && isRejected) state = 'rejected';
-        if (index === activeIndex && request.status === 'closed') state = 'complete';
+        if (index === activeIndex && request.status === 'CLOSED') state = 'complete';
 
-        const description = state === 'current' && request.status !== 'draft' ? `With ${request.currentOwner.name}` : stage.description;
+        const ownerName = request.currentOwner?.name || request.currentOwner?.email;
+        const description =
+            state === 'current' && request.status !== 'DRAFT' && ownerName ? `With ${ownerName}` : stage.description;
+
         return { id: stage.id, title: stage.title, description, state };
     });
 }

@@ -46,6 +46,7 @@ export default function useRegister() {
     const onSubmit = run(async (values: RegisterFormValues): Promise<void> => {
         try {
             const response = await getAuthService().register({
+                name: values.name,
                 email: values.email,
                 departmentId: values.departmentId,
             });

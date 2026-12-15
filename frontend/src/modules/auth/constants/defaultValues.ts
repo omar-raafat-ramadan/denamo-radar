@@ -7,6 +7,7 @@ import type {
 } from '../types/auth';
 
 export const REGISTER_DEFAULT_VALUES: RegisterFormValues = {
+    name: '',
     email: '',
     departmentId: '',
 };
@@ -31,7 +32,7 @@ export const RESET_PASSWORD_DEFAULT_VALUES: ResetPasswordFormValues = {
 };
 
 export const AUTH_ENDPOINTS = {
-    departments: '/auth/departments',
+    departments: '/departments',
     register: '/auth/register',
     verifyEmail: '/auth/verify-email',
     createPassword: '/auth/create-password',

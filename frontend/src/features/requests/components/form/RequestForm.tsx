@@ -13,7 +13,6 @@ import Form from '@/components/forms/Form';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 
-import type { RequestPerson } from '../../types/Request';
 import type { RequestAttachment } from '../../types/RequestDetails';
 import type { RequestFormValues } from '../../types/RequestFormValues';
 
@@ -30,25 +29,28 @@ const tips = [
 
 export type RequestFormProps = {
     form: UseFormReturn<RequestFormValues>;
+    requestId?: string;
     title: string;
     description: string;
     backLink: { href: string; label: string };
     submitLabel: string;
     onSubmit: () => void;
     onCancel: () => void;
-    /** Omit to hide the "Save draft" action (e.g. when editing a submitted request). */
     onSaveDraft?: () => void;
     isPending: boolean;
     isSubmitting: boolean;
     isSavingDraft: boolean;
     isTypeLocked?: boolean;
     existingAttachments?: RequestAttachment[];
-    people?: { requester: RequestPerson; department: string; approvingHod: RequestPerson };
+    requesterName: string;
+    departmentName: string;
+    approvingHodName: string;
     headerSlot?: ReactNode;
 };
 
 export default function RequestForm({
     form,
+    requestId,
     title,
     description,
     backLink,
@@ -61,26 +63,19 @@ export default function RequestForm({
     isSavingDraft,
     isTypeLocked = false,
     existingAttachments = [],
-    people,
+    requesterName,
+    departmentName,
+    approvingHodName,
     headerSlot,
 }: RequestFormProps): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
     const [isDiscardDialogOpen, setIsDiscardDialogOpen] = useState(false);
     const [requestType, businessImpact] = useWatch({ control: form.control, name: ['requestType', 'businessImpact'] });
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Functions
-    // ----------------------------------------------------------------------------------------------------
     function handleCancel(): void {
         if (form.formState.isDirty) setIsDiscardDialogOpen(true);
         else onCancel();
     }
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
     return (
         <div className="flex w-full min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <header className="flex flex-col gap-3">
@@ -108,16 +103,19 @@ export default function RequestForm({
                 className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_320px] 2xl:grid-cols-[minmax(0,1fr)_360px]"
             >
                 <div className="flex min-w-0 flex-col gap-6">
-                    <GeneralInformationFields form={form} isTypeLocked={isTypeLocked} {...people} />
+                    <GeneralInformationFields
+                        form={form}
+                        isTypeLocked={isTypeLocked}
+                        requesterName={requesterName}
+                        departmentName={departmentName}
+                        approvingHodName={approvingHodName}
+                    />
 
-                    {requestType === 'defect' && (
-                        <DefectFields form={form} existingAttachments={existingAttachments.filter((attachment) => attachment.category === 'evidence')} />
+                    {requestType === 'DEFECT' && (
+                        <DefectFields form={form} requestId={requestId} existingAttachments={existingAttachments} />
                     )}
-                    {requestType === 'enhancement' && (
-                        <EnhancementFields
-                            form={form}
-                            existingAttachments={existingAttachments.filter((attachment) => attachment.category === 'supporting')}
-                        />
+                    {requestType === 'FEATURE' && (
+                        <EnhancementFields form={form} requestId={requestId} existingAttachments={existingAttachments} />
                     )}
                     {!requestType && (
                         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed px-6 py-10 text-center text-muted-foreground">
@@ -128,7 +126,12 @@ export default function RequestForm({
                 </div>
 
                 <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:self-start">
-                    <RequestRoutingCard requestType={requestType} businessImpact={businessImpact} />
+                    <RequestRoutingCard
+                        requestType={requestType}
+                        businessImpact={businessImpact}
+                        requesterName={requesterName}
+                        approvingHodName={approvingHodName}
+                    />
                     <section className="rounded-xl border bg-card p-5 shadow-xs">
                         <div className="flex items-center gap-2">
                             <Lightbulb className="size-4 text-amber-500" />
@@ -149,7 +152,7 @@ export default function RequestForm({
                         Cancel
                     </Button>
                     {onSaveDraft && (
-                        <Button type="button" variant="outline" onClick={onSaveDraft} disabled={isPending || !form.formState.isDirty}>
+                        <Button type="button" variant="outline" onClick={onSaveDraft} disabled={isPending}>
                             {isSavingDraft && <Loader2Icon className="size-4 animate-spin" />} Save draft
                         </Button>
                     )}
@@ -164,7 +167,8 @@ export default function RequestForm({
                     <DialogHeader>
                         <DialogTitle>Discard your changes?</DialogTitle>
                         <DialogDescription>
-                            You have unsaved changes.{onSaveDraft ? ' Save a draft to keep them, or discard to leave this page.' : ' Leaving now will discard them.'}
+                            You have unsaved changes.
+                            {onSaveDraft ? ' Save a draft to keep them, or discard to leave this page.' : ' Leaving now will discard them.'}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="flex-col gap-2 sm:flex-row">
