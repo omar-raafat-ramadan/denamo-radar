@@ -2,6 +2,8 @@ import type { Request, RequestPerson } from '../types/Request';
 
 export const currentUser: RequestPerson & {
     isHod: boolean;
+    /** Admins manage master data (departments, rejection reasons, users). */
+    isAdmin: boolean;
     department: string;
     approvingHod: RequestPerson;
     assignedDepartments: string[];
@@ -9,6 +11,7 @@ export const currentUser: RequestPerson & {
     id: 'u-1',
     name: 'Mona Adel',
     isHod: true,
+    isAdmin: true,
     department: 'Commercial – Sales',
     approvingHod: { id: 'o-1', name: 'Ahmed Samir' },
     assignedDepartments: ['Sales', 'Logistics', 'Procurement', 'Finance'],

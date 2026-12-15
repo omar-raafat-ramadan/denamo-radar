@@ -14,8 +14,8 @@ import { Button } from '@/components/ui/Button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/Field';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import useFetchReasons from '@/features/rejection_reasons/hooks/useFetchReasons';
 
-import { hodRejectionReasons } from '../../constants/requestOptions';
 import type { ApprovalDecisionFormValues } from '../../functions/buildApprovalDecisionSchema';
 import { approvalCommentMaxLength, buildApprovalDecisionSchema } from '../../functions/buildApprovalDecisionSchema';
 import useDecideRequest from '../../hooks/useDecideRequest';
@@ -74,6 +74,8 @@ export default function ApprovalDecisionForm({ request, initialDecision = 'appro
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
     const { decide, isPending } = useDecideRequest(request.id);
+    const { reasons } = useFetchReasons();
+    const hodRejectionReasons = reasons.filter((reason) => reason.type === 'hod_rejection' && reason.isActive);
     const form = useForm<ApprovalDecisionFormValues>({
         resolver: zodResolver(schema) as Resolver<ApprovalDecisionFormValues>,
         mode: appConfig.formValidation.mode,
