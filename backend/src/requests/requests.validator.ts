@@ -208,6 +208,7 @@ export function computeAvailableActions(
     approvingHodId: string | null;
     status: RequestStatus;
     hodApprovedAt: Date | null;
+    releaseApprovedAt?: Date | null;
   },
   user: AuthenticatedUser,
   permissions: Permission[],
@@ -325,10 +326,30 @@ export function computeAvailableActions(
   }
 
   if (
-    request.status === RequestStatus.PENDING_RELEASE_APPROVAL &&
+    request.status === RequestStatus.READY_FOR_RELEASE &&
+    !request.releaseApprovedAt &&
     permissions.includes(Permission.REQUESTS_APPROVE_RELEASE)
   ) {
     actions.push(RequestAction.APPROVE_RELEASE);
+  }
+
+  if (
+    request.status === RequestStatus.READY_FOR_RELEASE &&
+    Boolean(request.releaseApprovedAt) &&
+    (permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
+      permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL))
+  ) {
+    actions.push(RequestAction.RECORD_RELEASE);
+  }
+
+  if (
+    request.status === RequestStatus.RELEASED &&
+    (isOwner ||
+      permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
+      permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL) ||
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT))
+  ) {
+    actions.push(RequestAction.CLOSE_REQUEST);
   }
 
   return actions;

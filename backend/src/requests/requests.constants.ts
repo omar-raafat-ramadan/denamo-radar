@@ -78,6 +78,8 @@ export enum RequestAction {
   QA_TEST = 'QA_TEST',
   UAT_VERIFY = 'UAT_VERIFY',
   APPROVE_RELEASE = 'APPROVE_RELEASE',
+  RECORD_RELEASE = 'RECORD_RELEASE',
+  CLOSE_REQUEST = 'CLOSE_REQUEST',
 }
 
 // ------------------------------------------------------------

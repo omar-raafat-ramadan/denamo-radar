@@ -72,7 +72,16 @@
     "acceptanceCriteriaNotVerified": "يجب التحقق من معايير القبول قبل اجتياز اختبار ضمان الجودة",
     "regressionTestingNotCompleted": "يجب إتمام اختبارات التراجع قبل اجتياز اختبار ضمان الجودة",
     "requestNotPendingUat": "يمكن اعتماد أو رفض الطلبات التي في حالة انتظار اختبار القبول فقط",
-    "uatActionForbidden": "يمكن لصاحب الطلب أو مفوض مدير القسم المخوّل فقط تنفيذ إجراءات اختبار القبول لهذا الطلب"
+    "uatActionForbidden": "يمكن لصاحب الطلب أو مفوض مدير القسم المخوّل فقط تنفيذ إجراءات اختبار القبول لهذا الطلب",
+    "requestNotReadyForRelease": "يمكن اعتماد أو إطلاق الطلبات التي في حالة جاهز للإطلاق فقط",
+    "qaVerificationRequiredForRelease": "يجب اجتياز اختبار ضمان الجودة بنجاح قبل اعتماد الإطلاق للإنتاج",
+    "uatApprovalRequiredForRelease": "يجب اعتماد اختبار القبول بنجاح قبل اعتماد الإطلاق للإنتاج",
+    "releaseAuthorizationRequired": "يجب اعتماد الإطلاق للإنتاج قبل تسجيل الإطلاق",
+    "releaseRecordForbidden": "يمكن لمستخدمي التكنولوجيا المخوّلين فقط تسجيل الإطلاق للإنتاج",
+    "requestNotReleased": "يمكن التحقق من الطلبات المُطلَقة فقط وإغلاقها",
+    "closeRequestForbidden": "يمكن لصاحب الطلب أو ممثل التكنولوجيا فقط التحقق وإغلاق هذا الطلب",
+    "productionVerificationRequired": "يجب إتمام التحقق على بيئة الإنتاج قبل إغلاق الطلب",
+    "releaseInfoRequiredForClosure": "يجب تسجيل إصدار الإطلاق وتاريخ النشر قبل إغلاق الطلب"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -106,6 +115,9 @@
     "qaPassedMovedToUat": "تم اجتياز اختبار ضمان الجودة ونقل الطلب إلى انتظار اختبار القبول",
     "qaFailedReturnedToDevelopment": "فشل اختبار ضمان الجودة وتمت إعادة الطلب إلى التطوير",
     "uatApprovedReadyForRelease": "تمت الموافقة على اختبار القبول ونقل الطلب إلى جاهز للإطلاق",
-    "uatRejectedReturnedToDevelopment": "تم رفض اختبار القبول وإعادة الطلب إلى التطوير"
+    "uatRejectedReturnedToDevelopment": "تم رفض اختبار القبول وإعادة الطلب إلى التطوير",
+    "releaseApproved": "تم اعتماد الإطلاق للإنتاج بنجاح",
+    "requestReleased": "تم تسجيل الإطلاق للإنتاج ونقل الطلب إلى مُطلَق",
+    "requestClosed": "تم التحقق على الإنتاج وإغلاق الطلب بنجاح"
   }
 }
