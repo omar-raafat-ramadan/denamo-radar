@@ -88,7 +88,8 @@ type BackendCreatePasswordResponse = {
     redirectUrl: string;
 };
 
-type BackendLoginResponse = {
+type BackendLoginResponse =
+{
     accessToken: string;
     user: BackendUser;
 };
@@ -115,7 +116,7 @@ function normalizeUser(raw: BackendUser): User {
         isActive: raw.isActive,
         department: raw.department,
         approvingHod: raw.approvingHod ?? null,
-        departmentId: raw.department.id,
+        departmentId: raw.department?.id ?? '',
         approvingHodId: raw.approvingHod?.id ?? null,
         isEmailVerified: raw.isVerified,
         isPasswordCreated: true,
@@ -397,7 +398,8 @@ export const authApiService: AuthService = {
                 AUTH_ENDPOINTS.login,
                 payload
             );
-            const user = normalizeUser(data.user);
+            const rawUser = 'user' in data && data.user ? data.user : (data as BackendUser);
+            const user = normalizeUser(rawUser);
             const session: AuthSession = {
                 accessToken: data.accessToken,
                 user,

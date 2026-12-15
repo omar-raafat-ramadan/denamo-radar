@@ -32,11 +32,7 @@ export default function Form<T extends FieldValues>({
             onSubmit={(e) => {
                 e.preventDefault();
                 void form.handleSubmit(async (data) => {
-                    if (onSubmit.length === 0) {
-                        await (onSubmit as () => void | Promise<void>)();
-                    } else {
-                        await (onSubmit as (data: T) => void | Promise<void>)(data);
-                    }
+                    await (onSubmit as (data: T) => void | Promise<void>)(data);
                 }, onInvalid)(e);
             }}
         >
