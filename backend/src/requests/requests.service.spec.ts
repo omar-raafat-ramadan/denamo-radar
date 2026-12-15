@@ -1,0 +1,412 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  AffectedDepartmentOption,
+  BusinessImpact,
+  RequestStatus,
+  RequestType,
+  Role,
+} from '@prisma/client';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { Permission } from '../auth/permissions/permissions.constants.js';
+import { MAX_ATTACHMENT_SIZE_BYTES, RequestAction } from './requests.constants.js';
+import { RequestsService } from './requests.service.js';
+
+describe('RequestsService (Epic 04 — Request Management)', () => {
+  let service: RequestsService;
+  let repository: {
+    findRequesterContext: ReturnType<typeof vi.fn>;
+    findGearModuleById: ReturnType<typeof vi.fn>;
+    createDraft: ReturnType<typeof vi.fn>;
+    createAndSubmit: ReturnType<typeof vi.fn>;
+    submitDraft: ReturnType<typeof vi.fn>;
+    findManyPaginated: ReturnType<typeof vi.fn>;
+    findById: ReturnType<typeof vi.fn>;
+    findRawWithAttachments: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+    delete: ReturnType<typeof vi.fn>;
+    addAttachment: ReturnType<typeof vi.fn>;
+    findAttachmentById: ReturnType<typeof vi.fn>;
+    deleteAttachment: ReturnType<typeof vi.fn>;
+  };
+  let permissionsService: {
+    getPermissionsForRole: ReturnType<typeof vi.fn>;
+  };
+
+  const requesterUser = {
+    id: 'user-1',
+    email: 'emp@yourparts.com',
+    role: Role.REQUESTER,
+    departmentId: 'dept-1',
+    sessionId: 'sess-1',
+  };
+
+  const hodUser = {
+    id: 'hod-1',
+    email: 'hod@yourparts.com',
+    role: Role.DEPARTMENT_HOD,
+    departmentId: 'dept-1',
+    sessionId: 'sess-2',
+  };
+
+  const otherUser = {
+    id: 'user-2',
+    email: 'other@yourparts.com',
+    role: Role.REQUESTER,
+    departmentId: 'dept-2',
+    sessionId: 'sess-3',
+  };
+
+  const completeDefectDraft = {
+    id: 'req-1',
+    type: RequestType.DEFECT,
+    status: RequestStatus.DRAFT,
+    requesterId: requesterUser.id,
+    departmentId: 'dept-1',
+    approvingHodId: 'hod-1',
+    hodApprovedAt: null,
+    gearModuleId: 'mod-1',
+    gearModule: { id: 'mod-1', name: 'Sales & Customers', isOther: false, isActive: true },
+    gearModuleOther: null,
+    title: 'VAT miscalculation',
+    businessImpact: BusinessImpact.HIGH,
+    affectedScreen: 'Invoices',
+    stepsToReproduce: '1. Open invoice',
+    actualResult: 'Wrong VAT',
+    expectedResult: 'Correct VAT',
+    issueFrequency: 'Always',
+    whoIsAffected: 'Finance',
+    deviceBrowser: 'Chrome',
+    workaroundAvailable: false,
+    workaroundDescription: null,
+    currentProcessPainPoint: null,
+    requestedFunctionality: null,
+    expectedBusinessOutcome: null,
+    affectedDepartments: [],
+    attachments: [{ id: 'att-1', storagePath: '/tmp/a.png' }],
+  };
+
+  beforeEach(() => {
+    repository = {
+      findRequesterContext: vi.fn().mockResolvedValue({
+        id: requesterUser.id,
+        name: 'Employee',
+        email: requesterUser.email,
+        departmentId: 'dept-1',
+        department: {
+          id: 'dept-1',
+          name: 'Finance',
+          hodId: 'hod-1',
+          hod: { id: 'hod-1', name: 'Finance HOD', email: 'hod@yourparts.com', role: Role.DEPARTMENT_HOD },
+        },
+      }),
+      findGearModuleById: vi.fn().mockResolvedValue({
+        id: 'mod-1',
+        name: 'Sales & Customers',
+        isOther: false,
+        isActive: true,
+      }),
+      createDraft: vi.fn(),
+      createAndSubmit: vi.fn(),
+      submitDraft: vi.fn(),
+      findManyPaginated: vi.fn(),
+      findById: vi.fn(),
+      findRawWithAttachments: vi.fn(),
+      update: vi.fn(),
+      delete: vi.fn(),
+      addAttachment: vi.fn(),
+      findAttachmentById: vi.fn(),
+      deleteAttachment: vi.fn(),
+    };
+
+    permissionsService = {
+      getPermissionsForRole: vi.fn().mockResolvedValue([
+        Permission.REQUESTS_CREATE,
+        Permission.REQUESTS_READ_OWN,
+      ]),
+    };
+
+    service = new RequestsService(
+      repository as never,
+      permissionsService as never,
+      { t: vi.fn((key: string) => key) } as never,
+    );
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-015 & US-018 — Form Context & Drafts
+  // ------------------------------------------------------------
+  it('returns auto-populated requester, department, and approving HOD', async () => {
+    const context = await service.getFormContext(requesterUser);
+
+    expect(context.requester.id).toBe(requesterUser.id);
+    expect(context.department.name).toBe('Finance');
+    expect(context.approvingHod?.id).toBe('hod-1');
+  });
+
+  it('saves an incomplete request as a draft without generating a tracking ID', async () => {
+    repository.createDraft.mockResolvedValue({
+      id: 'draft-1',
+      trackingId: null,
+      status: RequestStatus.DRAFT,
+      type: RequestType.DEFECT,
+    });
+
+    const result = await service.create(requesterUser, {
+      type: RequestType.DEFECT,
+      title: 'WIP defect',
+    });
+
+    expect(repository.createDraft).toHaveBeenCalledOnce();
+    expect(result.request.status).toBe(RequestStatus.DRAFT);
+    expect(result.request.trackingId).toBeNull();
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-016 — Submit Defect Request & Routing
+  // ------------------------------------------------------------
+  it('rejects submitting a defect draft with no evidence attachment', async () => {
+    repository.findRawWithAttachments.mockResolvedValue({
+      ...completeDefectDraft,
+      attachments: [],
+    });
+
+    await expect(service.submit('req-1', requesterUser)).rejects.toThrow(
+      BadRequestException,
+    );
+  });
+
+  it('routes a normal defect to PENDING_HOD_APPROVAL with approving HOD as owner', async () => {
+    repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
+    repository.submitDraft.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+    });
+
+    const result = await service.submit('req-1', requesterUser);
+
+    expect(repository.submitDraft).toHaveBeenCalledWith(
+      'req-1',
+      RequestType.DEFECT,
+      RequestStatus.PENDING_HOD_APPROVAL,
+      'hod-1',
+    );
+    expect(result.request.trackingId).toBe('DEF-00001');
+  });
+
+  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW', async () => {
+    repository.findRawWithAttachments.mockResolvedValue({
+      ...completeDefectDraft,
+      businessImpact: BusinessImpact.CRITICAL,
+    });
+    repository.submitDraft.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00002',
+      status: RequestStatus.PENDING_TECH_REVIEW,
+    });
+
+    await service.submit('req-1', requesterUser);
+
+    expect(repository.submitDraft).toHaveBeenCalledWith(
+      'req-1',
+      RequestType.DEFECT,
+      RequestStatus.PENDING_TECH_REVIEW,
+      null,
+    );
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-017 — Submit New Feature Request
+  // ------------------------------------------------------------
+  it('requires at least one affected department when submitting a feature request', async () => {
+    await expect(
+      service.create(requesterUser, {
+        type: RequestType.FEATURE,
+        submit: true,
+        gearModuleId: 'mod-1',
+        title: 'Credit limit warning',
+        businessImpact: BusinessImpact.MEDIUM,
+        currentProcessPainPoint: 'Manual CSV exports',
+        requestedFunctionality: 'Real-time alert',
+        expectedBusinessOutcome: 'Faster approvals',
+        affectedDepartments: [],
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('submits a valid feature request and routes it to PENDING_HOD_APPROVAL', async () => {
+    repository.createAndSubmit.mockResolvedValue({
+      id: 'feat-1',
+      trackingId: 'FEAT-00001',
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+    });
+
+    const result = await service.create(requesterUser, {
+      type: RequestType.FEATURE,
+      submit: true,
+      gearModuleId: 'mod-1',
+      title: 'Credit limit warning',
+      businessImpact: BusinessImpact.MEDIUM,
+      currentProcessPainPoint: 'Manual CSV exports',
+      requestedFunctionality: 'Real-time alert',
+      expectedBusinessOutcome: 'Faster approvals',
+      affectedDepartments: [AffectedDepartmentOption.COMMERCIAL],
+    });
+
+    expect(repository.createAndSubmit).toHaveBeenCalledOnce();
+    expect(result.request.trackingId).toBe('FEAT-00001');
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-019 — Edit Request Rules
+  // ------------------------------------------------------------
+  it('blocks non-owners from editing a request', async () => {
+    repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
+
+    await expect(
+      service.update('req-1', otherUser, { title: 'Hacked title' }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('blocks editing after HOD approval', async () => {
+    repository.findRawWithAttachments.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_PRODUCT_TRIAGE,
+      hodApprovedAt: new Date(),
+    });
+
+    await expect(
+      service.update('req-1', requesterUser, { title: 'Late edit' }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-020 — Attachment Validation
+  // ------------------------------------------------------------
+  it('rejects unsupported file formats on defect attachment upload', async () => {
+    repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
+
+    await expect(
+      service.uploadAttachment('req-1', requesterUser, {
+        originalname: 'report.pdf',
+        mimetype: 'application/pdf',
+        size: 1024,
+        buffer: Buffer.from('pdf'),
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects attachments exceeding 100 MB', async () => {
+    repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
+
+    await expect(
+      service.uploadAttachment('req-1', requesterUser, {
+        originalname: 'video.mp4',
+        mimetype: 'video/mp4',
+        size: MAX_ATTACHMENT_SIZE_BYTES + 1,
+        buffer: Buffer.alloc(1),
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('rejects more than 5 evidence files on a defect request', async () => {
+    repository.findRawWithAttachments.mockResolvedValue({
+      ...completeDefectDraft,
+      attachments: Array.from({ length: 5 }, (_, i) => ({
+        id: `att-${i}`,
+        storagePath: `/tmp/${i}.png`,
+      })),
+    });
+
+    await expect(
+      service.uploadAttachment('req-1', requesterUser, {
+        originalname: '6th.png',
+        mimetype: 'image/png',
+        size: 1024,
+        buffer: Buffer.from('png'),
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-021 & US-022 — View My Requests & Details
+  // ------------------------------------------------------------
+  it('scopes findMine strictly to the authenticated requester', async () => {
+    repository.findManyPaginated.mockResolvedValue({
+      items: [],
+      meta: { total: 0, page: 1, limit: 20, totalPages: 0 },
+    });
+
+    await service.findMine(requesterUser, {
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+      type: RequestType.DEFECT,
+    });
+
+    expect(repository.findManyPaginated).toHaveBeenCalledWith(
+      {
+        AND: [
+          { requesterId: requesterUser.id },
+          { status: RequestStatus.PENDING_HOD_APPROVAL },
+          { type: RequestType.DEFECT },
+        ],
+      },
+      1,
+      20,
+    );
+  });
+
+  it('returns request details with availableActions for department HOD', async () => {
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_DEPARTMENT,
+      Permission.REQUESTS_APPROVE_BUSINESS,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_HOD_APPROVAL,
+      releaseVersion: 'v1.2.0',
+      releaseNotes: 'Hotfix',
+      releasedAt: new Date('2026-12-20T00:00:00.000Z'),
+      attachments: [
+        {
+          id: 'att-1',
+          originalName: 'bug.png',
+          mimeType: 'image/png',
+          size: 512,
+          createdAt: new Date(),
+        },
+      ],
+    });
+
+    const detail = await service.findOne('req-1', hodUser);
+
+    expect(detail.availableActions).toContain(RequestAction.HOD_APPROVE);
+    expect(detail.availableActions).toContain(RequestAction.HOD_REJECT);
+    expect(detail.releaseInfo?.version).toBe('v1.2.0');
+    expect(detail.attachments[0].downloadUrl).toBe(
+      '/requests/req-1/attachments/att-1',
+    );
+  });
+
+  it('prevents other users from viewing someone else’s draft', async () => {
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+    ]);
+    repository.findById.mockResolvedValue(completeDefectDraft);
+
+    await expect(service.findOne('req-1', hodUser)).rejects.toThrow(
+      ForbiddenException,
+    );
+  });
+
+  it('throws NotFoundException when request does not exist', async () => {
+    repository.findById.mockResolvedValue(null);
+
+    await expect(service.findOne('missing-id', requesterUser)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+});
