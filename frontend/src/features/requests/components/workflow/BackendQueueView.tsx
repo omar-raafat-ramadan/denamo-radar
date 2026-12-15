@@ -25,7 +25,7 @@ import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
 import { queryClient } from '@/core/http/config';
 import useAxios from '@/core/http/hooks/useAxios';
-import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
+import { getApiErrorMessage, readableApiMessage } from '@/core/http/utils/getApiErrorMessage';
 import type { Permission } from '@/modules/auth/enums/Permission';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
@@ -120,7 +120,7 @@ export default function BackendQueueView({
             void queryClient.invalidateQueries({ queryKey: ['requests'] });
             void queryClient.invalidateQueries({ queryKey: [activeTab.queryKey] });
             void refetch();
-            toast.success(data.message || 'Development started. Status is now In Progress.');
+            toast.success(readableApiMessage(data.message, 'Development started. Status is now In Progress.'));
         },
         onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to start development.')),
     });

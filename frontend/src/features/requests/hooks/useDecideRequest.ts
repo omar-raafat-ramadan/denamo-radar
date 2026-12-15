@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { queryClient } from '@/core/http/config';
 import useAxios from '@/core/http/hooks/useAxios';
-import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
+import { getApiErrorMessage, readableApiMessage } from '@/core/http/utils/getApiErrorMessage';
 
 import { requestsRoutes } from '../routes/requestsRoutes';
 import type { RequestMutationResponse } from '../types/RequestUpserted';
@@ -33,7 +33,7 @@ export default function useDecideRequest(requestId: string) {
         },
         onSuccess: (data) => {
             void queryClient.invalidateQueries({ queryKey: ['requests'] });
-            toast.success(data.message || 'Decision recorded.');
+            toast.success(readableApiMessage(data.message, 'Decision recorded.'));
         },
         onError: (err) => {
             toast.error(getApiErrorMessage(err, 'Failed to record decision.'));

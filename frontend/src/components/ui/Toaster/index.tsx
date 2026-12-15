@@ -68,6 +68,8 @@ export default function Toaster({
             toastOptions={{
                 classNames: {
                     toast: toasterVariants({ variant: 'toast' }),
+                    title: 'font-medium leading-snug',
+                    description: '!text-current opacity-90 text-xs leading-relaxed',
                     success: toasterVariants({ variant: 'success' }),
                     error: toasterVariants({ variant: 'error' }),
                     warning: toasterVariants({ variant: 'warning' }),

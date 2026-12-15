@@ -112,13 +112,6 @@ export default function RejectionReasons(): JSX.Element {
                 icon={MessageSquareX}
                 title="Rejection Reasons"
                 description="The reasons offered when a request is rejected or declined. Inactive reasons are hidden from forms but stay on past decisions."
-                action={
-                    canManage ? (
-                        <Button onClick={() => setTarget({ reason: null, type: 'hod_rejection' })}>
-                            <Plus /> Add reason
-                        </Button>
-                    ) : undefined
-                }
             />
 
             {renderSections()}

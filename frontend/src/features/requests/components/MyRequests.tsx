@@ -52,7 +52,6 @@ export default function MyRequests(): JSX.Element {
 
     const canCreate = hasPermission(Permission.REQUESTS_CREATE);
     const canReadOwn = hasPermission(Permission.REQUESTS_READ_OWN);
-    const canReadDepartment = hasPermission(Permission.REQUESTS_READ_DEPARTMENT);
     const canReadAll = hasPermission(Permission.REQUESTS_READ_ALL);
 
     const typeOptions = (Object.keys(requestTypeOptions) as RequestType[]).map((value) => ({
@@ -66,7 +65,6 @@ export default function MyRequests(): JSX.Element {
 
     const scopeOptions: { value: RequestScope; label: string }[] = [
         ...(canReadOwn ? [{ value: 'mine' as const, label: t.requests.scopeMine }] : []),
-        ...(canReadDepartment ? [{ value: 'department' as const, label: t.requests.scopeDepartment }] : []),
         ...(canReadAll ? [{ value: 'all' as const, label: t.requests.scopeAll }] : []),
     ];
 

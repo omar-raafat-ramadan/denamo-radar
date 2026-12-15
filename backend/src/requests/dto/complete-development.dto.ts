@@ -36,7 +36,13 @@ export class CompleteDevelopmentDto {
     description: 'Link to the reviewed pull request',
   })
   @IsOptional()
-  @IsUrl()
+  @IsUrl(
+    { require_tld: false },
+    {
+      message:
+        'Pull Request URL must be a valid URL (e.g. https://github.com/org/repo/pull/412)',
+    },
+  )
   @MaxLength(500)
   pullRequestUrl?: string;
 
