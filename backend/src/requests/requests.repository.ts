@@ -153,6 +153,54 @@ export const REQUEST_DETAIL_SELECT = {
       createdAt: true,
     },
   },
+  qaResults: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      status: true,
+      acceptanceCriteriaVerified: true,
+      regressionTestingCompleted: true,
+      notes: true,
+      failureDetails: true,
+      testedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
+} as const;
+
+export const REQUEST_QA_QUEUE_SELECT = {
+  ...REQUEST_LIST_SELECT,
+  finalizedSpecification: true,
+  acceptanceCriteria: true,
+  implementationNotes: true,
+  pullRequestUrl: true,
+  affectedScreen: true,
+  stepsToReproduce: true,
+  actualResult: true,
+  expectedResult: true,
+  attachments: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      originalName: true,
+      mimeType: true,
+      size: true,
+      createdAt: true,
+    },
+  },
+  qaResults: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      status: true,
+      acceptanceCriteriaVerified: true,
+      regressionTestingCompleted: true,
+      notes: true,
+      failureDetails: true,
+      testedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
 } as const;
 
 @Injectable()
@@ -333,6 +381,55 @@ export class RequestsRepository {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  async findQaQueuePaginated(
+    where: Prisma.RequestWhereInput,
+    page: number,
+    limit: number,
+  ) {
+    const skip = (page - 1) * limit;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.request.findMany({
+        where,
+        orderBy: { developmentCompletedAt: 'asc' },
+        skip,
+        take: limit,
+        select: REQUEST_QA_QUEUE_SELECT,
+      }),
+      this.prisma.request.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async recordQaResultAndUpdateRequest(
+    requestId: string,
+    qaResultData: Omit<Prisma.QaTestResultUncheckedCreateInput, 'requestId'>,
+    requestUpdateData: Prisma.RequestUncheckedUpdateInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.qaTestResult.create({
+        data: {
+          ...qaResultData,
+          requestId,
+        },
+      });
+
+      return tx.request.update({
+        where: { id: requestId },
+        data: requestUpdateData,
+        select: REQUEST_DETAIL_SELECT,
+      });
+    });
   }
 
   findById(id: string) {

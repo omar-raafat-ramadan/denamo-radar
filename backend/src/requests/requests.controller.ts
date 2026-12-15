@@ -40,6 +40,8 @@ import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
+import { QaFailDto } from './dto/qa-fail.dto.js';
+import { QaPassDto } from './dto/qa-pass.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
 import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
 import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
@@ -467,6 +469,49 @@ export class RequestsController {
     @Body() dto: CompleteDevelopmentDto,
   ) {
     return this.requestsService.completeDevelopment(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Pass QA Verification
+  // ------------------------------------------------------------
+  @Post(':id/qa-pass')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_TEST)
+  @ApiOperation({
+    summary:
+      'Approve a tested request after verifying acceptance criteria and regression testing, moving it to Pending UAT',
+  })
+  @ApiResponse({ status: 200, description: 'Request passed QA and moved to Pending UAT' })
+  @ApiResponse({
+    status: 400,
+    description: 'Request not in QA, or acceptance criteria / regression testing not confirmed',
+  })
+  passQaVerification(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: QaPassDto,
+  ) {
+    return this.requestsService.passQaVerification(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Fail QA Verification
+  // ------------------------------------------------------------
+  @Post(':id/qa-fail')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_TEST)
+  @ApiOperation({
+    summary:
+      'Record QA failure details, preserve previous test results, and return the request to In Progress for Engineering rework',
+  })
+  @ApiResponse({ status: 200, description: 'Request failed QA and returned to In Progress' })
+  @ApiResponse({ status: 400, description: 'Request not in QA' })
+  failQaVerification(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: QaFailDto,
+  ) {
+    return this.requestsService.failQaVerification(id, user, dto);
   }
 
   // ------------------------------------------------------------

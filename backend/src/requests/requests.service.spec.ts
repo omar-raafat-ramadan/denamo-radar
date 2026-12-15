@@ -8,6 +8,7 @@ import {
   BusinessImpact,
   DevelopmentPlanType,
   PrioritizationDecision,
+  QaResultStatus,
   RequestPriority,
   RequestStatus,
   RequestType,
@@ -33,6 +34,8 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     createAndSubmit: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
     findManyPaginated: ReturnType<typeof vi.fn>;
+    findQaQueuePaginated: ReturnType<typeof vi.fn>;
+    recordQaResultAndUpdateRequest: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findRawWithAttachments: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -137,6 +140,8 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       createAndSubmit: vi.fn(),
       submitDraft: vi.fn(),
       findManyPaginated: vi.fn(),
+      findQaQueuePaginated: vi.fn(),
+      recordQaResultAndUpdateRequest: vi.fn(),
       findById: vi.fn(),
       findRawWithAttachments: vi.fn(),
       update: vi.fn(),
@@ -1080,5 +1085,150 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         codeReviewCompleted: false,
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: QA Management
+  // ------------------------------------------------------------
+  it('lists QA queue with acceptance criteria, reproduction steps, and evidence URLs', async () => {
+    repository.findQaQueuePaginated.mockResolvedValue({
+      items: [
+        {
+          id: 'req-1',
+          trackingId: 'DEF-00001',
+          status: RequestStatus.IN_QA,
+          acceptanceCriteria: '- VAT calculated once',
+          stepsToReproduce: '1. Open invoice',
+          attachments: [{ id: 'att-1', originalName: 'screen.png' }],
+          qaResults: [],
+        },
+      ],
+      meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    const result = await service.findQaQueue({});
+
+    expect(result.items).toHaveLength(1);
+    expect(result.items[0].attachments[0].downloadUrl).toBe(
+      '/requests/req-1/attachments/att-1',
+    );
+  });
+
+  it('passes QA verification, records result, moves to PENDING_UAT, and notifies requester', async () => {
+    const qaUser = {
+      id: 'qa-1',
+      email: 'qa@yourparts.com',
+      role: Role.QA_ENGINEER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-qa',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.IN_QA,
+      requester: { email: 'emp@yourparts.com' },
+    });
+    repository.recordQaResultAndUpdateRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.PENDING_UAT,
+      qaResults: [{ id: 'qa-res-1', status: QaResultStatus.PASSED }],
+    });
+
+    const result = await service.passQaVerification('req-1', qaUser, {
+      acceptanceCriteriaVerified: true,
+      regressionTestingCompleted: true,
+      notes: 'All checks passed on staging',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.PENDING_UAT);
+    expect(repository.recordQaResultAndUpdateRequest).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        testedById: 'qa-1',
+        status: QaResultStatus.PASSED,
+        acceptanceCriteriaVerified: true,
+        regressionTestingCompleted: true,
+      }),
+      expect.objectContaining({
+        status: RequestStatus.PENDING_UAT,
+        currentOwnerId: 'user-1',
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
+      'emp@yourparts.com',
+      expect.stringContaining('DEF-00001'),
+      expect.stringContaining('Pending UAT'),
+    );
+  });
+
+  it('blocks QA pass if regression testing is not completed', async () => {
+    const qaUser = {
+      id: 'qa-1',
+      email: 'qa@yourparts.com',
+      role: Role.QA_ENGINEER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-qa',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.IN_QA,
+    });
+
+    await expect(
+      service.passQaVerification('req-1', qaUser, {
+        acceptanceCriteriaVerified: true,
+        regressionTestingCompleted: false,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('fails QA verification, appends failure result, returns request to IN_PROGRESS, and notifies developer', async () => {
+    const qaUser = {
+      id: 'qa-1',
+      email: 'qa@yourparts.com',
+      role: Role.QA_ENGINEER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-qa',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.IN_QA,
+      assignedDeveloperId: 'dev-1',
+      assignedDeveloper: { email: 'dev@yourparts.com' },
+    });
+    repository.recordQaResultAndUpdateRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.IN_PROGRESS,
+      qaResults: [{ id: 'qa-res-2', status: QaResultStatus.FAILED }],
+    });
+
+    const result = await service.failQaVerification('req-1', qaUser, {
+      failureDetails: 'Rounding still off by 0.01 on credit memos',
+      notes: 'Tested on build #412',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.IN_PROGRESS);
+    expect(repository.recordQaResultAndUpdateRequest).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        testedById: 'qa-1',
+        status: QaResultStatus.FAILED,
+        failureDetails: 'Rounding still off by 0.01 on credit memos',
+      }),
+      expect.objectContaining({
+        status: RequestStatus.IN_PROGRESS,
+        currentOwnerId: 'dev-1',
+        implementationCompleted: false,
+        codeReviewCompleted: false,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
+      'dev@yourparts.com',
+      expect.stringContaining('failed QA'),
+      expect.stringContaining('Rounding still off by 0.01'),
+    );
   });
 });
