@@ -6,45 +6,35 @@ import { UsersService } from './users.service.js';
 
 describe('UsersService (US-006 & US-007)', () => {
   let service: UsersService;
-  let prisma: {
-    user: {
-      findMany: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    department: {
-      findUnique: ReturnType<typeof vi.fn>;
-    };
-    session: {
-      updateMany: ReturnType<typeof vi.fn>;
-    };
-    $transaction: ReturnType<typeof vi.fn>;
+  let usersRepository: {
+    findMany: ReturnType<typeof vi.fn>;
+    findById: ReturnType<typeof vi.fn>;
+    findBasicById: ReturnType<typeof vi.fn>;
+    findDepartmentById: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+    updateRole: ReturnType<typeof vi.fn>;
+    updateStatus: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
-    prisma = {
-      user: {
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        update: vi.fn(),
-      },
-      department: {
-        findUnique: vi.fn(),
-      },
-      session: {
-        updateMany: vi.fn(),
-      },
-      $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+    usersRepository = {
+      findMany: vi.fn(),
+      findById: vi.fn(),
+      findBasicById: vi.fn(),
+      findDepartmentById: vi.fn(),
+      update: vi.fn(),
+      updateRole: vi.fn(),
+      updateStatus: vi.fn(),
     };
 
     service = new UsersService(
-      prisma as never,
+      usersRepository as never,
       { t: vi.fn((key: string) => key) } as never,
     );
   });
 
   it('lists users with search and department filter and attaches role permissions', async () => {
-    prisma.user.findMany.mockResolvedValue([
+    usersRepository.findMany.mockResolvedValue([
       {
         id: 'u-1',
         name: 'Ahmed',
@@ -60,7 +50,7 @@ describe('UsersService (US-006 & US-007)', () => {
       departmentId: 'dept-1',
     });
 
-    expect(prisma.user.findMany).toHaveBeenCalledOnce();
+    expect(usersRepository.findMany).toHaveBeenCalledOnce();
     expect(result[0].permissions).toContain(Permission.REQUESTS_CREATE);
   });
 
@@ -73,15 +63,15 @@ describe('UsersService (US-006 & US-007)', () => {
   });
 
   it('throws NotFoundException when user does not exist', async () => {
-    prisma.user.findUnique.mockResolvedValue(null);
+    usersRepository.findById.mockResolvedValue(null);
     await expect(service.findOne('missing-id')).rejects.toThrow(
       NotFoundException,
     );
   });
 
   it('validates department existence when updating user department', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'u-1' });
-    prisma.department.findUnique.mockResolvedValue(null);
+    usersRepository.findBasicById.mockResolvedValue({ id: 'u-1' });
+    usersRepository.findDepartmentById.mockResolvedValue(null);
 
     await expect(
       service.update('u-1', { departmentId: 'missing-dept' }),
@@ -89,8 +79,8 @@ describe('UsersService (US-006 & US-007)', () => {
   });
 
   it('assigns a new role to a user', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'u-1' });
-    prisma.user.update.mockResolvedValue({
+    usersRepository.findBasicById.mockResolvedValue({ id: 'u-1' });
+    usersRepository.updateRole.mockResolvedValue({
       id: 'u-1',
       email: 'hod@yourparts.com',
       role: Role.DEPARTMENT_HOD,
@@ -106,18 +96,20 @@ describe('UsersService (US-006 & US-007)', () => {
     );
   });
 
-  it('revokes active sessions when deactivating a user', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'u-1', isActive: true });
-    prisma.user.update.mockResolvedValue({
+  it('updates user active status via repository', async () => {
+    usersRepository.findBasicById.mockResolvedValue({
+      id: 'u-1',
+      isActive: true,
+    });
+    usersRepository.updateStatus.mockResolvedValue({
       id: 'u-1',
       role: Role.REQUESTER,
       isActive: false,
     });
-    prisma.session.updateMany.mockResolvedValue({ count: 2 });
 
     const result = await service.updateStatus('u-1', { isActive: false });
 
     expect(result.user.isActive).toBe(false);
-    expect(prisma.session.updateMany).toHaveBeenCalledOnce();
+    expect(usersRepository.updateStatus).toHaveBeenCalledWith('u-1', false);
   });
 });

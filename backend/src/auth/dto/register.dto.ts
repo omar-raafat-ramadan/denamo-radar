@@ -1,7 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsUUID, Matches } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, IsUUID, Matches } from 'class-validator';
 
 export class RegisterDto {
+  @ApiProperty({
+    example: 'John Doe',
+    description: 'User name',
+  })
+  @IsString()
+  @IsNotEmpty({ message: 'Name is required' })
+  name: string;
+
   @ApiProperty({
     example: 'employee@yourparts.com',
     description: 'Company email address (must end with @yourparts.com)',

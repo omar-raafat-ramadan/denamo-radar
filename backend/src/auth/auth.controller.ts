@@ -27,19 +27,6 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
-
-  // ------------------------------------------------------------
-  // MARK: Get Departments
-  // ------------------------------------------------------------
-  @Get('departments')
-  @ApiOperation({
-    summary: 'List departments and their approving HOD for registration',
-  })
-  @ApiResponse({ status: 200, description: 'List of departments' })
-  getDepartments() {
-    return this.authService.getDepartments();
-  }
-
   // ------------------------------------------------------------
   // MARK: Register
   // ------------------------------------------------------------
@@ -49,7 +36,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: 'User registered and verification email sent',
+    description:
+      'User registered and verification email sent',
   })
   @ApiResponse({
     status: 400,
