@@ -36,6 +36,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
+import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
@@ -98,6 +99,26 @@ export class RequestsController {
     @Query() query: QueryRequestsDto,
   ) {
     return this.requestsService.findMine(user, query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Department Requests (US-023)
+  // ------------------------------------------------------------
+  @Get('department')
+  @RequirePermission(Permission.REQUESTS_READ_DEPARTMENT)
+  @ApiOperation({
+    summary:
+      'List requests submitted in all departments assigned to the current HOD',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of department requests',
+  })
+  findDepartmentRequests(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryRequestsDto,
+  ) {
+    return this.requestsService.findDepartmentRequests(user, query);
   }
 
   // ------------------------------------------------------------
@@ -174,6 +195,49 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.requestsService.submit(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Approve Request (US-024)
+  // ------------------------------------------------------------
+  @Post(':id/hod-approve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_APPROVE_BUSINESS)
+  @ApiOperation({
+    summary:
+      'Approve a Pending HOD Approval request and route it to Technology review',
+  })
+  @ApiResponse({ status: 200, description: 'Request approved by HOD' })
+  @ApiResponse({ status: 400, description: 'Request is not pending HOD approval' })
+  @ApiResponse({ status: 403, description: 'Only the authorized HOD can approve' })
+  hodApprove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.hodApprove(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Reject Request (US-025)
+  // ------------------------------------------------------------
+  @Post(':id/hod-reject')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_APPROVE_BUSINESS)
+  @ApiOperation({
+    summary: 'Reject a Pending HOD Approval request with a required reason',
+  })
+  @ApiResponse({ status: 200, description: 'Request rejected by HOD' })
+  @ApiResponse({
+    status: 400,
+    description: 'Request not pending approval or invalid rejection reason',
+  })
+  @ApiResponse({ status: 403, description: 'Only the authorized HOD can reject' })
+  hodReject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: HodRejectRequestDto,
+  ) {
+    return this.requestsService.hodReject(id, user, dto);
   }
 
   // ------------------------------------------------------------

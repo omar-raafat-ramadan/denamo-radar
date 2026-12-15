@@ -44,7 +44,10 @@
     "gearModuleOtherRequired": "Please specify the Gear module name when selecting Other",
     "workaroundDescriptionRequired": "Workaround description is required when a workaround is available",
     "affectedDepartmentsRequired": "At least one affected department must be selected for feature requests",
-    "missingRequiredRequestFields": "Please complete all required fields before submitting the request"
+    "missingRequiredRequestFields": "Please complete all required fields before submitting the request",
+    "hodActionForbidden": "Only the authorized department HOD can perform this action",
+    "requestNotPendingHodApproval": "This request is not pending HOD approval",
+    "invalidHodRejectionReason": "Selected rejection reason is invalid or inactive"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -63,6 +66,8 @@
     "requestUpdated": "Request updated successfully",
     "requestDraftDeleted": "Draft request deleted successfully",
     "attachmentUploaded": "Attachment uploaded successfully",
-    "attachmentDeleted": "Attachment deleted successfully"
+    "attachmentDeleted": "Attachment deleted successfully",
+    "requestHodApproved": "Request approved and routed to Technology review",
+    "requestHodRejected": "Request rejected by HOD"
   }
 }

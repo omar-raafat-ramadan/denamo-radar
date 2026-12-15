@@ -204,11 +204,13 @@ export function computeAvailableActions(
   request: {
     requesterId: string;
     departmentId: string;
+    approvingHodId: string | null;
     status: RequestStatus;
     hodApprovedAt: Date | null;
   },
   user: AuthenticatedUser,
   permissions: Permission[],
+  assignedDepartmentIds: string[] = [],
 ): RequestAction[] {
   const actions: RequestAction[] = [];
   const isOwner = request.requesterId === user.id;
@@ -225,11 +227,14 @@ export function computeAvailableActions(
     actions.push(RequestAction.SUBMIT, RequestAction.DELETE_DRAFT);
   }
 
+  const isAuthorizedHod =
+    request.approvingHodId === user.id ||
+    assignedDepartmentIds.includes(request.departmentId);
+
   if (
     request.status === RequestStatus.PENDING_HOD_APPROVAL &&
     permissions.includes(Permission.REQUESTS_APPROVE_BUSINESS) &&
-    (permissions.includes(Permission.REQUESTS_READ_ALL) ||
-      request.departmentId === user.departmentId)
+    (permissions.includes(Permission.REQUESTS_READ_ALL) || isAuthorizedHod)
   ) {
     actions.push(RequestAction.HOD_APPROVE, RequestAction.HOD_REJECT);
   }
