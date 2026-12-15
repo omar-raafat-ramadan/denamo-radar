@@ -136,6 +136,7 @@ export function DateInput({
                                 disabled={disabled}
                                 className={cn('w-full', textInputClassName)}
                                 value={getDateDisplayValue(date)}
+                                readOnly
                                 onBlur={onBlur}
                                 onKeyDown={(e) => {
                                     // if (e.key === 'ArrowDown') {

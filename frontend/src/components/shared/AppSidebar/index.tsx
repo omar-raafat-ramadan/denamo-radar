@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 
-import { LayoutDashboard, Radar } from 'lucide-react';
+import { ClipboardList, Radar } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -25,14 +25,14 @@ import { cn } from '@/components/utils';
 type NavItem = {
     title: string;
     href: string;
-    icon: typeof LayoutDashboard;
+    icon: typeof ClipboardList;
 };
 
 const mainNav: NavItem[] = [
     {
-        title: 'Home',
+        title: 'My Requests',
         href: appConfig.routes.home,
-        icon: LayoutDashboard,
+        icon: ClipboardList,
     },
 ];
 

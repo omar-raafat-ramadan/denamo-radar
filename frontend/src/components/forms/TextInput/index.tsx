@@ -1,11 +1,11 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 
 import TextInputComponent from '@/components/ui/TextInput';
 
-import { Field, FieldError, FieldLabel } from '../../ui/Field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../ui/Field';
 
 type TextInputProps<T extends FieldValues> = {
     form: UseFormReturn<T>;
@@ -19,6 +19,9 @@ type TextInputProps<T extends FieldValues> = {
     disabledForPermission?: boolean;
     isRequired?: boolean;
     forceUppercase?: boolean;
+    description?: ReactNode;
+    /** Shows a live character counter next to the description. */
+    maxLength?: number;
 };
 
 export default function TextInput<T extends FieldValues>({
@@ -33,6 +36,8 @@ export default function TextInput<T extends FieldValues>({
     disabledForPermission,
     isRequired,
     forceUppercase,
+    description,
+    maxLength,
 }: TextInputProps<T>): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: Main Component UI
@@ -70,6 +75,16 @@ export default function TextInput<T extends FieldValues>({
                             field.onChange(nextValue);
                         }}
                     />
+                    {(description || maxLength) && !fieldState.invalid && (
+                        <div className="flex items-start justify-between gap-3">
+                            {description ? <FieldDescription>{description}</FieldDescription> : <span />}
+                            {maxLength && (
+                                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                    {String(field.value ?? '').length}/{maxLength}
+                                </span>
+                            )}
+                        </div>
+                    )}
                     {/* <div className="min-h-[20px]"> */}
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     {/* </div> */}
