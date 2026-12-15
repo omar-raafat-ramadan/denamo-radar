@@ -27,7 +27,24 @@
     "reasonNotFound": "السبب غير موجود",
     "reasonAlreadyExists": "يوجد سبب بنفس النص لنوع القرار المحدد بالفعل",
     "lockedRolePermissions": "لا يمكن تعديل صلاحيات دور المسؤول",
-    "unknownPermission": "مفتاح صلاحية واحد أو أكثر غير موجود"
+    "unknownPermission": "مفتاح صلاحية واحد أو أكثر غير موجود",
+    "requestNotFound": "الطلب غير موجود",
+    "requestAccessDenied": "ليس لديك صلاحية للوصول إلى هذا الطلب",
+    "requestEditForbidden": "يمكن لصاحب الطلب فقط تعديل هذا الطلب",
+    "requestEditNotAllowedAfterApproval": "لا يمكن تعديل الطلب بعد موافقة مدير القسم أو التوجيه العاجل",
+    "requestAlreadySubmitted": "تم إرسال هذا الطلب بالفعل",
+    "requestDeleteOnlyDraft": "يمكن حذف المسودات فقط",
+    "defectEvidenceRequired": "مطلوب إرفاق لقطة شاشة أو فيديو واحد على الأقل لإرسال بلاغ خطأ",
+    "defectAttachmentLimitExceeded": "الحد الأقصى للمرفقات في بلاغات الأخطاء هو 5 ملفات",
+    "attachmentFileRequired": "ملف المرفق مطلوب",
+    "attachmentNotFound": "المرفق غير موجود",
+    "attachmentUnsupportedFormat": "صيغة الملف غير مدعومة لهذا النوع من الطلبات",
+    "attachmentTooLarge": "حجم الملف يتجاوز الحد الأقصى المسموح به وهو 100 ميجابايت",
+    "gearModuleInactive": "وحدة Gear المحددة غير نشطة أو غير موجودة",
+    "gearModuleOtherRequired": "يرجى تحديد اسم وحدة Gear عند اختيار أخرى",
+    "workaroundDescriptionRequired": "وصف الحل البديل مطلوب عند توفر حل بديل",
+    "affectedDepartmentsRequired": "يجب اختيار قسم واحد متأثر على الأقل لطلبات الميزات",
+    "missingRequiredRequestFields": "يرجى استكمال جميع الحقول المطلوبة قبل إرسال الطلب"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -40,6 +57,12 @@
     "departmentHodUpdated": "تم تحديث مدير القسم بنجاح",
     "gearModuleUpdated": "تم تحديث وحدة Gear بنجاح",
     "reasonUpdated": "تم تحديث السبب بنجاح",
-    "rolePermissionsUpdated": "تم تحديث صلاحيات الدور بنجاح"
+    "rolePermissionsUpdated": "تم تحديث صلاحيات الدور بنجاح",
+    "requestDraftSaved": "تم حفظ مسودة الطلب بنجاح",
+    "requestSubmitted": "تم إرسال الطلب بنجاح",
+    "requestUpdated": "تم تحديث الطلب بنجاح",
+    "requestDraftDeleted": "تم حذف مسودة الطلب بنجاح",
+    "attachmentUploaded": "تم رفع المرفق بنجاح",
+    "attachmentDeleted": "تم حذف المرفق بنجاح"
   }
 }

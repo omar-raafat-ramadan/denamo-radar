@@ -27,7 +27,24 @@
     "reasonNotFound": "Reason not found",
     "reasonAlreadyExists": "A reason with this label already exists for the selected decision type",
     "lockedRolePermissions": "The Admin role's permissions cannot be changed",
-    "unknownPermission": "One or more permission keys do not exist"
+    "unknownPermission": "One or more permission keys do not exist",
+    "requestNotFound": "Request not found",
+    "requestAccessDenied": "You do not have permission to access this request",
+    "requestEditForbidden": "Only the request owner can edit this request",
+    "requestEditNotAllowedAfterApproval": "This request can no longer be edited after HOD approval or expedited routing",
+    "requestAlreadySubmitted": "This request has already been submitted",
+    "requestDeleteOnlyDraft": "Only draft requests can be deleted",
+    "defectEvidenceRequired": "At least one screenshot or video attachment is required to submit a defect request",
+    "defectAttachmentLimitExceeded": "A maximum of 5 evidence files is allowed for defect requests",
+    "attachmentFileRequired": "Attachment file is required",
+    "attachmentNotFound": "Attachment not found",
+    "attachmentUnsupportedFormat": "Unsupported file format for this request type",
+    "attachmentTooLarge": "Attachment exceeds the maximum allowed size of 100 MB",
+    "gearModuleInactive": "Selected Gear module is inactive or does not exist",
+    "gearModuleOtherRequired": "Please specify the Gear module name when selecting Other",
+    "workaroundDescriptionRequired": "Workaround description is required when a workaround is available",
+    "affectedDepartmentsRequired": "At least one affected department must be selected for feature requests",
+    "missingRequiredRequestFields": "Please complete all required fields before submitting the request"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -40,6 +57,12 @@
     "departmentHodUpdated": "Department HOD updated successfully",
     "gearModuleUpdated": "Gear module updated successfully",
     "reasonUpdated": "Reason updated successfully",
-    "rolePermissionsUpdated": "Role permissions updated successfully"
+    "rolePermissionsUpdated": "Role permissions updated successfully",
+    "requestDraftSaved": "Request draft saved successfully",
+    "requestSubmitted": "Request submitted successfully",
+    "requestUpdated": "Request updated successfully",
+    "requestDraftDeleted": "Draft request deleted successfully",
+    "attachmentUploaded": "Attachment uploaded successfully",
+    "attachmentDeleted": "Attachment deleted successfully"
   }
 }
