@@ -22,6 +22,9 @@ export class JwtAuthGuard implements CanActivate {
     private readonly i18n: I18nService,
   ) {}
 
+  // ------------------------------------------------------------
+  // MARK: Authenticate Request
+  // ------------------------------------------------------------
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context
       .switchToHttp()
@@ -78,6 +81,9 @@ export class JwtAuthGuard implements CanActivate {
     return true;
   }
 
+  // ------------------------------------------------------------
+  // MARK: Extract Bearer Token
+  // ------------------------------------------------------------
   private extractBearerToken(request: Request): string | null {
     const authHeader = request.headers.authorization;
     if (!authHeader) return null;

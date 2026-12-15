@@ -3,6 +3,12 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '@prisma/client';
 import { seedDepartments } from '../src/departments/departments.seed.js';
 import {
+  seedPermissionCatalog,
+  seedRolePermissions,
+} from '../src/auth/permissions/permissions.seed.js';
+import { seedGearModules } from '../src/master-data/gear-modules/gear-modules.seed.js';
+import { seedReasons } from '../src/master-data/reasons/reasons.seed.js';
+import {
   SEED_DEFAULT_PASSWORD,
   seedUsersAndHods,
 } from '../src/users/users.seed.js';
@@ -13,11 +19,23 @@ const adapter = new PrismaPg({
 const prisma = new PrismaClient({ adapter });
 
 async function main() {
+  console.log('Seeding permission catalog...');
+  await seedPermissionCatalog(prisma);
+
+  console.log('Seeding default role permissions...');
+  await seedRolePermissions(prisma);
+
   console.log('Seeding departments...');
   const departmentIds = await seedDepartments(prisma);
 
   console.log('Seeding users, roles, and department HODs...');
   await seedUsersAndHods(prisma, departmentIds);
+
+  console.log('Seeding Gear modules...');
+  await seedGearModules(prisma);
+
+  console.log('Seeding rejection and decline reasons...');
+  await seedReasons(prisma);
 
   console.log(
     `Seed completed successfully. Default password for seeded accounts: ${SEED_DEFAULT_PASSWORD}`,

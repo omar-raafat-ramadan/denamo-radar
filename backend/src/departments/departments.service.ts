@@ -8,6 +8,7 @@ import { I18nService } from 'nestjs-i18n';
 import { DepartmentsRepository } from './departments.repository.js';
 import { AssignHodDto } from './dto/assign-hod.dto.js';
 import { CreateDepartmentDto } from './dto/create-department.dto.js';
+import { UpdateDepartmentDto } from './dto/update-department.dto.js';
 
 @Injectable()
 export class DepartmentsService {
@@ -42,6 +43,51 @@ export class DepartmentsService {
       name,
       ...(dto.hodId ? { hodId: dto.hodId } : {}),
     });
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Update Department
+  // ------------------------------------------------------------
+  async update(departmentId: string, dto: UpdateDepartmentDto) {
+    const department = await this.departmentsRepository.findById(departmentId);
+    if (!department)
+      throw new NotFoundException(this.i18n.t('errors.departmentNotFound'));
+
+    const updateData: { name?: string; hodId?: string | null } = {};
+
+    if (dto.name !== undefined) {
+      const trimmedName = dto.name.trim();
+      if (trimmedName !== department.name) {
+        const existing =
+          await this.departmentsRepository.findByName(trimmedName);
+        if (existing)
+          throw new ConflictException(
+            this.i18n.t('errors.departmentAlreadyExists'),
+          );
+      }
+      updateData.name = trimmedName;
+    }
+
+    if (dto.hodId !== undefined) {
+      if (dto.hodId !== null) {
+        const hodUser = await this.departmentsRepository.findUserById(
+          dto.hodId,
+        );
+        if (!hodUser)
+          throw new BadRequestException(this.i18n.t('errors.hodUserNotFound'));
+      }
+      updateData.hodId = dto.hodId;
+    }
+
+    const updated = await this.departmentsRepository.update(
+      departmentId,
+      updateData,
+    );
+
+    return {
+      message: this.i18n.t('messages.departmentUpdated'),
+      department: updated,
+    };
   }
 
   // ------------------------------------------------------------

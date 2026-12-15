@@ -202,3 +202,253 @@
         @apply bg-background text-foreground;
     }
 }
+
+@keyframes auth-ambient-breathe {
+    0%,
+    100% {
+        opacity: 0.7;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.94;
+        transform: scale(1.05);
+    }
+}
+
+@keyframes auth-plane-shift {
+    0%,
+    100% {
+        transform: rotate(-12deg) translate3d(0, 0, 0);
+    }
+    50% {
+        transform: rotate(-12deg) translate3d(12px, -10px, 0);
+    }
+}
+
+@keyframes auth-plane-shift-alt {
+    0%,
+    100% {
+        transform: rotate(-12deg) translate3d(0, 0, 0);
+    }
+    50% {
+        transform: rotate(-12deg) translate3d(-12px, 10px, 0);
+    }
+}
+
+@keyframes auth-packet-run-a {
+    0% {
+        stroke-dashoffset: 604;
+    }
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes auth-packet-run-b {
+    0% {
+        stroke-dashoffset: 768;
+    }
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes auth-packet-run-bridge {
+    0% {
+        stroke-dashoffset: 1256;
+    }
+    100% {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes auth-node-breathe {
+    0%,
+    100% {
+        opacity: 0.58;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.1);
+    }
+}
+
+@keyframes auth-glass-drift {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, -6px, 0);
+    }
+}
+
+@keyframes auth-glass-drift-alt {
+    0%,
+    100% {
+        transform: translate3d(0, 0, 0);
+    }
+    50% {
+        transform: translate3d(0, 6px, 0);
+    }
+}
+
+@keyframes login-radar-sweep {
+    0% {
+        transform: rotate(0deg);
+    }
+    100% {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes login-workflow-beam {
+    0% {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+    15% {
+        opacity: 1;
+    }
+    85% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(350%);
+        opacity: 0;
+    }
+}
+
+@keyframes login-stage-glow {
+    0%,
+    100% {
+        box-shadow: 0 0 0 0 rgba(125, 211, 252, 0.35);
+    }
+    50% {
+        box-shadow: 0 0 0 6px rgba(125, 211, 252, 0);
+    }
+}
+
+.auth-ambient-breathe {
+    animation: auth-ambient-breathe 14s ease-in-out infinite;
+    will-change: transform, opacity;
+}
+
+.auth-plane-drift {
+    animation: auth-plane-shift 24s ease-in-out infinite;
+    will-change: transform;
+}
+
+.auth-plane-drift-alt {
+    animation: auth-plane-shift-alt 28s ease-in-out infinite;
+    will-change: transform;
+}
+
+.auth-packet-a {
+    animation: auth-packet-run-a 9.5s linear infinite;
+}
+
+.auth-packet-b {
+    animation: auth-packet-run-b 11s linear infinite;
+    animation-delay: -3.5s;
+}
+
+.auth-packet-bridge {
+    animation: auth-packet-run-bridge 16s linear infinite;
+    animation-delay: -6s;
+}
+
+.auth-node-pulse {
+    animation: auth-node-breathe 6s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+
+.auth-glass-float {
+    animation: auth-glass-drift 13s ease-in-out infinite;
+    will-change: transform;
+}
+
+.auth-glass-float-alt {
+    animation: auth-glass-drift-alt 15s ease-in-out infinite;
+    will-change: transform;
+}
+
+.login-radar-sweep {
+    animation: login-radar-sweep 12s linear infinite;
+    transform-origin: center;
+}
+
+.login-workflow-beam {
+    animation: login-workflow-beam 5.5s ease-in-out infinite;
+}
+
+.login-stage-glow {
+    animation: login-stage-glow 3.6s ease-in-out infinite;
+}
+
+/* Scoped enterprise blue-and-white input & label styling inside the auth card */
+.auth-card-form label {
+    color: #0d234d;
+    font-weight: 500;
+    font-size: 0.875rem;
+    letter-spacing: 0.005em;
+}
+
+.auth-card-form [data-slot='input'],
+.auth-card-form [data-slot='input-group'],
+.auth-card-form button[role='combobox'] {
+    height: 3rem;
+    border-radius: 0.75rem;
+    border-color: #d6e0f0;
+    background-color: #f8fafd;
+    color: #0f172a;
+    font-size: 0.96875rem;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+}
+
+.auth-card-form [data-slot='input-group'] [data-slot='input'] {
+    height: 100%;
+    border: 0;
+    background-color: transparent;
+}
+
+.auth-card-form [data-slot='input']:hover,
+.auth-card-form [data-slot='input-group']:hover,
+.auth-card-form button[role='combobox']:hover {
+    border-color: #93c5fd;
+    background-color: #ffffff;
+}
+
+.auth-card-form [data-slot='input']:focus-visible,
+.auth-card-form [data-slot='input-group']:has([data-slot='input-group-control']:focus-visible),
+.auth-card-form button[role='combobox']:focus-visible {
+    border-color: #0760fb;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(7, 96, 251, 0.14);
+}
+
+.auth-card-form [data-slot='input'][aria-invalid='true'],
+.auth-card-form [data-slot='input-group']:has([data-slot][aria-invalid='true']) {
+    border-color: var(--destructive);
+    box-shadow: 0 0 0 3px color-mix(in oklab, var(--destructive) 16%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-ambient-breathe,
+    .auth-plane-drift,
+    .auth-plane-drift-alt,
+    .auth-packet-a,
+    .auth-packet-b,
+    .auth-packet-bridge,
+    .auth-node-pulse,
+    .auth-glass-float,
+    .auth-glass-float-alt,
+    .login-radar-sweep,
+    .login-workflow-beam,
+    .login-stage-glow {
+        animation: none !important;
+        transform: none !important;
+    }
+}

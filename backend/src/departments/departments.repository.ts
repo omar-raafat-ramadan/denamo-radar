@@ -62,6 +62,17 @@ export class DepartmentsRepository {
   }
 
   // ------------------------------------------------------------
+  // MARK: Update
+  // ------------------------------------------------------------
+  update(departmentId: string, data: { name?: string; hodId?: string | null }) {
+    return this.prisma.department.update({
+      where: { id: departmentId },
+      data,
+      select: DEPARTMENT_SELECT,
+    });
+  }
+
+  // ------------------------------------------------------------
   // MARK: Update HOD
   // ------------------------------------------------------------
   updateHod(departmentId: string, hodId: string | null) {

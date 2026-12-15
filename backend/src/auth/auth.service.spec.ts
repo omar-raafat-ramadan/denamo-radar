@@ -68,6 +68,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
       passwordService,
       mailService as never,
       { t: vi.fn((key: string) => key) } as never,
+      { getPermissionsForRole: vi.fn().mockResolvedValue([]) } as never,
     );
   });
 
@@ -261,7 +262,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
       const result = await service.logout('session-1');
 
       expect(authRepository.revokeSession).toHaveBeenCalledWith('session-1');
-      expect(result.message).toBe('Session terminated successfully');
+      expect(result.message).toBe('messages.logoutSuccess');
     });
   });
 });

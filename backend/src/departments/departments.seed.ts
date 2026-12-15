@@ -1,14 +1,20 @@
 import { PrismaClient } from '@prisma/client';
 
+// ------------------------------------------------------------
+// MARK: Default Departments
+// ------------------------------------------------------------
 export const DEFAULT_DEPARTMENTS = [
-  'Engineering',
-  'Product',
-  'Operations',
+  'Operations - Fulfilment',
+  'Operations - Logistics',
+  'Commercial - Sales',
+  'Commercial - Procurement',
+  'Master Data Management',
   'Finance',
-  'Human Resources',
-  'Supply Chain',
 ] as const;
 
+// ------------------------------------------------------------
+// MARK: Seed Departments
+// ------------------------------------------------------------
 export async function seedDepartments(
   prisma: PrismaClient,
 ): Promise<Record<string, string>> {

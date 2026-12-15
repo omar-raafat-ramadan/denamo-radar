@@ -9,6 +9,7 @@ import Toaster from '@/components/ui/Toaster';
 import { appConfig } from '@/config/appConfig';
 import ReactQueryProvider from '@/core/http/providers/ReactQueryProvider';
 
+import AuthProvider from './AuthProvider';
 import { ThemeProvider } from './ThemeProvider';
 
 type AppProvidersProps = {
@@ -21,8 +22,10 @@ export default function AppProviders({ children }: AppProvidersProps): JSX.Eleme
             <ThemeProvider>
                 <Toaster position="top-right" />
                 <ReactQueryProvider>
-                    <NextTopLoader color={appConfig.appearance.accentColor} showSpinner={false} height={2} />
-                    {children}
+                    <AuthProvider>
+                        <NextTopLoader color={appConfig.appearance.accentColor} showSpinner={false} height={2} />
+                        {children}
+                    </AuthProvider>
                 </ReactQueryProvider>
             </ThemeProvider>
         </NuqsAdapter>

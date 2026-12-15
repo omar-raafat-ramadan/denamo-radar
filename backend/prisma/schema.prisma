@@ -19,13 +19,14 @@ enum Role {
 }
 
 model Department {
-  id        String   @id @default(uuid())
-  name      String   @unique
+  id        String    @id @default(uuid())
+  name      String    @unique
   hodId     String?
-  hod       User?    @relation("DepartmentHod", fields: [hodId], references: [id], onDelete: SetNull)
-  users     User[]   @relation("DepartmentUsers")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  hod       User?     @relation("DepartmentHod", fields: [hodId], references: [id], onDelete: SetNull)
+  users     User[]    @relation("DepartmentUsers")
+  requests  Request[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@map("departments")
 }
@@ -44,6 +45,18 @@ model User {
   headedDepartments  Department[]        @relation("DepartmentHod")
   verificationTokens VerificationToken[]
   sessions           Session[]
+  submittedRequests  Request[]           @relation("RequestedBy")
+  approvingRequests  Request[]           @relation("ApprovingHod")
+  ownedRequests      Request[]           @relation("CurrentOwner")
+  hodDecisions       Request[]           @relation("HodDecisionBy")
+  triagedRequests    Request[]           @relation("TriagedBy")
+  assessedRequests   Request[]           @relation("AssessedBy")
+  prioritizedRequests Request[]          @relation("PrioritizedBy")
+  plannedRequests    Request[]           @relation("PlannedBy")
+  scheduledRequests  Request[]           @relation("ScheduledBy")
+  assignedRequests   Request[]           @relation("AssignedDeveloper")
+  qaTestResults      QaTestResult[]      @relation("QaTestedBy")
+  uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -71,4 +84,292 @@ model Session {
   createdAt DateTime  @default(now())
 
   @@map("sessions")
+}
+
+// Permission catalog: one row per permission key defined in code.
+model Permission {
+  id              String           @id @default(uuid())
+  key             String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+// Which permissions each role holds. Managed by admins at runtime.
+model RolePermission {
+  id           String     @id @default(uuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([role, permissionId])
+  @@index([role])
+  @@map("role_permissions")
+}
+
+enum ReasonType {
+  HOD_REJECTION
+  FEATURE_DECLINE
+  DEFECT_DECLINE
+}
+
+enum BusinessImpact {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TechnicalSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum AffectedDepartmentOption {
+  OPERATIONS
+  COMMERCIAL
+  LOGISTICS
+  FINANCE
+  OTHER
+}
+
+model GearModule {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  isOther   Boolean   @default(false)
+  isActive  Boolean   @default(true)
+  sortOrder Int       @default(0)
+  requests  Request[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("gear_modules")
+}
+
+model Reason {
+  id        String     @id @default(uuid())
+  label     String
+  type      ReasonType
+  isActive  Boolean    @default(true)
+  requests  Request[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([type, label])
+  @@map("reasons")
+}
+
+enum RequestType {
+  DEFECT
+  FEATURE
+}
+
+enum RequestPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum PrioritizationDecision {
+  APPROVE
+  DEFER
+  DECLINE
+}
+
+enum DevelopmentPlanType {
+  BACKLOG
+  SPRINT
+}
+
+enum QaResultStatus {
+  PASSED
+  FAILED
+}
+
+enum RequestStatus {
+  DRAFT
+  PENDING_HOD_APPROVAL
+  PENDING_TECH_REVIEW
+  UNDER_ASSESSMENT
+  ASSESSED
+  APPROVED_FOR_PLANNING
+  PLANNED
+  HOD_REJECTED
+  PENDING_PRODUCT_TRIAGE
+  FEATURE_DECLINED
+  DEFECT_DECLINED
+  DEFERRED
+  IN_PROGRESS
+  IN_QA
+  PENDING_UAT
+  PENDING_RELEASE_APPROVAL
+  RELEASED
+  CLOSED
+}
+
+model RequestCounter {
+  type       RequestType @id
+  lastNumber Int         @default(0)
+
+  @@map("request_counters")
+}
+
+model Request {
+  id                       String                     @id @default(uuid())
+  trackingId               String?                    @unique
+  type                     RequestType
+  status                   RequestStatus              @default(DRAFT)
+
+  requesterId              String
+  requester                User                       @relation("RequestedBy", fields: [requesterId], references: [id])
+  departmentId             String
+  department               Department                 @relation(fields: [departmentId], references: [id])
+  approvingHodId           String?
+  approvingHod             User?                      @relation("ApprovingHod", fields: [approvingHodId], references: [id], onDelete: SetNull)
+  currentOwnerId           String?
+  currentOwner             User?                      @relation("CurrentOwner", fields: [currentOwnerId], references: [id], onDelete: SetNull)
+
+  gearModuleId             String?
+  gearModule               GearModule?                @relation(fields: [gearModuleId], references: [id], onDelete: SetNull)
+  gearModuleOther          String?
+  title                    String?
+  businessImpact           BusinessImpact?
+  technicalSeverity        TechnicalSeverity?
+  relatedRecordId          String?
+  additionalNotes          String?
+
+  affectedScreen           String?
+  stepsToReproduce         String?
+  actualResult             String?
+  expectedResult           String?
+  issueFrequency           String?
+  whoIsAffected            String?
+  deviceBrowser            String?
+  workaroundAvailable      Boolean?
+  workaroundDescription    String?
+
+  currentProcessPainPoint  String?
+  requestedFunctionality   String?
+  expectedBusinessOutcome  String?
+  affectedDepartments      AffectedDepartmentOption[]
+  affectedDepartmentsOther String?
+  preferredDeliveryDate    DateTime?
+  businessDeadlineReason   String?
+
+  isReproducible           Boolean?
+  reproducibilityNotes     String?
+  technicalImpact          String?
+  technicalRisks           String?
+  technicalDependencies    String?
+  estimatedEffort          String?
+  assessedById             String?
+  assessedBy               User?                      @relation("AssessedBy", fields: [assessedById], references: [id], onDelete: SetNull)
+  assessedAt               DateTime?
+
+  priority                 RequestPriority?
+  prioritizationDecision   PrioritizationDecision?
+  prioritizedById          String?
+  prioritizedBy            User?                      @relation("PrioritizedBy", fields: [prioritizedById], references: [id], onDelete: SetNull)
+  prioritizedAt            DateTime?
+  deferralReason           String?
+
+  // Requirements Readiness (US-033)
+  finalizedSpecification   String?
+  acceptanceCriteria       String?
+  readinessDependencies    String?
+  definitionOfReadyConfirmed Boolean                  @default(false)
+  stakeholdersConsulted    String?
+  plannedById              String?
+  plannedBy                User?                      @relation("PlannedBy", fields: [plannedById], references: [id], onDelete: SetNull)
+  plannedAt                DateTime?
+
+  developmentPlanType      DevelopmentPlanType?
+  sprintName               String?
+  targetStartDate          DateTime?
+  targetCompletionDate     DateTime?
+  developmentNotes         String?
+  assignedDeveloperId      String?
+  assignedDeveloper        User?                      @relation("AssignedDeveloper", fields: [assignedDeveloperId], references: [id], onDelete: SetNull)
+  scheduledById            String?
+  scheduledBy              User?                      @relation("ScheduledBy", fields: [scheduledById], references: [id], onDelete: SetNull)
+  scheduledAt              DateTime?
+  developmentStartedAt     DateTime?
+  implementationCompleted  Boolean                    @default(false)
+  implementationNotes      String?
+  pullRequestUrl           String?
+  codeReviewCompleted      Boolean                    @default(false)
+  codeReviewNotes          String?
+  developmentCompletedAt   DateTime?
+
+  hodDecisionById          String?
+  hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)
+  hodDecisionAt            DateTime?
+  triagedById              String?
+  triagedBy                User?                      @relation("TriagedBy", fields: [triagedById], references: [id], onDelete: SetNull)
+  triagedAt                DateTime?
+  assignedTeam             String?
+  triageNotes              String?
+  decisionReasonId         String?
+  decisionReason           Reason?                    @relation(fields: [decisionReasonId], references: [id], onDelete: SetNull)
+  decisionComment          String?
+  releaseVersion           String?
+  releaseNotes             String?
+  releasedAt               DateTime?
+
+  // Timestamps
+  submittedAt              DateTime?
+  hodApprovedAt            DateTime?
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+
+  attachments              RequestAttachment[]
+  qaResults                QaTestResult[]
+
+  @@index([requesterId, status])
+  @@index([departmentId, status])
+  @@index([type, status])
+  @@index([gearModuleId])
+  @@index([assignedDeveloperId, status])
+  @@index([submittedAt])
+  @@map("requests")
+}
+
+model RequestAttachment {
+  id           String   @id @default(uuid())
+  requestId    String
+  request      Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  originalName String
+  storedName   String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime @default(now())
+
+  @@index([requestId])
+  @@map("request_attachments")
+}
+
+model QaTestResult {
+  id                         String         @id @default(uuid())
+  requestId                  String
+  request                    Request        @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  testedById                 String
+  testedBy                   User           @relation("QaTestedBy", fields: [testedById], references: [id])
+  status                     QaResultStatus
+  acceptanceCriteriaVerified Boolean        @default(false)
+  regressionTestingCompleted Boolean        @default(false)
+  notes                      String?
+  failureDetails             String?
+  createdAt                  DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("qa_test_results")
 }

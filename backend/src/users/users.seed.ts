@@ -11,72 +11,85 @@ interface SeedUserInput {
   hodForDepartments?: string[];
 }
 
+// ------------------------------------------------------------
+// MARK: Default Users
+// ------------------------------------------------------------
 const DEFAULT_USERS: SeedUserInput[] = [
   {
     name: 'System Admin',
     email: 'admin@yourparts.com',
     role: Role.ADMIN,
-    department: 'Engineering',
+    department: 'Master Data Management',
   },
   {
     name: 'Tech HOD',
     email: 'tech.hod@yourparts.com',
     role: Role.TECH_HOD,
-    department: 'Engineering',
-    hodForDepartments: ['Engineering', 'Product'],
+    department: 'Master Data Management',
+    hodForDepartments: ['Master Data Management'],
   },
   {
     name: 'Operations HOD',
     email: 'ops.hod@yourparts.com',
     role: Role.DEPARTMENT_HOD,
-    department: 'Operations',
-    hodForDepartments: ['Operations', 'Supply Chain'],
+    department: 'Operations - Fulfilment',
+    hodForDepartments: ['Operations - Fulfilment', 'Operations - Logistics'],
+  },
+  {
+    name: 'Commercial HOD',
+    email: 'commercial.hod@yourparts.com',
+    role: Role.DEPARTMENT_HOD,
+    department: 'Commercial - Sales',
+    hodForDepartments: ['Commercial - Sales', 'Commercial - Procurement'],
   },
   {
     name: 'Finance HOD',
     email: 'finance.hod@yourparts.com',
     role: Role.DEPARTMENT_HOD,
     department: 'Finance',
-    hodForDepartments: ['Finance', 'Human Resources'],
+    hodForDepartments: ['Finance'],
   },
   {
     name: 'Product Owner',
     email: 'po@yourparts.com',
     role: Role.PRODUCT_OWNER,
-    department: 'Product',
+    department: 'Master Data Management',
   },
   {
     name: 'Engineering Manager',
     email: 'em@yourparts.com',
     role: Role.ENGINEERING_MANAGER,
-    department: 'Engineering',
+    department: 'Master Data Management',
   },
   {
     name: 'Senior Developer',
     email: 'dev@yourparts.com',
     role: Role.DEVELOPER,
-    department: 'Engineering',
+    department: 'Master Data Management',
   },
   {
     name: 'QA Engineer',
     email: 'qa@yourparts.com',
     role: Role.QA_ENGINEER,
-    department: 'Engineering',
+    department: 'Master Data Management',
   },
   {
     name: 'HOD Delegate',
     email: 'delegate@yourparts.com',
     role: Role.HOD_DELEGATE,
-    department: 'Operations',
+    department: 'Operations - Fulfilment',
   },
   {
     name: 'Employee Requester',
     email: 'requester@yourparts.com',
     role: Role.REQUESTER,
-    department: 'Operations',
+    department: 'Operations - Fulfilment',
   },
 ];
 
+// ------------------------------------------------------------
+// MARK: Seed Users & Department HODs
+// ------------------------------------------------------------
 export async function seedUsersAndHods(
   prisma: PrismaClient,
   departmentIds: Record<string, string>,

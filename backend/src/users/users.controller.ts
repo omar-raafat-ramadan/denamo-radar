@@ -8,15 +8,15 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { AuthorizationGuard } from '@nestjs/authorization';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { RequirePermissions } from '../auth/decorators/permissions.decorator.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
-import { PermissionsGuard } from '../auth/guards/permissions.guard.js';
+import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { QueryUsersDto } from './dto/query-users.dto.js';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto.js';
@@ -24,9 +24,9 @@ import { UpdateUserStatusDto } from './dto/update-user-status.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
 import { UsersService } from './users.service.js';
 
-@ApiTags('Users & Roles')
+@ApiTags('Users')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, PermissionsGuard)
+@UseGuards(JwtAuthGuard, AuthorizationGuard)
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
@@ -35,7 +35,7 @@ export class UsersController {
   // MARK: List Users
   // ------------------------------------------------------------
   @Get()
-  @RequirePermissions(Permission.USERS_READ)
+  @RequirePermission(Permission.USERS_READ)
   @ApiOperation({
     summary: 'View all registered users with search & filters',
   })
@@ -45,23 +45,10 @@ export class UsersController {
   }
 
   // ------------------------------------------------------------
-  // MARK: List Roles
-  // ------------------------------------------------------------
-  @Get('roles')
-  @RequirePermissions(Permission.ROLES_READ)
-  @ApiOperation({
-    summary: 'List all roles with their responsibilities and permissions',
-  })
-  @ApiResponse({ status: 200, description: 'List of role definitions' })
-  getRoles() {
-    return this.usersService.getRoles();
-  }
-
-  // ------------------------------------------------------------
   // MARK: Get User Details
   // ------------------------------------------------------------
   @Get(':id')
-  @RequirePermissions(Permission.USERS_READ)
+  @RequirePermission(Permission.USERS_READ)
   @ApiOperation({ summary: 'View user details by ID' })
   @ApiResponse({ status: 200, description: 'User details' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -73,7 +60,7 @@ export class UsersController {
   // MARK: Update User
   // ------------------------------------------------------------
   @Patch(':id')
-  @RequirePermissions(Permission.USERS_MANAGE)
+  @RequirePermission(Permission.USERS_MANAGE)
   @ApiOperation({
     summary: 'Update user name, role, or department assignment',
   })
@@ -90,7 +77,7 @@ export class UsersController {
   // MARK: Assign Role
   // ------------------------------------------------------------
   @Patch(':id/role')
-  @RequirePermissions(Permission.ROLES_MANAGE)
+  @RequirePermission(Permission.ROLES_MANAGE)
   @ApiOperation({ summary: 'Assign a role to a user' })
   @ApiResponse({ status: 200, description: 'User role updated' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -105,7 +92,7 @@ export class UsersController {
   // MARK: Activate / Deactivate User
   // ------------------------------------------------------------
   @Patch(':id/status')
-  @RequirePermissions(Permission.USERS_MANAGE)
+  @RequirePermission(Permission.USERS_MANAGE)
   @ApiOperation({ summary: 'Activate or deactivate a user account' })
   @ApiResponse({ status: 200, description: 'User status updated' })
   @ApiResponse({ status: 404, description: 'User not found' })

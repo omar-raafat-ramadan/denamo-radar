@@ -1,0 +1,502 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma, ReasonType, RequestStatus, RequestType, Role } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service.js';
+
+// ------------------------------------------------------------
+// MARK: Select Shapes
+// ------------------------------------------------------------
+const USER_SUMMARY_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  role: true,
+} as const;
+
+export const REQUEST_LIST_SELECT = {
+  id: true,
+  trackingId: true,
+  type: true,
+  status: true,
+  title: true,
+  businessImpact: true,
+  technicalSeverity: true,
+  priority: true,
+  developmentPlanType: true,
+  sprintName: true,
+  assignedDeveloper: { select: USER_SUMMARY_SELECT },
+  gearModule: {
+    select: {
+      id: true,
+      name: true,
+      isOther: true,
+    },
+  },
+  gearModuleOther: true,
+  requester: { select: USER_SUMMARY_SELECT },
+  department: { select: { id: true, name: true } },
+  currentOwner: { select: USER_SUMMARY_SELECT },
+  _count: { select: { attachments: true } },
+  hodApprovedAt: true,
+  submittedAt: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
+export const REQUEST_DETAIL_SELECT = {
+  id: true,
+  trackingId: true,
+  type: true,
+  status: true,
+  requesterId: true,
+  departmentId: true,
+  approvingHodId: true,
+  currentOwnerId: true,
+  requester: { select: USER_SUMMARY_SELECT },
+  department: { select: { id: true, name: true, hodId: true } },
+  approvingHod: { select: USER_SUMMARY_SELECT },
+  currentOwner: { select: USER_SUMMARY_SELECT },
+  hodDecisionBy: { select: USER_SUMMARY_SELECT },
+  hodDecisionAt: true,
+  triagedBy: { select: USER_SUMMARY_SELECT },
+  triagedAt: true,
+  assignedTeam: true,
+  triageNotes: true,
+  isReproducible: true,
+  reproducibilityNotes: true,
+  technicalImpact: true,
+  technicalRisks: true,
+  technicalDependencies: true,
+  estimatedEffort: true,
+  assessedBy: { select: USER_SUMMARY_SELECT },
+  assessedAt: true,
+  priority: true,
+  prioritizationDecision: true,
+  prioritizedBy: { select: USER_SUMMARY_SELECT },
+  prioritizedAt: true,
+  deferralReason: true,
+  finalizedSpecification: true,
+  acceptanceCriteria: true,
+  readinessDependencies: true,
+  definitionOfReadyConfirmed: true,
+  stakeholdersConsulted: true,
+  plannedBy: { select: USER_SUMMARY_SELECT },
+  plannedAt: true,
+  developmentPlanType: true,
+  sprintName: true,
+  targetStartDate: true,
+  targetCompletionDate: true,
+  developmentNotes: true,
+  assignedDeveloperId: true,
+  assignedDeveloper: { select: USER_SUMMARY_SELECT },
+  scheduledBy: { select: USER_SUMMARY_SELECT },
+  scheduledAt: true,
+  developmentStartedAt: true,
+  implementationCompleted: true,
+  implementationNotes: true,
+  pullRequestUrl: true,
+  codeReviewCompleted: true,
+  codeReviewNotes: true,
+  developmentCompletedAt: true,
+  gearModuleId: true,
+  gearModule: {
+    select: {
+      id: true,
+      name: true,
+      isOther: true,
+    },
+  },
+  gearModuleOther: true,
+  title: true,
+  businessImpact: true,
+  technicalSeverity: true,
+  relatedRecordId: true,
+  additionalNotes: true,
+  affectedScreen: true,
+  stepsToReproduce: true,
+  actualResult: true,
+  expectedResult: true,
+  issueFrequency: true,
+  whoIsAffected: true,
+  deviceBrowser: true,
+  workaroundAvailable: true,
+  workaroundDescription: true,
+  currentProcessPainPoint: true,
+  requestedFunctionality: true,
+  expectedBusinessOutcome: true,
+  affectedDepartments: true,
+  affectedDepartmentsOther: true,
+  preferredDeliveryDate: true,
+  businessDeadlineReason: true,
+  decisionReason: {
+    select: {
+      id: true,
+      label: true,
+      type: true,
+    },
+  },
+  decisionComment: true,
+  releaseVersion: true,
+  releaseNotes: true,
+  releasedAt: true,
+  submittedAt: true,
+  hodApprovedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  attachments: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      originalName: true,
+      mimeType: true,
+      size: true,
+      uploadedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
+  qaResults: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      status: true,
+      acceptanceCriteriaVerified: true,
+      regressionTestingCompleted: true,
+      notes: true,
+      failureDetails: true,
+      testedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
+} as const;
+
+export const REQUEST_QA_QUEUE_SELECT = {
+  ...REQUEST_LIST_SELECT,
+  finalizedSpecification: true,
+  acceptanceCriteria: true,
+  implementationNotes: true,
+  pullRequestUrl: true,
+  affectedScreen: true,
+  stepsToReproduce: true,
+  actualResult: true,
+  expectedResult: true,
+  attachments: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      originalName: true,
+      mimeType: true,
+      size: true,
+      createdAt: true,
+    },
+  },
+  qaResults: {
+    orderBy: { createdAt: 'asc' as const },
+    select: {
+      id: true,
+      status: true,
+      acceptanceCriteriaVerified: true,
+      regressionTestingCompleted: true,
+      notes: true,
+      failureDetails: true,
+      testedBy: { select: USER_SUMMARY_SELECT },
+      createdAt: true,
+    },
+  },
+} as const;
+
+@Injectable()
+export class RequestsRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // ------------------------------------------------------------
+  // MARK: Requester & Master Data Lookups
+  // ------------------------------------------------------------
+  findRequesterContext(userId: string) {
+    return this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        departmentId: true,
+        department: {
+          select: {
+            id: true,
+            name: true,
+            hodId: true,
+            hod: { select: USER_SUMMARY_SELECT },
+          },
+        },
+      },
+    });
+  }
+
+  findGearModuleById(id: string) {
+    return this.prisma.gearModule.findUnique({
+      where: { id },
+      select: { id: true, name: true, isOther: true, isActive: true },
+    });
+  }
+
+  findHodAssignedDepartmentIds(userId: string) {
+    return this.prisma.department
+      .findMany({
+        where: { hodId: userId },
+        select: { id: true },
+      })
+      .then((depts) => depts.map((d) => d.id));
+  }
+
+  findActiveReasonByIdAndType(id: string, type: ReasonType) {
+    return this.prisma.reason.findFirst({
+      where: { id, type, isActive: true },
+      select: { id: true, label: true, type: true },
+    });
+  }
+
+  findTechReviewerEmails() {
+    return this.prisma.user
+      .findMany({
+        where: {
+          isActive: true,
+          role: { in: [Role.TECH_HOD, Role.ENGINEERING_MANAGER] },
+        },
+        select: { email: true },
+      })
+      .then((users) => users.map((u) => u.email));
+  }
+
+  findActiveDeveloperById(id: string) {
+    return this.prisma.user.findFirst({
+      where: {
+        id,
+        isActive: true,
+        role: { in: [Role.DEVELOPER, Role.ENGINEERING_MANAGER, Role.ADMIN] },
+      },
+      select: USER_SUMMARY_SELECT,
+    });
+  }
+
+  findQaEngineerEmails() {
+    return this.prisma.user
+      .findMany({
+        where: {
+          isActive: true,
+          role: Role.QA_ENGINEER,
+        },
+        select: { email: true },
+      })
+      .then((users) => users.map((u) => u.email));
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Create & Submit Request (Atomic Tracking ID)
+  // ------------------------------------------------------------
+  createDraft(data: Prisma.RequestUncheckedCreateInput) {
+    return this.prisma.request.create({
+      data,
+      select: REQUEST_DETAIL_SELECT,
+    });
+  }
+
+  async createAndSubmit(
+    type: RequestType,
+    data: Omit<Prisma.RequestUncheckedCreateInput, 'trackingId' | 'submittedAt'>,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const counter = await tx.requestCounter.upsert({
+        where: { type },
+        update: { lastNumber: { increment: 1 } },
+        create: { type, lastNumber: 1 },
+      });
+
+      const prefix = type === RequestType.DEFECT ? 'DEF' : 'FEAT';
+      const trackingId = `${prefix}-${String(counter.lastNumber).padStart(5, '0')}`;
+
+      return tx.request.create({
+        data: {
+          ...data,
+          trackingId,
+          submittedAt: new Date(),
+        },
+        select: REQUEST_DETAIL_SELECT,
+      });
+    });
+  }
+
+  async submitDraft(
+    id: string,
+    type: RequestType,
+    status: RequestStatus,
+    currentOwnerId: string | null,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const counter = await tx.requestCounter.upsert({
+        where: { type },
+        update: { lastNumber: { increment: 1 } },
+        create: { type, lastNumber: 1 },
+      });
+
+      const prefix = type === RequestType.DEFECT ? 'DEF' : 'FEAT';
+      const trackingId = `${prefix}-${String(counter.lastNumber).padStart(5, '0')}`;
+
+      return tx.request.update({
+        where: { id },
+        data: {
+          trackingId,
+          status,
+          currentOwnerId,
+          submittedAt: new Date(),
+        },
+        select: REQUEST_DETAIL_SELECT,
+      });
+    });
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Find Requests
+  // ------------------------------------------------------------
+  async findManyPaginated(
+    where: Prisma.RequestWhereInput,
+    page: number,
+    limit: number,
+  ) {
+    const skip = (page - 1) * limit;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.request.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        select: REQUEST_LIST_SELECT,
+      }),
+      this.prisma.request.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async findQaQueuePaginated(
+    where: Prisma.RequestWhereInput,
+    page: number,
+    limit: number,
+  ) {
+    const skip = (page - 1) * limit;
+    const [items, total] = await this.prisma.$transaction([
+      this.prisma.request.findMany({
+        where,
+        orderBy: { developmentCompletedAt: 'asc' },
+        skip,
+        take: limit,
+        select: REQUEST_QA_QUEUE_SELECT,
+      }),
+      this.prisma.request.count({ where }),
+    ]);
+
+    return {
+      items,
+      meta: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async recordQaResultAndUpdateRequest(
+    requestId: string,
+    qaResultData: Omit<Prisma.QaTestResultUncheckedCreateInput, 'requestId'>,
+    requestUpdateData: Prisma.RequestUncheckedUpdateInput,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.qaTestResult.create({
+        data: {
+          ...qaResultData,
+          requestId,
+        },
+      });
+
+      return tx.request.update({
+        where: { id: requestId },
+        data: requestUpdateData,
+        select: REQUEST_DETAIL_SELECT,
+      });
+    });
+  }
+
+  findById(id: string) {
+    return this.prisma.request.findUnique({
+      where: { id },
+      select: REQUEST_DETAIL_SELECT,
+    });
+  }
+
+  findRawWithAttachments(id: string) {
+    return this.prisma.request.findUnique({
+      where: { id },
+      include: {
+        gearModule: {
+          select: { id: true, name: true, isOther: true, isActive: true },
+        },
+        attachments: {
+          select: { id: true, storagePath: true },
+        },
+      },
+    });
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Update & Delete Request
+  // ------------------------------------------------------------
+  update(id: string, data: Prisma.RequestUncheckedUpdateInput) {
+    return this.prisma.request.update({
+      where: { id },
+      data,
+      select: REQUEST_DETAIL_SELECT,
+    });
+  }
+
+  delete(id: string) {
+    return this.prisma.request.delete({ where: { id } });
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Attachments
+  // ------------------------------------------------------------
+  countAttachments(requestId: string) {
+    return this.prisma.requestAttachment.count({ where: { requestId } });
+  }
+
+  addAttachment(data: Prisma.RequestAttachmentUncheckedCreateInput) {
+    return this.prisma.requestAttachment.create({
+      data,
+      select: {
+        id: true,
+        requestId: true,
+        originalName: true,
+        mimeType: true,
+        size: true,
+        uploadedBy: { select: USER_SUMMARY_SELECT },
+        createdAt: true,
+      },
+    });
+  }
+
+  findAttachmentById(requestId: string, attachmentId: string) {
+    return this.prisma.requestAttachment.findFirst({
+      where: { id: attachmentId, requestId },
+    });
+  }
+
+  deleteAttachment(attachmentId: string) {
+    return this.prisma.requestAttachment.delete({ where: { id: attachmentId } });
+  }
+}
