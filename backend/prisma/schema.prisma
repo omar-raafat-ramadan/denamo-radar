@@ -49,6 +49,7 @@ model User {
   approvingRequests  Request[]           @relation("ApprovingHod")
   ownedRequests      Request[]           @relation("CurrentOwner")
   hodDecisions       Request[]           @relation("HodDecisionBy")
+  triagedRequests    Request[]           @relation("TriagedBy")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -166,6 +167,7 @@ enum RequestStatus {
   DRAFT
   PENDING_HOD_APPROVAL
   PENDING_TECH_REVIEW
+  UNDER_ASSESSMENT
   HOD_REJECTED
   PENDING_PRODUCT_TRIAGE
   FEATURE_DECLINED
@@ -232,10 +234,14 @@ model Request {
   preferredDeliveryDate    DateTime?
   businessDeadlineReason   String?
 
-  // Decision / Release metadata (US-022, US-024, US-025)
   hodDecisionById          String?
   hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)
   hodDecisionAt            DateTime?
+  triagedById              String?
+  triagedBy                User?                      @relation("TriagedBy", fields: [triagedById], references: [id], onDelete: SetNull)
+  triagedAt                DateTime?
+  assignedTeam             String?
+  triageNotes              String?
   decisionReasonId         String?
   decisionReason           Reason?                    @relation(fields: [decisionReasonId], references: [id], onDelete: SetNull)
   decisionComment          String?

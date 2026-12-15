@@ -14,8 +14,10 @@ import { Permission } from '../auth/permissions/permissions.constants.js';
 import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { MailService } from '../mail/mail.service.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
+import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
   EDITABLE_STATUSES,
@@ -209,6 +211,32 @@ export class RequestsService {
       route.status,
       route.currentOwnerId,
     );
+
+    // US-027: Critical defects bypass HOD approval and notify Technology + Department HOD
+    if (
+      submitted.type === RequestType.DEFECT &&
+      submitted.status === RequestStatus.PENDING_TECH_REVIEW
+    ) {
+      const techEmails = await this.requestsRepository.findTechReviewerEmails();
+      const tracking = submitted.trackingId ?? submitted.id;
+      const notifications: Promise<void>[] = [
+        this.mailService.sendNotificationEmail(
+          techEmails,
+          `[CRITICAL DEFECT] ${tracking} routed directly to Technology`,
+          `Critical defect "${submitted.title ?? tracking}" (${tracking}) from ${submitted.department.name} bypassed HOD approval and requires immediate Technology review.`,
+        ),
+      ];
+      if (submitted.approvingHod?.email) {
+        notifications.push(
+          this.mailService.sendNotificationEmail(
+            submitted.approvingHod.email,
+            `[CRITICAL DEFECT] ${tracking} expedited to Technology`,
+            `Critical defect "${submitted.title ?? tracking}" (${tracking}) submitted in ${submitted.department.name} was expedited directly to Technology review.`,
+          ),
+        );
+      }
+      await Promise.allSettled(notifications);
+    }
 
     return {
       message: this.i18n.t('messages.requestSubmitted'),
@@ -632,6 +660,175 @@ export class RequestsService {
 
     return {
       message: this.i18n.t('messages.requestHodRejected'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Technology Intake Queue (US-026)
+  // ------------------------------------------------------------
+  async findIntakeQueue(query: QueryRequestsDto) {
+    const scopeWhere: Prisma.RequestWhereInput = {
+      status: RequestStatus.PENDING_TECH_REVIEW,
+    };
+
+    const where = this.buildFilterWhere(query, scopeWhere);
+    const result = await this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        isExpeditedCriticalDefect:
+          item.type === RequestType.DEFECT &&
+          item.businessImpact === 'CRITICAL' &&
+          item.hodApprovedAt === null,
+      })),
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Review & Triage Request (US-028)
+  // ------------------------------------------------------------
+  async triage(
+    id: string,
+    user: AuthenticatedUser,
+    dto: TriageRequestDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.PENDING_TECH_REVIEW) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotPendingTechReview'),
+      );
+    }
+
+    if (dto.gearModuleId) {
+      const gearModule = await this.requestsRepository.findGearModuleById(
+        dto.gearModuleId,
+      );
+      if (!gearModule || !gearModule.isActive) {
+        throw new BadRequestException(this.i18n.t('errors.gearModuleInactive'));
+      }
+      if (
+        gearModule.isOther &&
+        !(dto.gearModuleOther?.trim() || request.gearModuleOther?.trim())
+      ) {
+        throw new BadRequestException(
+          this.i18n.t('errors.gearModuleOtherRequired'),
+        );
+      }
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.UNDER_ASSESSMENT,
+      triagedById: user.id,
+      triagedAt: new Date(),
+      ...(dto.gearModuleId !== undefined
+        ? { gearModuleId: dto.gearModuleId }
+        : {}),
+      ...(dto.gearModuleOther !== undefined
+        ? { gearModuleOther: dto.gearModuleOther.trim() }
+        : {}),
+      ...(dto.technicalSeverity !== undefined
+        ? { technicalSeverity: dto.technicalSeverity }
+        : {}),
+      ...(dto.assignedTeam !== undefined
+        ? { assignedTeam: dto.assignedTeam.trim() }
+        : {}),
+      ...(dto.triageNotes !== undefined
+        ? { triageNotes: dto.triageNotes.trim() }
+        : {}),
+    });
+
+    return {
+      message: this.i18n.t('messages.requestTriaged'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Decline Request During Triage (US-029)
+  // ------------------------------------------------------------
+  async decline(
+    id: string,
+    user: AuthenticatedUser,
+    dto: DeclineRequestDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (
+      request.status !== RequestStatus.PENDING_TECH_REVIEW &&
+      request.status !== RequestStatus.UNDER_ASSESSMENT
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotPendingTechReview'),
+      );
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+
+    const isFeature = request.type === RequestType.FEATURE;
+    const requiredPermission = isFeature
+      ? Permission.REQUESTS_TRIAGE_PRODUCT
+      : Permission.REQUESTS_TEST;
+
+    if (!permissions.includes(requiredPermission)) {
+      throw new ForbiddenException(
+        this.i18n.t('errors.requestDeclineForbidden'),
+      );
+    }
+
+    const expectedReasonType = isFeature
+      ? ReasonType.FEATURE_DECLINE
+      : ReasonType.DEFECT_DECLINE;
+
+    const reason = await this.requestsRepository.findActiveReasonByIdAndType(
+      dto.reasonId,
+      expectedReasonType,
+    );
+    if (!reason) {
+      throw new BadRequestException(this.i18n.t('errors.invalidDeclineReason'));
+    }
+
+    const nextStatus = isFeature
+      ? RequestStatus.FEATURE_DECLINED
+      : RequestStatus.DEFECT_DECLINED;
+    const comment = dto.comment?.trim() ?? null;
+
+    const updated = await this.requestsRepository.update(id, {
+      status: nextStatus,
+      decisionReasonId: reason.id,
+      decisionComment: comment,
+      triagedById: user.id,
+      triagedAt: new Date(),
+      currentOwnerId: request.requesterId,
+    });
+
+    const tracking = updated.trackingId ?? updated.id;
+    const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.mailService
+      .sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} declined`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) was declined during triage. Reason: ${reasonText}`,
+      )
+      .catch(() => undefined);
+
+    return {
+      message: this.i18n.t('messages.requestDeclined'),
       request: updated,
     };
   }

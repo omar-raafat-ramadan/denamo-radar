@@ -214,7 +214,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     expect(result.request.trackingId).toBe('DEF-00001');
   });
 
-  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW', async () => {
+  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW and notifies Tech + HOD', async () => {
     repository.findRawWithAttachments.mockResolvedValue({
       ...completeDefectDraft,
       businessImpact: BusinessImpact.CRITICAL,
@@ -222,7 +222,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     repository.submitDraft.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00002',
+      title: 'VAT miscalculation',
+      type: RequestType.DEFECT,
       status: RequestStatus.PENDING_TECH_REVIEW,
+      department: { id: 'dept-1', name: 'Finance' },
+      approvingHod: { id: 'hod-1', email: 'hod@yourparts.com' },
     });
 
     await service.submit('req-1', requesterUser);
@@ -233,6 +237,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       RequestStatus.PENDING_TECH_REVIEW,
       null,
     );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
   });
 
   // ------------------------------------------------------------
@@ -570,5 +575,134 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     await expect(
       service.hodReject('req-1', hodUser, { reasonId: 'bad-reason' }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: US-026, US-028, US-029 — Product Triage & Decline
+  // ------------------------------------------------------------
+  it('lists Pending Tech Review requests in intake queue and flags expedited critical defects', async () => {
+    repository.findManyPaginated.mockResolvedValue({
+      items: [
+        {
+          id: 'req-crit',
+          type: RequestType.DEFECT,
+          businessImpact: BusinessImpact.CRITICAL,
+          status: RequestStatus.PENDING_TECH_REVIEW,
+          hodApprovedAt: null,
+        },
+        {
+          id: 'req-hod',
+          type: RequestType.FEATURE,
+          businessImpact: BusinessImpact.CRITICAL,
+          status: RequestStatus.PENDING_TECH_REVIEW,
+          hodApprovedAt: new Date(),
+        },
+      ],
+      meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
+    });
+
+    const queue = await service.findIntakeQueue({});
+
+    expect(queue.items[0].isExpeditedCriticalDefect).toBe(true);
+    expect(queue.items[1].isExpeditedCriticalDefect).toBe(false);
+  });
+
+  it('triages a Pending Tech Review request and moves it to UNDER_ASSESSMENT', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-po',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_TECH_REVIEW,
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.UNDER_ASSESSMENT,
+      assignedTeam: 'Backend Engineering',
+    });
+
+    const result = await service.triage('req-1', poUser, {
+      gearModuleId: 'mod-1',
+      assignedTeam: 'Backend Engineering',
+      triageNotes: 'Validated completeness',
+    });
+
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        status: RequestStatus.UNDER_ASSESSMENT,
+        triagedById: 'po-1',
+        assignedTeam: 'Backend Engineering',
+      }),
+    );
+    expect(result.request.status).toBe(RequestStatus.UNDER_ASSESSMENT);
+  });
+
+  it('allows Product Owner to decline a FEATURE request with FEATURE_DECLINE reason and notifies requester', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-po',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_TRIAGE_PRODUCT,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      type: RequestType.FEATURE,
+      trackingId: 'FEAT-00001',
+      status: RequestStatus.PENDING_TECH_REVIEW,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+    });
+    repository.findActiveReasonByIdAndType.mockResolvedValue({
+      id: 'reason-feat',
+      label: 'Out of product roadmap scope',
+      type: 'FEATURE_DECLINE',
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'FEAT-00001',
+      title: 'Feature',
+      status: RequestStatus.FEATURE_DECLINED,
+    });
+
+    const result = await service.decline('req-1', poUser, {
+      reasonId: 'reason-feat',
+      comment: 'Not planned for 2026',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.FEATURE_DECLINED);
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('prevents Product Owner from declining a DEFECT request (QA permission required)', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-po',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_TRIAGE_PRODUCT,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      type: RequestType.DEFECT,
+      status: RequestStatus.PENDING_TECH_REVIEW,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+    });
+
+    await expect(
+      service.decline('req-1', poUser, { reasonId: 'reason-def' }),
+    ).rejects.toThrow(ForbiddenException);
   });
 });

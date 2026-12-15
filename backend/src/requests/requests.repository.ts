@@ -32,6 +32,7 @@ export const REQUEST_LIST_SELECT = {
   department: { select: { id: true, name: true } },
   currentOwner: { select: USER_SUMMARY_SELECT },
   _count: { select: { attachments: true } },
+  hodApprovedAt: true,
   submittedAt: true,
   createdAt: true,
   updatedAt: true,
@@ -52,6 +53,10 @@ export const REQUEST_DETAIL_SELECT = {
   currentOwner: { select: USER_SUMMARY_SELECT },
   hodDecisionBy: { select: USER_SUMMARY_SELECT },
   hodDecisionAt: true,
+  triagedBy: { select: USER_SUMMARY_SELECT },
+  triagedAt: true,
+  assignedTeam: true,
+  triageNotes: true,
   gearModuleId: true,
   gearModule: {
     select: {
