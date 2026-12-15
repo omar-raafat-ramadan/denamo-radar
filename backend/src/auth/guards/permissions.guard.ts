@@ -5,7 +5,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { I18nContext, I18nService } from 'nestjs-i18n';
+import { I18nService } from 'nestjs-i18n';
 import { AuthenticatedUser } from '../decorators/current-user.decorator.js';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator.js';
 import {
@@ -26,9 +26,7 @@ export class PermissionsGuard implements CanActivate {
       [context.getHandler(), context.getClass()],
     );
 
-    if (!requiredPermissions || requiredPermissions.length === 0) {
-      return true;
-    }
+    if (!requiredPermissions || requiredPermissions.length === 0) return true;
 
     const request = context
       .switchToHttp()
@@ -36,9 +34,7 @@ export class PermissionsGuard implements CanActivate {
 
     if (!request.user) {
       throw new ForbiddenException(
-        this.i18n.t('errors.insufficientPermissions', {
-          lang: I18nContext.current()?.lang,
-        }),
+        this.i18n.t('errors.insufficientPermissions'),
       );
     }
 
@@ -49,9 +45,7 @@ export class PermissionsGuard implements CanActivate {
 
     if (!hasAll) {
       throw new ForbiddenException(
-        this.i18n.t('errors.insufficientPermissions', {
-          lang: I18nContext.current()?.lang,
-        }),
+        this.i18n.t('errors.insufficientPermissions'),
       );
     }
 

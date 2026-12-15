@@ -7,9 +7,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { Role } from '@prisma/client';
 import { Request } from 'express';
-import { I18nContext, I18nService } from 'nestjs-i18n';
-import { ROLES_KEY } from '../decorators/roles.decorator.js';
+import { I18nService } from 'nestjs-i18n';
 import { AuthenticatedUser } from '../decorators/current-user.decorator.js';
+import { ROLES_KEY } from '../decorators/roles.decorator.js';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -24,9 +24,7 @@ export class RolesGuard implements CanActivate {
       context.getClass(),
     ]);
 
-    if (!requiredRoles || requiredRoles.length === 0) {
-      return true;
-    }
+    if (!requiredRoles || requiredRoles.length === 0) return true;
 
     const request = context
       .switchToHttp()
@@ -34,9 +32,7 @@ export class RolesGuard implements CanActivate {
 
     if (!request.user || !requiredRoles.includes(request.user.role)) {
       throw new ForbiddenException(
-        this.i18n.t('errors.insufficientPermissions', {
-          lang: I18nContext.current()?.lang,
-        }),
+        this.i18n.t('errors.insufficientPermissions'),
       );
     }
 

@@ -1,5 +1,5 @@
 import { PrismaClient, Role } from '@prisma/client';
-import { hashPassword } from '../auth/utils/password.util.js';
+import { PasswordService } from '../auth/services/password.service.js';
 
 export const SEED_DEFAULT_PASSWORD = 'Password@123';
 
@@ -81,7 +81,8 @@ export async function seedUsersAndHods(
   prisma: PrismaClient,
   departmentIds: Record<string, string>,
 ): Promise<void> {
-  const passwordHash = await hashPassword(SEED_DEFAULT_PASSWORD);
+  const passwordService = new PasswordService();
+  const passwordHash = await passwordService.hash(SEED_DEFAULT_PASSWORD);
   const now = new Date();
 
   for (const item of DEFAULT_USERS) {

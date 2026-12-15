@@ -4,41 +4,37 @@ import { DepartmentsService } from './departments.service.js';
 
 describe('DepartmentsService (US-009)', () => {
   let service: DepartmentsService;
-  let prisma: {
-    department: {
-      findMany: ReturnType<typeof vi.fn>;
-      findUnique: ReturnType<typeof vi.fn>;
-      create: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    user: {
-      findUnique: ReturnType<typeof vi.fn>;
-    };
+  let departmentsRepository: {
+    findAll: ReturnType<typeof vi.fn>;
+    findByName: ReturnType<typeof vi.fn>;
+    findById: ReturnType<typeof vi.fn>;
+    findUserById: ReturnType<typeof vi.fn>;
+    create: ReturnType<typeof vi.fn>;
+    updateHod: ReturnType<typeof vi.fn>;
+    findByHod: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
-    prisma = {
-      department: {
-        findMany: vi.fn(),
-        findUnique: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-      },
-      user: {
-        findUnique: vi.fn(),
-      },
+    departmentsRepository = {
+      findAll: vi.fn(),
+      findByName: vi.fn(),
+      findById: vi.fn(),
+      findUserById: vi.fn(),
+      create: vi.fn(),
+      updateHod: vi.fn(),
+      findByHod: vi.fn(),
     };
 
     service = new DepartmentsService(
-      prisma as never,
+      departmentsRepository as never,
       { t: vi.fn((key: string) => key) } as never,
     );
   });
 
   it('assigns an existing user as HOD for a department', async () => {
-    prisma.department.findUnique.mockResolvedValue({ id: 'dept-1' });
-    prisma.user.findUnique.mockResolvedValue({ id: 'hod-1' });
-    prisma.department.update.mockResolvedValue({
+    departmentsRepository.findById.mockResolvedValue({ id: 'dept-1' });
+    departmentsRepository.findUserById.mockResolvedValue({ id: 'hod-1' });
+    departmentsRepository.updateHod.mockResolvedValue({
       id: 'dept-1',
       name: 'Operations',
       hodId: 'hod-1',
@@ -50,8 +46,8 @@ describe('DepartmentsService (US-009)', () => {
   });
 
   it('rejects assigning a non-existent user as HOD', async () => {
-    prisma.department.findUnique.mockResolvedValue({ id: 'dept-1' });
-    prisma.user.findUnique.mockResolvedValue(null);
+    departmentsRepository.findById.mockResolvedValue({ id: 'dept-1' });
+    departmentsRepository.findUserById.mockResolvedValue(null);
 
     await expect(
       service.assignHod('dept-1', { hodId: 'missing-user' }),
@@ -59,7 +55,7 @@ describe('DepartmentsService (US-009)', () => {
   });
 
   it('throws NotFoundException when department does not exist', async () => {
-    prisma.department.findUnique.mockResolvedValue(null);
+    departmentsRepository.findById.mockResolvedValue(null);
 
     await expect(
       service.assignHod('missing-dept', { hodId: 'hod-1' }),
@@ -67,8 +63,8 @@ describe('DepartmentsService (US-009)', () => {
   });
 
   it('lists all departments managed by a specific HOD', async () => {
-    prisma.user.findUnique.mockResolvedValue({ id: 'hod-1' });
-    prisma.department.findMany.mockResolvedValue([
+    departmentsRepository.findUserById.mockResolvedValue({ id: 'hod-1' });
+    departmentsRepository.findByHod.mockResolvedValue([
       { id: 'dept-1', name: 'Operations', hodId: 'hod-1' },
       { id: 'dept-2', name: 'Supply Chain', hodId: 'hod-1' },
     ]);
