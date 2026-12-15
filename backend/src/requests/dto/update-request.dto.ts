@@ -58,7 +58,7 @@ export class UpdateRequestDto {
   additionalNotes?: string | null;
 
   // ------------------------------------------------------------
-  // MARK: Defect-Specific Fields (US-016)
+  // MARK: Defect-Specific Fields
   // ------------------------------------------------------------
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()
@@ -123,7 +123,7 @@ export class UpdateRequestDto {
   workaroundDescription?: string | null;
 
   // ------------------------------------------------------------
-  // MARK: Feature-Specific Fields (US-017)
+  // MARK: Feature-Specific Fields
   // ------------------------------------------------------------
   @ApiPropertyOptional({ nullable: true })
   @IsOptional()

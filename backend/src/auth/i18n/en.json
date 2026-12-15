@@ -50,7 +50,16 @@
     "invalidHodRejectionReason": "Selected rejection reason is invalid or inactive",
     "requestNotPendingTechReview": "This request is not pending Technology review",
     "requestDeclineForbidden": "You do not have permission to decline this type of request",
-    "invalidDeclineReason": "Selected decline reason is invalid or does not match the request type"
+    "invalidDeclineReason": "Selected decline reason is invalid or does not match the request type",
+    "requestNotUnderAssessment": "This request is not ready for technical assessment",
+    "reproducibilityRequiredForDefect": "Reproducibility must be recorded when assessing a defect",
+    "requestNotAssessed": "This request must be technically assessed before prioritization",
+    "prioritizationForbidden": "Only Head of Technology or Product Owner can prioritize requests",
+    "priorityRequiredOnApprove": "Implementation priority is required when approving a request",
+    "deferralReasonRequired": "A reason is required when deferring a request",
+    "declineReasonRequired": "A decline reason ID is required when declining a request",
+    "requestNotApprovedForPlanning": "This request must be approved for planning before finalizing requirements",
+    "definitionOfReadyRequired": "Definition of Ready must be confirmed before moving the request to Planned"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -73,6 +82,10 @@
     "requestHodApproved": "Request approved and routed to Technology review",
     "requestHodRejected": "Request rejected by HOD",
     "requestTriaged": "Request triaged and moved to Under Assessment",
-    "requestDeclined": "Request declined during triage"
+    "requestDeclined": "Request declined during triage",
+    "requestAssessed": "Technical assessment saved successfully",
+    "requestPrioritizedApproved": "Request prioritized and approved for planning",
+    "requestDeferred": "Request deferred successfully",
+    "requestPlanned": "Requirements finalized and request moved to Planned"
   }
 }

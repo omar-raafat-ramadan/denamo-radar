@@ -95,7 +95,7 @@ export class CreateRequestDto {
   additionalNotes?: string;
 
   // ------------------------------------------------------------
-  // MARK: Defect-Specific Fields (US-016)
+  // MARK: Defect-Specific Fields
   // ------------------------------------------------------------
   @ApiPropertyOptional({ example: 'Orders > Invoice Details' })
   @IsOptional()
@@ -153,7 +153,7 @@ export class CreateRequestDto {
   workaroundDescription?: string;
 
   // ------------------------------------------------------------
-  // MARK: Feature-Specific Fields (US-017)
+  // MARK: Feature-Specific Fields
   // ------------------------------------------------------------
   @ApiPropertyOptional({
     example: 'Sales reps manually export CSVs to check customer credit limits',

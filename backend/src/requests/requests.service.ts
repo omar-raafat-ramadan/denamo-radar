@@ -7,7 +7,13 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { Prisma, ReasonType, RequestStatus, RequestType } from '@prisma/client';
+import {
+  PrioritizationDecision,
+  Prisma,
+  ReasonType,
+  RequestStatus,
+  RequestType,
+} from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
 import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
@@ -16,7 +22,10 @@ import { MailService } from '../mail/mail.service.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
+import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
+import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
 import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
@@ -43,7 +52,7 @@ export class RequestsService {
   ) {}
 
   // ------------------------------------------------------------
-  // MARK: Form Context (US-015 Auto-Population)
+  // MARK: Form Context
   // ------------------------------------------------------------
   async getFormContext(user: AuthenticatedUser) {
     const context = await this.requestsRepository.findRequesterContext(user.id);
@@ -66,7 +75,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Create Request / Draft (US-015, US-016, US-017, US-018)
+  // MARK: Create Request / Draft
   // ------------------------------------------------------------
   async create(user: AuthenticatedUser, dto: CreateRequestDto) {
     const context = await this.requestsRepository.findRequesterContext(user.id);
@@ -174,7 +183,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Submit Draft (US-015, US-016, US-017, US-018)
+  // MARK: Submit Draft
   // ------------------------------------------------------------
   async submit(id: string, user: AuthenticatedUser) {
     const existing = await this.requestsRepository.findRawWithAttachments(id);
@@ -245,7 +254,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Edit Request (US-019)
+  // MARK: Edit Request
   // ------------------------------------------------------------
   async update(id: string, user: AuthenticatedUser, dto: UpdateRequestDto) {
     const existing = await this.requestsRepository.findRawWithAttachments(id);
@@ -450,7 +459,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Delete Draft (US-018)
+  // MARK: Delete Draft
   // ------------------------------------------------------------
   async deleteDraft(id: string, user: AuthenticatedUser) {
     const existing = await this.requestsRepository.findRawWithAttachments(id);
@@ -479,7 +488,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: View My Requests (US-021)
+  // MARK: View My Requests
   // ------------------------------------------------------------
   async findMine(user: AuthenticatedUser, query: QueryRequestsDto) {
     const where = this.buildFilterWhere(query, { requesterId: user.id });
@@ -528,7 +537,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: View Department Requests (US-023)
+  // MARK: View Department Requests
   // ------------------------------------------------------------
   async findDepartmentRequests(
     user: AuthenticatedUser,
@@ -559,7 +568,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: HOD Approve Request (US-024)
+  // MARK: HOD Approve Request
   // ------------------------------------------------------------
   async hodApprove(id: string, user: AuthenticatedUser) {
     const request = await this.requestsRepository.findById(id);
@@ -607,7 +616,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: HOD Reject Request (US-025)
+  // MARK: HOD Reject Request
   // ------------------------------------------------------------
   async hodReject(
     id: string,
@@ -665,7 +674,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Technology Intake Queue (US-026)
+  // MARK: Technology Intake Queue
   // ------------------------------------------------------------
   async findIntakeQueue(query: QueryRequestsDto) {
     const scopeWhere: Prisma.RequestWhereInput = {
@@ -692,7 +701,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Review & Triage Request (US-028)
+  // MARK: Review & Triage Request
   // ------------------------------------------------------------
   async triage(
     id: string,
@@ -755,7 +764,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Decline Request During Triage (US-029)
+  // MARK: Decline Request During Triage
   // ------------------------------------------------------------
   async decline(
     id: string,
@@ -834,7 +843,244 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: View Request Details (US-022)
+  // MARK: Technical Assessment
+  // ------------------------------------------------------------
+  async assess(
+    id: string,
+    user: AuthenticatedUser,
+    dto: TechnicalAssessmentDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (
+      request.status !== RequestStatus.UNDER_ASSESSMENT &&
+      request.status !== RequestStatus.PENDING_TECH_REVIEW
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotUnderAssessment'),
+      );
+    }
+
+    if (
+      request.type === RequestType.DEFECT &&
+      dto.isReproducible === undefined
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('errors.reproducibilityRequiredForDefect'),
+      );
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.ASSESSED,
+      isReproducible: dto.isReproducible ?? null,
+      reproducibilityNotes: dto.reproducibilityNotes?.trim() ?? null,
+      technicalImpact: dto.technicalImpact.trim(),
+      technicalRisks: dto.technicalRisks?.trim() ?? null,
+      technicalDependencies: dto.technicalDependencies?.trim() ?? null,
+      estimatedEffort: dto.estimatedEffort.trim(),
+      technicalSeverity: dto.technicalSeverity,
+      assessedById: user.id,
+      assessedAt: new Date(),
+    });
+
+    return {
+      message: this.i18n.t('messages.requestAssessed'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Prioritization & Defer/Decline
+  // ------------------------------------------------------------
+  async prioritize(
+    id: string,
+    user: AuthenticatedUser,
+    dto: PrioritizeRequestDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (
+      request.status !== RequestStatus.ASSESSED &&
+      request.status !== RequestStatus.DEFERRED
+    ) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotAssessed'));
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    const canPrioritize =
+      permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT);
+
+    if (!canPrioritize) {
+      throw new ForbiddenException(
+        this.i18n.t('errors.prioritizationForbidden'),
+      );
+    }
+
+    const now = new Date();
+    const comment = dto.comment?.trim() ?? null;
+    const tracking = request.trackingId ?? request.id;
+
+    if (dto.decision === PrioritizationDecision.APPROVE) {
+      if (!dto.priority) {
+        throw new BadRequestException(
+          this.i18n.t('errors.priorityRequiredOnApprove'),
+        );
+      }
+
+      const updated = await this.requestsRepository.update(id, {
+        status: RequestStatus.APPROVED_FOR_PLANNING,
+        priority: dto.priority,
+        prioritizationDecision: PrioritizationDecision.APPROVE,
+        prioritizedById: user.id,
+        prioritizedAt: now,
+        decisionComment: comment,
+        deferralReason: null,
+      });
+
+      return {
+        message: this.i18n.t('messages.requestPrioritizedApproved'),
+        request: updated,
+      };
+    }
+
+    if (dto.decision === PrioritizationDecision.DEFER) {
+      if (!dto.deferralReason?.trim()) {
+        throw new BadRequestException(
+          this.i18n.t('errors.deferralReasonRequired'),
+        );
+      }
+
+      const deferralReason = dto.deferralReason.trim();
+      const updated = await this.requestsRepository.update(id, {
+        status: RequestStatus.DEFERRED,
+        ...(dto.priority ? { priority: dto.priority } : {}),
+        prioritizationDecision: PrioritizationDecision.DEFER,
+        prioritizedById: user.id,
+        prioritizedAt: now,
+        deferralReason,
+        decisionComment: comment,
+        currentOwnerId: request.requesterId,
+      });
+
+      const reasonText = comment
+        ? `${deferralReason} — ${comment}`
+        : deferralReason;
+      await this.mailService
+        .sendNotificationEmail(
+          request.requester.email,
+          `Request ${tracking} deferred`,
+          `Your request "${updated.title ?? tracking}" (${tracking}) has been deferred. Reason: ${reasonText}`,
+        )
+        .catch(() => undefined);
+
+      return {
+        message: this.i18n.t('messages.requestDeferred'),
+        request: updated,
+      };
+    }
+
+    // PrioritizationDecision.DECLINE
+    if (!dto.reasonId) {
+      throw new BadRequestException(
+        this.i18n.t('errors.declineReasonRequired'),
+      );
+    }
+
+    const isFeature = request.type === RequestType.FEATURE;
+    const expectedReasonType = isFeature
+      ? ReasonType.FEATURE_DECLINE
+      : ReasonType.DEFECT_DECLINE;
+
+    const reason = await this.requestsRepository.findActiveReasonByIdAndType(
+      dto.reasonId,
+      expectedReasonType,
+    );
+    if (!reason) {
+      throw new BadRequestException(this.i18n.t('errors.invalidDeclineReason'));
+    }
+
+    const nextStatus = isFeature
+      ? RequestStatus.FEATURE_DECLINED
+      : RequestStatus.DEFECT_DECLINED;
+
+    const updated = await this.requestsRepository.update(id, {
+      status: nextStatus,
+      prioritizationDecision: PrioritizationDecision.DECLINE,
+      prioritizedById: user.id,
+      prioritizedAt: now,
+      decisionReasonId: reason.id,
+      decisionComment: comment,
+      currentOwnerId: request.requesterId,
+    });
+
+    const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.mailService
+      .sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} declined`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) has been declined. Reason: ${reasonText}`,
+      )
+      .catch(() => undefined);
+
+    return {
+      message: this.i18n.t('messages.requestDeclined'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Requirements Readiness & Planning
+  // ------------------------------------------------------------
+  async finalizeRequirements(
+    id: string,
+    user: AuthenticatedUser,
+    dto: RequirementsReadinessDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.APPROVED_FOR_PLANNING) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotApprovedForPlanning'),
+      );
+    }
+
+    if (!dto.definitionOfReadyConfirmed) {
+      throw new BadRequestException(
+        this.i18n.t('errors.definitionOfReadyRequired'),
+      );
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.PLANNED,
+      finalizedSpecification: dto.finalizedSpecification.trim(),
+      acceptanceCriteria: dto.acceptanceCriteria.trim(),
+      readinessDependencies: dto.readinessDependencies?.trim() ?? null,
+      definitionOfReadyConfirmed: true,
+      stakeholdersConsulted: dto.stakeholdersConsulted?.trim() ?? null,
+      plannedById: user.id,
+      plannedAt: new Date(),
+    });
+
+    return {
+      message: this.i18n.t('messages.requestPlanned'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Request Details
   // ------------------------------------------------------------
   async findOne(id: string, user: AuthenticatedUser) {
     const request = await this.requestsRepository.findById(id);
@@ -875,7 +1121,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Upload Attachment (US-020)
+  // MARK: Upload Attachment
   // ------------------------------------------------------------
   async uploadAttachment(
     requestId: string,
@@ -924,7 +1170,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Download Attachment (US-020)
+  // MARK: Download Attachment
   // ------------------------------------------------------------
   async getAttachmentForDownload(
     requestId: string,
@@ -955,7 +1201,7 @@ export class RequestsService {
   }
 
   // ------------------------------------------------------------
-  // MARK: Delete Attachment (US-020)
+  // MARK: Delete Attachment
   // ------------------------------------------------------------
   async deleteAttachment(
     requestId: string,

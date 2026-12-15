@@ -13,7 +13,7 @@ import {
 
 export class QueryRequestsDto {
   // ------------------------------------------------------------
-  // MARK: Filters (US-021)
+  // MARK: Filters
   // ------------------------------------------------------------
   @ApiPropertyOptional({ enum: RequestStatus })
   @IsOptional()
