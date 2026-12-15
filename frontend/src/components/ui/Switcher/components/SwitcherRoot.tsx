@@ -78,7 +78,7 @@ export default function SwitcherRoot({
             {...props}
         >
             {/*SwitcherThumb (icon)*/}
-            <SwitcherThumb size={switcherSize} {...props} />
+            <SwitcherThumb size={switcherSize} />
         </SwitchPrimitive.Root>
     );
 }

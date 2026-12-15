@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react';
 
-import { ClipboardCheck, ClipboardList, Loader2Icon, LogOut, Radar } from 'lucide-react';
+import { Building2, ClipboardCheck, ClipboardList, Loader2Icon, LogOut, MessageSquareX, Radar, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -22,8 +22,10 @@ import {
 } from '@/components/ui/Sidebar';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { departmentsRoutes } from '@/features/departments/routes/departmentsRoutes';
 import { developersRole } from '@/features/developers/constants/developersRole';
 import { productManagerRole } from '@/features/product_manager/constants/productManagerRole';
+import { reasonsRoutes } from '@/features/rejection_reasons/routes/reasonsRoutes';
 import { qaRole } from '@/features/qa/constants/qaRole';
 import { releaseRole } from '@/features/release/constants/releaseRole';
 import { currentUser } from '@/features/requests/constants/mockRequests';
@@ -31,6 +33,7 @@ import { getWorkflowQueue } from '@/features/requests/functions/getWorkflowQueue
 import useFetchWorkflowRequests from '@/features/requests/hooks/useFetchWorkflowRequests';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
 import type { WorkflowRole } from '@/features/requests/types/WorkflowRole';
+import { usersRoutes } from '@/features/users/routes/usersRoutes';
 import useLogout from '@/modules/auth/hooks/useLogout';
 
 type NavItem = {
@@ -53,6 +56,12 @@ const mainNav: NavItem[] = [
         icon: ClipboardCheck,
         hodOnly: true,
     },
+];
+
+const masterDataNav: NavItem[] = [
+    { title: 'Departments', href: departmentsRoutes.pages.list(), icon: Building2 },
+    { title: 'Rejection Reasons', href: reasonsRoutes.pages.list(), icon: MessageSquareX },
+    { title: 'Users', href: usersRoutes.pages.list(), icon: Users },
 ];
 
 const workflowNav: WorkflowRole[] = [productManagerRole, developersRole, qaRole, releaseRole];
@@ -128,6 +137,28 @@ export default function AppSidebar(): JSX.Element {
                         })}
                     </SidebarMenu>
                 </SidebarGroup>
+
+                {currentUser.isAdmin && (
+                    <SidebarGroup>
+                        <SidebarGroupLabel>Master Data</SidebarGroupLabel>
+                        <SidebarMenu>
+                            {masterDataNav.map((item) => {
+                                const Icon = item.icon;
+                                const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                                return (
+                                    <SidebarMenuItem key={item.href}>
+                                        <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+                                            <Link href={item.href} className={cn(isActive && 'font-medium')}>
+                                                <Icon />
+                                                <span>{item.title}</span>
+                                            </Link>
+                                        </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                );
+                            })}
+                        </SidebarMenu>
+                    </SidebarGroup>
+                )}
             </SidebarContent>
 
             <SidebarFooter className="border-t border-sidebar-border/80 p-3">

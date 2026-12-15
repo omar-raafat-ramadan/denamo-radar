@@ -2,8 +2,9 @@ import { CircleCheck, CircleX, FlaskConical, ShieldCheck, UserCheck } from 'luci
 
 import { asStrings, is, join, labelOf, text } from '@/features/requests/functions/workflowStageHelpers';
 import type { WorkflowContext, WorkflowStage } from '@/features/requests/types/WorkflowStage';
+import { getReasonOptions } from '@/features/rejection_reasons/functions/mockReasonStore';
 
-import { fallbackAcceptanceCriteria, qaDeclineReasons, testEnvironmentOptions } from './qaOptions';
+import { fallbackAcceptanceCriteria, testEnvironmentOptions } from './qaOptions';
 
 function acceptanceCriteria({ data }: WorkflowContext): string[] {
     const recorded = asStrings(data.readiness?.acceptanceCriteria);
@@ -50,7 +51,7 @@ const qa: WorkflowStage = {
             ],
         },
         { kind: 'textarea', name: 'failureDescription', label: 'Failure description', rows: 3, required: true, showWhen: is('qaResult', 'failed'), placeholder: 'What failed and how can developers reproduce it?' },
-        { kind: 'select', name: 'reasonId', label: 'Decline reason', options: qaDeclineReasons, placeholder: 'Select a reason', required: true, showWhen: is('qaResult', 'declined') },
+        { kind: 'select', name: 'reasonId', label: 'Decline reason', options: () => getReasonOptions('defect_decline'), placeholder: 'Select a reason', required: true, showWhen: is('qaResult', 'declined') },
         { kind: 'file', name: 'testEvidence', label: 'Test evidence', title: 'Upload screenshots, recordings or test reports' },
         { kind: 'textarea', name: 'qaNotes', label: 'QA notes', rows: 2 },
     ],
@@ -77,7 +78,7 @@ const qa: WorkflowStage = {
                 action: 'rejected',
                 label: 'Decline defect',
                 tone: 'danger',
-                comment: join(labelOf(qaDeclineReasons, values.reasonId), text(values, 'qaNotes')),
+                comment: join(labelOf(getReasonOptions('defect_decline', { includeInactive: true }), values.reasonId), text(values, 'qaNotes')),
             };
         }
         return null;
