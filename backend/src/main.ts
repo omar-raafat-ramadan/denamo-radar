@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -33,7 +33,10 @@ async function bootstrap() {
     res.redirect('/api/docs');
   });
 
-  await app.listen(process.env.PORT ?? 3000);
-  console.log(`Server is running on port http://localhost:${process.env.PORT ?? 3000}`);
+  app.enableShutdownHooks();
+
+  const port = process.env.PORT ?? 3000;
+  await app.listen(port);
+  Logger.log(`Server is running on http://localhost:${port}`, 'Bootstrap');
 }
 await bootstrap();

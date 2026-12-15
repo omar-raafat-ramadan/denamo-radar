@@ -1,14 +1,12 @@
-import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
-import path from 'node:path';
 import {
   BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import {
+  BusinessImpact,
   DevelopmentPlanType,
   PrioritizationDecision,
   Prisma,
@@ -28,7 +26,6 @@ import { NotificationsService } from '../notifications/notifications.service.js'
 import { ApproveReleaseDto } from './dto/approve-release.dto.js';
 import { CloseRequestDto } from './dto/close-request.dto.js';
 import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
-import { CreateCommentDto } from './dto/create-comment.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
@@ -44,19 +41,17 @@ import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UatApproveDto } from './dto/uat-approve.dto.js';
 import { UatRejectDto } from './dto/uat-reject.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
+import { RequestAccessService } from './request-access.service.js';
 import {
-  EDITABLE_STATUSES,
-  UploadedRequestFile,
+  RequestHistoryAction,
+  type RequestHistoryInput,
 } from './requests.constants.js';
 import { RequestsRepository } from './requests.repository.js';
 import {
   computeAvailableActions,
   resolveInitialSubmissionRoute,
-  validateAttachmentUpload,
   validateRequestForSubmission,
 } from './requests.validator.js';
-
-const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads', 'requests');
 
 @Injectable()
 export class RequestsService {
@@ -64,8 +59,9 @@ export class RequestsService {
     private readonly requestsRepository: RequestsRepository,
     private readonly permissionsService: PermissionsService,
     private readonly mailService: MailService,
+    private readonly notificationsService: NotificationsService,
+    private readonly access: RequestAccessService,
     private readonly i18n: I18nService,
-    @Optional() private readonly notificationsService?: NotificationsService,
   ) {}
 
   // ------------------------------------------------------------
@@ -187,19 +183,16 @@ export class RequestsService {
       context.department.hodId,
     );
 
-    const submitted = await this.requestsRepository.createAndSubmit(dto.type, {
-      ...baseData,
-      status: route.status,
-      currentOwnerId: route.currentOwnerId,
-    });
-
-    await this.recordHistory(
-      submitted.id,
-      user.id,
-      'SUBMIT',
-      RequestStatus.DRAFT,
-      submitted.status,
+    const submitted = await this.requestsRepository.createAndSubmit(
+      dto.type,
+      {
+        ...baseData,
+        status: route.status,
+        currentOwnerId: route.currentOwnerId,
+      },
+      { actorId: user.id, action: RequestHistoryAction.SUBMIT, fromStatus: null },
     );
+
     await this.notifyAfterSubmission(
       submitted,
       context.email,
@@ -284,7 +277,7 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    this.assertCanEdit(existing, user);
+    this.access.assertCanEdit(existing, user);
 
     let nextGearModule = existing.gearModule;
     if (dto.gearModuleId !== undefined) {
@@ -473,7 +466,19 @@ export class RequestsService {
       updateData.currentOwnerId = null;
     }
 
-    const updated = await this.requestsRepository.update(id, updateData);
+    const escalated = await this.applyTransition(
+      id,
+      {
+        ...updateData,
+        status: RequestStatus.PENDING_TECH_REVIEW,
+        currentOwnerId: null,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.CRITICAL_ESCALATION,
+        fromStatus: existing.status,
+      },
+    );
 
     if (escalatedToCritical) {
       await this.recordHistory(
@@ -508,7 +513,7 @@ export class RequestsService {
 
     return {
       message: this.i18n.t('messages.requestUpdated'),
-      request: updated,
+      request: escalated,
     };
   }
 
@@ -566,7 +571,7 @@ export class RequestsService {
       };
     } else if (permissions.includes(Permission.REQUESTS_READ_DEPARTMENT)) {
       const assignedDepartmentIds =
-        await this.resolveAccessibleDepartmentIds(user);
+        await this.access.resolveAccessibleDepartmentIds(user);
       scopeWhere = {
         OR: [
           {
@@ -596,7 +601,7 @@ export class RequestsService {
     query: QueryRequestsDto,
   ) {
     const assignedDepartmentIds =
-      await this.resolveAccessibleDepartmentIds(user);
+      await this.access.resolveAccessibleDepartmentIds(user);
 
     const scopeWhere: Prisma.RequestWhereInput = {
       departmentId: { in: assignedDepartmentIds },
@@ -637,13 +642,21 @@ export class RequestsService {
     }
 
     const now = new Date();
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.PENDING_TECH_REVIEW,
-      hodApprovedAt: now,
-      hodDecisionById: user.id,
-      hodDecisionAt: now,
-      currentOwnerId: null,
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.PENDING_TECH_REVIEW,
+        hodApprovedAt: now,
+        hodDecisionById: user.id,
+        hodDecisionAt: now,
+        currentOwnerId: null,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.HOD_APPROVE,
+        fromStatus: request.status,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -656,7 +669,7 @@ export class RequestsService {
     // Notify requester and Technology reviewers
     const techEmails = await this.requestsRepository.findTechReviewerEmails();
     const tracking = updated.trackingId ?? updated.id;
-    await Promise.allSettled([
+    await Promise.all([
       this.mailService.sendNotificationEmail(
         request.requester.email,
         `Request ${tracking} approved by HOD`,
@@ -708,14 +721,23 @@ export class RequestsService {
 
     const now = new Date();
     const comment = dto.comment?.trim() ?? null;
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.HOD_REJECTED,
-      decisionReasonId: reason.id,
-      decisionComment: comment,
-      hodDecisionById: user.id,
-      hodDecisionAt: now,
-      currentOwnerId: request.requesterId,
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.HOD_REJECTED,
+        decisionReasonId: reason.id,
+        decisionComment: comment,
+        hodDecisionById: user.id,
+        hodDecisionAt: now,
+        currentOwnerId: request.requesterId,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.HOD_REJECT,
+        fromStatus: request.status,
+        comment,
+      },
+    );
 
     const tracking = updated.trackingId ?? updated.id;
     const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
@@ -804,26 +826,35 @@ export class RequestsService {
       }
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.UNDER_ASSESSMENT,
-      triagedById: user.id,
-      triagedAt: new Date(),
-      ...(dto.gearModuleId !== undefined
-        ? { gearModuleId: dto.gearModuleId }
-        : {}),
-      ...(dto.gearModuleOther !== undefined
-        ? { gearModuleOther: dto.gearModuleOther.trim() }
-        : {}),
-      ...(dto.technicalSeverity !== undefined
-        ? { technicalSeverity: dto.technicalSeverity }
-        : {}),
-      ...(dto.assignedTeam !== undefined
-        ? { assignedTeam: dto.assignedTeam.trim() }
-        : {}),
-      ...(dto.triageNotes !== undefined
-        ? { triageNotes: dto.triageNotes.trim() }
-        : {}),
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.UNDER_ASSESSMENT,
+        triagedById: user.id,
+        triagedAt: new Date(),
+        ...(dto.gearModuleId !== undefined
+          ? { gearModuleId: dto.gearModuleId }
+          : {}),
+        ...(dto.gearModuleOther !== undefined
+          ? { gearModuleOther: dto.gearModuleOther.trim() }
+          : {}),
+        ...(dto.technicalSeverity !== undefined
+          ? { technicalSeverity: dto.technicalSeverity }
+          : {}),
+        ...(dto.assignedTeam !== undefined
+          ? { assignedTeam: dto.assignedTeam.trim() }
+          : {}),
+        ...(dto.triageNotes !== undefined
+          ? { triageNotes: dto.triageNotes.trim() }
+          : {}),
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.TRIAGE,
+        fromStatus: request.status,
+        comment: dto.triageNotes?.trim() ?? null,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -897,14 +928,23 @@ export class RequestsService {
       : RequestStatus.DEFECT_DECLINED;
     const comment = dto.comment?.trim() ?? null;
 
-    const updated = await this.requestsRepository.update(id, {
-      status: nextStatus,
-      decisionReasonId: reason.id,
-      decisionComment: comment,
-      triagedById: user.id,
-      triagedAt: new Date(),
-      currentOwnerId: request.requesterId,
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: nextStatus,
+        decisionReasonId: reason.id,
+        decisionComment: comment,
+        triagedById: user.id,
+        triagedAt: new Date(),
+        currentOwnerId: request.requesterId,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.DECLINE,
+        fromStatus: request.status,
+        comment,
+      },
+    );
 
     const tracking = updated.trackingId ?? updated.id;
     const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
@@ -961,18 +1001,26 @@ export class RequestsService {
       );
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.ASSESSED,
-      isReproducible: dto.isReproducible ?? null,
-      reproducibilityNotes: dto.reproducibilityNotes?.trim() ?? null,
-      technicalImpact: dto.technicalImpact.trim(),
-      technicalRisks: dto.technicalRisks?.trim() ?? null,
-      technicalDependencies: dto.technicalDependencies?.trim() ?? null,
-      estimatedEffort: dto.estimatedEffort.trim(),
-      technicalSeverity: dto.technicalSeverity,
-      assessedById: user.id,
-      assessedAt: new Date(),
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.ASSESSED,
+        isReproducible: dto.isReproducible ?? null,
+        reproducibilityNotes: dto.reproducibilityNotes?.trim() ?? null,
+        technicalImpact: dto.technicalImpact.trim(),
+        technicalRisks: dto.technicalRisks?.trim() ?? null,
+        technicalDependencies: dto.technicalDependencies?.trim() ?? null,
+        estimatedEffort: dto.estimatedEffort.trim(),
+        technicalSeverity: dto.technicalSeverity,
+        assessedById: user.id,
+        assessedAt: new Date(),
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.ASSESS,
+        fromStatus: request.status,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1031,15 +1079,24 @@ export class RequestsService {
         );
       }
 
-      const updated = await this.requestsRepository.update(id, {
-        status: RequestStatus.APPROVED_FOR_PLANNING,
-        priority: dto.priority,
-        prioritizationDecision: PrioritizationDecision.APPROVE,
-        prioritizedById: user.id,
-        prioritizedAt: now,
-        decisionComment: comment,
-        deferralReason: null,
-      });
+      const updated = await this.applyTransition(
+        id,
+        {
+          status: RequestStatus.APPROVED_FOR_PLANNING,
+          priority: dto.priority,
+          prioritizationDecision: PrioritizationDecision.APPROVE,
+          prioritizedById: user.id,
+          prioritizedAt: now,
+          decisionComment: comment,
+          deferralReason: null,
+        },
+        {
+          actorId: user.id,
+          action: RequestHistoryAction.PRIORITIZE_APPROVE,
+          fromStatus: request.status,
+          comment,
+        },
+      );
 
       await this.recordHistory(
         id,
@@ -1064,16 +1121,25 @@ export class RequestsService {
       }
 
       const deferralReason = dto.deferralReason.trim();
-      const updated = await this.requestsRepository.update(id, {
-        status: RequestStatus.DEFERRED,
-        ...(dto.priority ? { priority: dto.priority } : {}),
-        prioritizationDecision: PrioritizationDecision.DEFER,
-        prioritizedById: user.id,
-        prioritizedAt: now,
-        deferralReason,
-        decisionComment: comment,
-        currentOwnerId: request.requesterId,
-      });
+      const updated = await this.applyTransition(
+        id,
+        {
+          status: RequestStatus.DEFERRED,
+          ...(dto.priority ? { priority: dto.priority } : {}),
+          prioritizationDecision: PrioritizationDecision.DEFER,
+          prioritizedById: user.id,
+          prioritizedAt: now,
+          deferralReason,
+          decisionComment: comment,
+          currentOwnerId: request.requesterId,
+        },
+        {
+          actorId: user.id,
+          action: RequestHistoryAction.PRIORITIZE_DEFER,
+          fromStatus: request.status,
+          comment: deferralReason,
+        },
+      );
 
       const reasonText = comment
         ? `${deferralReason} — ${comment}`
@@ -1124,15 +1190,24 @@ export class RequestsService {
       ? RequestStatus.FEATURE_DECLINED
       : RequestStatus.DEFECT_DECLINED;
 
-    const updated = await this.requestsRepository.update(id, {
-      status: nextStatus,
-      prioritizationDecision: PrioritizationDecision.DECLINE,
-      prioritizedById: user.id,
-      prioritizedAt: now,
-      decisionReasonId: reason.id,
-      decisionComment: comment,
-      currentOwnerId: request.requesterId,
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: nextStatus,
+        prioritizationDecision: PrioritizationDecision.DECLINE,
+        prioritizedById: user.id,
+        prioritizedAt: now,
+        decisionReasonId: reason.id,
+        decisionComment: comment,
+        currentOwnerId: request.requesterId,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.PRIORITIZE_DECLINE,
+        fromStatus: request.status,
+        comment,
+      },
+    );
 
     const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
     await this.recordHistory(
@@ -1182,16 +1257,24 @@ export class RequestsService {
       );
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.PLANNED,
-      finalizedSpecification: dto.finalizedSpecification.trim(),
-      acceptanceCriteria: dto.acceptanceCriteria.trim(),
-      readinessDependencies: dto.readinessDependencies?.trim() ?? null,
-      definitionOfReadyConfirmed: true,
-      stakeholdersConsulted: dto.stakeholdersConsulted?.trim() ?? null,
-      plannedById: user.id,
-      plannedAt: new Date(),
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.PLANNED,
+        finalizedSpecification: dto.finalizedSpecification.trim(),
+        acceptanceCriteria: dto.acceptanceCriteria.trim(),
+        readinessDependencies: dto.readinessDependencies?.trim() ?? null,
+        definitionOfReadyConfirmed: true,
+        stakeholdersConsulted: dto.stakeholdersConsulted?.trim() ?? null,
+        plannedById: user.id,
+        plannedAt: new Date(),
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.FINALIZE_REQUIREMENTS,
+        fromStatus: request.status,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1293,24 +1376,34 @@ export class RequestsService {
       }
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      developmentPlanType: dto.developmentPlanType,
-      sprintName:
-        dto.developmentPlanType === DevelopmentPlanType.SPRINT
-          ? dto.sprintName!.trim()
+    // Scheduling keeps the current status; it is still recorded as a decision in the history.
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: request.status,
+        developmentPlanType: dto.developmentPlanType,
+        sprintName:
+          dto.developmentPlanType === DevelopmentPlanType.SPRINT
+            ? dto.sprintName!.trim()
+            : null,
+        targetStartDate: dto.targetStartDate
+          ? new Date(dto.targetStartDate)
           : null,
-      targetStartDate: dto.targetStartDate
-        ? new Date(dto.targetStartDate)
-        : null,
-      targetCompletionDate: dto.targetCompletionDate
-        ? new Date(dto.targetCompletionDate)
-        : null,
-      developmentNotes: dto.developmentNotes?.trim() ?? null,
-      assignedDeveloperId: dto.assignedDeveloperId ?? request.assignedDeveloperId,
-      currentOwnerId: dto.assignedDeveloperId ?? request.currentOwnerId,
-      scheduledById: user.id,
-      scheduledAt: new Date(),
-    });
+        targetCompletionDate: dto.targetCompletionDate
+          ? new Date(dto.targetCompletionDate)
+          : null,
+        developmentNotes: dto.developmentNotes?.trim() ?? null,
+        assignedDeveloperId: dto.assignedDeveloperId ?? request.assignedDeveloperId,
+        currentOwnerId: dto.assignedDeveloperId ?? request.currentOwnerId,
+        scheduledById: user.id,
+        scheduledAt: new Date(),
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.SCHEDULE_DEVELOPMENT,
+        fromStatus: request.status,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1346,12 +1439,20 @@ export class RequestsService {
 
     await this.assertAssignedDeveloperOrManager(request.assignedDeveloperId, user);
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.IN_PROGRESS,
-      assignedDeveloperId: request.assignedDeveloperId ?? user.id,
-      currentOwnerId: user.id,
-      developmentStartedAt: new Date(),
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.IN_PROGRESS,
+        assignedDeveloperId: request.assignedDeveloperId ?? user.id,
+        currentOwnerId: user.id,
+        developmentStartedAt: new Date(),
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.START_DEVELOPMENT,
+        fromStatus: request.status,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1398,16 +1499,25 @@ export class RequestsService {
       );
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.IN_QA,
-      implementationCompleted: true,
-      implementationNotes: dto.implementationNotes?.trim() ?? null,
-      pullRequestUrl: dto.pullRequestUrl?.trim() ?? null,
-      codeReviewCompleted: true,
-      codeReviewNotes: dto.codeReviewNotes?.trim() ?? null,
-      developmentCompletedAt: new Date(),
-      currentOwnerId: null,
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.IN_QA,
+        implementationCompleted: true,
+        implementationNotes: dto.implementationNotes?.trim() ?? null,
+        pullRequestUrl: dto.pullRequestUrl?.trim() ?? null,
+        codeReviewCompleted: true,
+        codeReviewNotes: dto.codeReviewNotes?.trim() ?? null,
+        developmentCompletedAt: new Date(),
+        currentOwnerId: null,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.COMPLETE_DEVELOPMENT,
+        fromStatus: request.status,
+        comment: dto.implementationNotes?.trim() ?? null,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1421,13 +1531,11 @@ export class RequestsService {
     const qaEmails = await this.requestsRepository.findQaEngineerEmails();
     if (qaEmails.length > 0) {
       const tracking = updated.trackingId ?? updated.id;
-      await this.mailService
-        .sendNotificationEmail(
-          qaEmails,
-          `Request ${tracking} ready for QA testing`,
-          `Development and code review are complete for "${updated.title ?? tracking}" (${tracking}). The request is now in the QA queue.`,
-        )
-        .catch(() => undefined);
+      await this.mailService.sendNotificationEmail(
+        qaEmails,
+        `Request ${tracking} ready for QA testing`,
+        `Development and code review are complete for "${updated.title ?? tracking}" (${tracking}). The request is now in the QA queue.`,
+      );
     }
 
     return {
@@ -1493,7 +1601,14 @@ export class RequestsService {
           status: RequestStatus.PENDING_UAT,
           currentOwnerId: request.requesterId,
         },
+        {
+          actorId: user.id,
+          action: RequestHistoryAction.QA_PASS,
+          fromStatus: request.status,
+          comment: dto.notes?.trim() ?? null,
+        },
       );
+    await this.notifyWorkflowTransition(updated, user.id);
 
     await this.recordHistory(
       id,
@@ -1505,13 +1620,11 @@ export class RequestsService {
     );
 
     const tracking = updated.trackingId ?? updated.id;
-    await this.mailService
-      .sendNotificationEmail(
-        request.requester.email,
-        `Request ${tracking} passed QA and is ready for UAT`,
-        `Your request "${updated.title ?? tracking}" (${tracking}) passed QA verification and is now Pending UAT.`,
-      )
-      .catch(() => undefined);
+    await this.mailService.sendNotificationEmail(
+      request.requester.email,
+      `Request ${tracking} passed QA and is ready for UAT`,
+      `Your request "${updated.title ?? tracking}" (${tracking}) passed QA verification and is now Pending UAT.`,
+    );
 
     return {
       message: this.i18n.t('messages.qaPassedMovedToUat'),
@@ -1553,7 +1666,14 @@ export class RequestsService {
           implementationCompleted: false,
           codeReviewCompleted: false,
         },
+        {
+          actorId: user.id,
+          action: RequestHistoryAction.QA_FAIL,
+          fromStatus: request.status,
+          comment: dto.failureDetails.trim(),
+        },
       );
+    await this.notifyWorkflowTransition(updated, user.id);
 
     await this.recordHistory(
       id,
@@ -1566,13 +1686,11 @@ export class RequestsService {
 
     if (request.assignedDeveloper?.email) {
       const tracking = updated.trackingId ?? updated.id;
-      await this.mailService
-        .sendNotificationEmail(
-          request.assignedDeveloper.email,
-          `Request ${tracking} failed QA verification`,
-          `Request "${updated.title ?? tracking}" (${tracking}) failed QA and was returned to In Progress for rework. Failure details: ${dto.failureDetails.trim()}`,
-        )
-        .catch(() => undefined);
+      await this.mailService.sendNotificationEmail(
+        request.assignedDeveloper.email,
+        `Request ${tracking} failed QA verification`,
+        `Request "${updated.title ?? tracking}" (${tracking}) failed QA and was returned to In Progress for rework. Failure details: ${dto.failureDetails.trim()}`,
+      );
     }
 
     return {
@@ -1594,7 +1712,7 @@ export class RequestsService {
         permissions.includes(Permission.REQUESTS_UAT) ||
         permissions.includes(Permission.REQUESTS_APPROVE_BUSINESS)
       ) {
-        const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+        const departmentIds = await this.access.resolveAccessibleDepartmentIds(user);
         where.OR = [
           { requesterId: user.id },
           { departmentId: { in: departmentIds } },
@@ -1640,7 +1758,14 @@ export class RequestsService {
           uatApprovedAt: new Date(),
           currentOwnerId: null,
         },
+        {
+          actorId: user.id,
+          action: RequestHistoryAction.UAT_APPROVE,
+          fromStatus: request.status,
+          comment: dto.feedback?.trim() ?? null,
+        },
       );
+    await this.notifyWorkflowTransition(updated, user.id);
 
     await this.recordHistory(
       id,
@@ -1654,13 +1779,11 @@ export class RequestsService {
     const techEmails = await this.requestsRepository.findTechReviewerEmails();
     if (techEmails.length > 0) {
       const tracking = updated.trackingId ?? updated.id;
-      await this.mailService
-        .sendNotificationEmail(
-          techEmails,
-          `Request ${tracking} approved in UAT — Ready for Release`,
-          `Business UAT was approved for "${updated.title ?? tracking}" (${tracking}). The request is now Ready for Release.`,
-        )
-        .catch(() => undefined);
+      await this.mailService.sendNotificationEmail(
+        techEmails,
+        `Request ${tracking} approved in UAT — Ready for Release`,
+        `Business UAT was approved for "${updated.title ?? tracking}" (${tracking}). The request is now Ready for Release.`,
+      );
     }
 
     return {
@@ -1698,7 +1821,14 @@ export class RequestsService {
           implementationCompleted: false,
           codeReviewCompleted: false,
         },
+        {
+          actorId: user.id,
+          action: RequestHistoryAction.UAT_REJECT,
+          fromStatus: request.status,
+          comment: dto.feedback.trim(),
+        },
       );
+    await this.notifyWorkflowTransition(updated, user.id);
 
     await this.recordHistory(
       id,
@@ -1711,13 +1841,11 @@ export class RequestsService {
 
     if (request.assignedDeveloper?.email) {
       const tracking = updated.trackingId ?? updated.id;
-      await this.mailService
-        .sendNotificationEmail(
-          request.assignedDeveloper.email,
-          `Request ${tracking} rejected in Business UAT`,
-          `Request "${updated.title ?? tracking}" (${tracking}) was rejected in Business UAT and returned to In Progress. Feedback: ${dto.feedback.trim()}`,
-        )
-        .catch(() => undefined);
+      await this.mailService.sendNotificationEmail(
+        request.assignedDeveloper.email,
+        `Request ${tracking} rejected in Business UAT`,
+        `Request "${updated.title ?? tracking}" (${tracking}) was rejected in Business UAT and returned to In Progress. Feedback: ${dto.feedback.trim()}`,
+      );
     }
 
     return {
@@ -1747,7 +1875,7 @@ export class RequestsService {
       return;
     }
 
-    const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+    const departmentIds = await this.access.resolveAccessibleDepartmentIds(user);
     const isDepartmentMember =
       departmentIds.includes(request.departmentId) ||
       user.departmentId === request.departmentId ||
@@ -1797,11 +1925,22 @@ export class RequestsService {
       );
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      releaseApprovedById: user.id,
-      releaseApprovedAt: new Date(),
-      releaseApprovalNotes: dto.notes?.trim() ?? null,
-    });
+    // Release authorization does not change status; it is recorded as a decision.
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: request.status,
+        releaseApprovedById: user.id,
+        releaseApprovedAt: new Date(),
+        releaseApprovalNotes: dto.notes?.trim() ?? null,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.APPROVE_RELEASE,
+        fromStatus: request.status,
+        comment: dto.notes?.trim() ?? null,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1857,14 +1996,23 @@ export class RequestsService {
       ? new Date(dto.deploymentDate)
       : new Date();
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.RELEASED,
-      releaseVersion: dto.releaseVersion.trim(),
-      releaseNotes: dto.releaseNotes?.trim() ?? null,
-      releasedAt: deploymentDate,
-      releasedById: user.id,
-      currentOwnerId: request.requesterId,
-    });
+    const updated = await this.applyTransition(
+      id,
+      {
+        status: RequestStatus.RELEASED,
+        releaseVersion: dto.releaseVersion.trim(),
+        releaseNotes: dto.releaseNotes?.trim() ?? null,
+        releasedAt: deploymentDate,
+        releasedById: user.id,
+        currentOwnerId: request.requesterId,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.RECORD_RELEASE,
+        fromStatus: request.status,
+        comment: dto.releaseNotes?.trim() ?? null,
+      },
+    );
 
     await this.recordHistory(
       id,
@@ -1878,13 +2026,11 @@ export class RequestsService {
     );
 
     const tracking = updated.trackingId ?? updated.id;
-    await this.mailService
-      .sendNotificationEmail(
-        request.requester.email,
-        `Request ${tracking} released to production (${dto.releaseVersion.trim()})`,
-        `Your request "${updated.title ?? tracking}" (${tracking}) has been released to production in version ${dto.releaseVersion.trim()} on ${deploymentDate.toISOString()}.`,
-      )
-      .catch(() => undefined);
+    await this.mailService.sendNotificationEmail(
+      request.requester.email,
+      `Request ${tracking} released to production (${dto.releaseVersion.trim()})`,
+      `Your request "${updated.title ?? tracking}" (${tracking}) has been released to production in version ${dto.releaseVersion.trim()} on ${deploymentDate.toISOString()}.`,
+    );
 
     return {
       message: this.i18n.t('messages.requestReleased'),
@@ -1936,23 +2082,23 @@ export class RequestsService {
       );
     }
 
-    const updated = await this.requestsRepository.update(id, {
-      status: RequestStatus.CLOSED,
-      productionVerified: true,
-      productionVerificationNotes:
-        dto.productionVerificationNotes?.trim() ?? null,
-      closedById: user.id,
-      closedAt: new Date(),
-      currentOwnerId: null,
-    });
-
-    await this.recordHistory(
+    const updated = await this.applyTransition(
       id,
-      user.id,
-      'CLOSE',
-      RequestStatus.RELEASED,
-      RequestStatus.CLOSED,
-      dto.productionVerificationNotes?.trim() ?? null,
+      {
+        status: RequestStatus.CLOSED,
+        productionVerified: true,
+        productionVerificationNotes:
+          dto.productionVerificationNotes?.trim() ?? null,
+        closedById: user.id,
+        closedAt: new Date(),
+        currentOwnerId: null,
+      },
+      {
+        actorId: user.id,
+        action: RequestHistoryAction.CLOSE,
+        fromStatus: request.status,
+        comment: dto.productionVerificationNotes?.trim() ?? null,
+      },
     );
 
     return {
@@ -1971,7 +2117,7 @@ export class RequestsService {
   }
 
   async getDepartmentDashboard(user: AuthenticatedUser) {
-    const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+    const departmentIds = await this.access.resolveAccessibleDepartmentIds(user);
     const scopeWhere: Prisma.RequestWhereInput = {
       departmentId: { in: departmentIds },
     };
@@ -2015,8 +2161,8 @@ export class RequestsService {
 
     const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds =
-      await this.resolveAccessibleDepartmentIds(user);
-    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+      await this.access.resolveAccessibleDepartmentIds(user);
+    this.access.assertCanView(request, user, permissions, assignedDepartmentIds);
 
     const history = await this.requestsRepository.findHistoryByRequestId(id);
     return {
@@ -2027,13 +2173,14 @@ export class RequestsService {
     };
   }
 
-  private async recordHistory(
-    requestId: string,
-    actorId: string,
-    action: string,
-    fromStatus: RequestStatus | null,
-    toStatus: RequestStatus,
-    comment?: string | null,
+  /**
+   * Every workflow status change goes through here: the status update and its
+   * `request_history` row commit together, then the people involved are notified.
+   */
+  private async applyTransition(
+    id: string,
+    data: Prisma.RequestUncheckedUpdateInput & { status: RequestStatus },
+    history: RequestHistoryInput,
   ) {
     await this.requestsRepository
       .addHistory?.({
@@ -2121,14 +2268,25 @@ export class RequestsService {
     }
   }
 
-  // ------------------------------------------------------------
-  // MARK: Request Comments
-  // ------------------------------------------------------------
-  async getComments(id: string, user: AuthenticatedUser) {
-    const request = await this.requestsRepository.findById(id);
-    if (!request) {
-      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+  private async notifyWorkflowTransition(
+    request: {
+      id: string;
+      requesterId: string;
+      currentOwnerId: string | null;
+      approvingHodId: string | null;
+      trackingId: string | null;
+      title: string | null;
+      status: RequestStatus;
+    },
+    actorId: string,
+  ): Promise<void> {
+    const recipients = new Set<string>([request.requesterId]);
+    if (request.currentOwnerId) recipients.add(request.currentOwnerId);
+    if (request.status === RequestStatus.PENDING_HOD_APPROVAL && request.approvingHodId) {
+      recipients.add(request.approvingHodId);
     }
+    recipients.delete(actorId);
+    if (recipients.size === 0) return;
 
     const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds = await this.resolveAccessibleDepartmentIds(user);
@@ -2249,8 +2407,8 @@ export class RequestsService {
 
     const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds =
-      await this.resolveAccessibleDepartmentIds(user);
-    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+      await this.access.resolveAccessibleDepartmentIds(user);
+    this.access.assertCanView(request, user, permissions, assignedDepartmentIds);
 
     const availableActions = computeAvailableActions(
       request,
@@ -2456,35 +2614,6 @@ export class RequestsService {
     if (!isAuthorizedHod) {
       throw new ForbiddenException(this.i18n.t('errors.hodActionForbidden'));
     }
-  }
-
-  private assertCanView(
-    request: {
-      requesterId: string;
-      departmentId: string;
-      status: RequestStatus;
-    },
-    user: AuthenticatedUser,
-    permissions: Permission[],
-    assignedDepartmentIds: string[],
-  ): void {
-    if (request.requesterId === user.id) return;
-
-    // Drafts are strictly private to the requester
-    if (request.status === RequestStatus.DRAFT) {
-      throw new ForbiddenException(this.i18n.t('errors.requestAccessDenied'));
-    }
-
-    if (permissions.includes(Permission.REQUESTS_READ_ALL)) return;
-
-    if (
-      permissions.includes(Permission.REQUESTS_READ_DEPARTMENT) &&
-      assignedDepartmentIds.includes(request.departmentId)
-    ) {
-      return;
-    }
-
-    throw new ForbiddenException(this.i18n.t('errors.requestAccessDenied'));
   }
 
   private buildFilterWhere(

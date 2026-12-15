@@ -18,11 +18,18 @@ import {
 } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Permission } from '../auth/permissions/permissions.constants.js';
-import { MAX_ATTACHMENT_SIZE_BYTES, RequestAction } from './requests.constants.js';
+import {
+  MAX_ATTACHMENT_SIZE_BYTES,
+  RequestAction,
+  RequestHistoryAction,
+} from './requests.constants.js';
+import { RequestAccessService } from './request-access.service.js';
+import { RequestAttachmentsService } from './request-attachments.service.js';
 import { RequestsService } from './requests.service.js';
 
 describe('RequestsService (Epic 04 — Request Management)', () => {
   let service: RequestsService;
+  let attachmentsService: RequestAttachmentsService;
   let repository: {
     findRequesterContext: ReturnType<typeof vi.fn>;
     findGearModuleById: ReturnType<typeof vi.fn>;
@@ -39,13 +46,13 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     recordQaResultAndUpdateRequest: ReturnType<typeof vi.fn>;
     findUatQueuePaginated: ReturnType<typeof vi.fn>;
     recordUatResultAndUpdateRequest: ReturnType<typeof vi.fn>;
-    addHistory: ReturnType<typeof vi.fn>;
     findHistoryByRequestId: ReturnType<typeof vi.fn>;
     getDashboardStats: ReturnType<typeof vi.fn>;
     getPipelineBreakdown: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findRawWithAttachments: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    transitionRequest: ReturnType<typeof vi.fn>;
     delete: ReturnType<typeof vi.fn>;
     addAttachment: ReturnType<typeof vi.fn>;
     findAttachmentById: ReturnType<typeof vi.fn>;
@@ -56,6 +63,9 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   };
   let mailService: {
     sendNotificationEmail: ReturnType<typeof vi.fn>;
+  };
+  let notificationsService: {
+    createManySafely: ReturnType<typeof vi.fn>;
   };
 
   const requesterUser = {
@@ -151,13 +161,13 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       recordQaResultAndUpdateRequest: vi.fn(),
       findUatQueuePaginated: vi.fn(),
       recordUatResultAndUpdateRequest: vi.fn(),
-      addHistory: vi.fn().mockResolvedValue(undefined),
       findHistoryByRequestId: vi.fn().mockResolvedValue([]),
       getDashboardStats: vi.fn(),
       getPipelineBreakdown: vi.fn(),
       findById: vi.fn(),
       findRawWithAttachments: vi.fn(),
       update: vi.fn(),
+      transitionRequest: vi.fn(),
       delete: vi.fn(),
       addAttachment: vi.fn(),
       findAttachmentById: vi.fn(),
@@ -175,11 +185,26 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       sendNotificationEmail: vi.fn().mockResolvedValue(undefined),
     };
 
+    notificationsService = {
+      createManySafely: vi.fn().mockResolvedValue(undefined),
+    };
+
+    const i18n = { t: vi.fn((key: string) => key) };
+    const access = new RequestAccessService(repository as never, i18n as never);
+
     service = new RequestsService(
       repository as never,
       permissionsService as never,
       mailService as never,
-      { t: vi.fn((key: string) => key) } as never,
+      notificationsService as never,
+      access,
+      i18n as never,
+    );
+    attachmentsService = new RequestAttachmentsService(
+      repository as never,
+      permissionsService as never,
+      access,
+      i18n as never,
     );
   });
 
@@ -243,6 +268,8 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       title: 'VAT miscalculation',
       status: RequestStatus.PENDING_HOD_APPROVAL,
       approvingHod: { id: 'hod-1', email: 'hod@yourparts.com' },
+      requester: { email: 'emp@yourparts.com' },
+      approvingHod: { email: 'hod@yourparts.com' },
     });
 
     const result = await service.submit('req-1', requesterUser);
@@ -252,7 +279,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       RequestType.DEFECT,
       RequestStatus.PENDING_HOD_APPROVAL,
       'hod-1',
-      'hod-1',
+      expect.objectContaining({
+        actorId: requesterUser.id,
+        action: RequestHistoryAction.SUBMIT,
+        fromStatus: RequestStatus.DRAFT,
+      }),
     );
     expect(result.request.trackingId).toBe('DEF-00001');
     expect(repository.addHistory).toHaveBeenCalledWith(
@@ -285,6 +316,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       type: RequestType.DEFECT,
       status: RequestStatus.PENDING_TECH_REVIEW,
       department: { id: 'dept-1', name: 'Finance' },
+      requester: { email: 'emp@yourparts.com' },
       approvingHod: { id: 'hod-1', email: 'hod@yourparts.com' },
     });
 
@@ -296,6 +328,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       RequestStatus.PENDING_TECH_REVIEW,
       null,
       'hod-1',
+      expect.objectContaining({
+        actorId: requesterUser.id,
+        action: RequestHistoryAction.SUBMIT,
+        fromStatus: RequestStatus.DRAFT,
+      }),
     );
     expect(repository.addHistory).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -409,7 +446,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
 
     await expect(
-      service.uploadAttachment('req-1', requesterUser, {
+      attachmentsService.uploadAttachment('req-1', requesterUser, {
         originalname: 'report.pdf',
         mimetype: 'application/pdf',
         size: 1024,
@@ -422,7 +459,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
 
     await expect(
-      service.uploadAttachment('req-1', requesterUser, {
+      attachmentsService.uploadAttachment('req-1', requesterUser, {
         originalname: 'video.mp4',
         mimetype: 'video/mp4',
         size: MAX_ATTACHMENT_SIZE_BYTES + 1,
@@ -441,7 +478,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     await expect(
-      service.uploadAttachment('req-1', requesterUser, {
+      attachmentsService.uploadAttachment('req-1', requesterUser, {
         originalname: '6th.png',
         mimetype: 'image/png',
         size: 1024,
@@ -574,7 +611,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       requester: { id: requesterUser.id, email: requesterUser.email },
       department: { id: 'dept-1', name: 'Finance', hodId: hodUser.id },
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
       title: 'VAT miscalculation',
@@ -583,12 +620,17 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
 
     const result = await service.hodApprove('req-1', hodUser);
 
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         status: RequestStatus.PENDING_TECH_REVIEW,
         hodDecisionById: hodUser.id,
         currentOwnerId: null,
+      }),
+      expect.objectContaining({
+        actorId: hodUser.id,
+        action: RequestHistoryAction.HOD_APPROVE,
+        fromStatus: RequestStatus.PENDING_HOD_APPROVAL,
       }),
     );
     expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
@@ -630,7 +672,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       label: 'Not aligned with department priorities',
       type: 'HOD_REJECTION',
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
       title: 'VAT miscalculation',
@@ -642,7 +684,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       comment: 'Revisit next quarter',
     });
 
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         status: RequestStatus.HOD_REJECTED,
@@ -650,6 +692,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         decisionComment: 'Revisit next quarter',
         hodDecisionById: hodUser.id,
         currentOwnerId: requesterUser.id,
+      }),
+      expect.objectContaining({
+        actorId: hodUser.id,
+        action: RequestHistoryAction.HOD_REJECT,
+        comment: 'Revisit next quarter',
       }),
     );
     expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(1);
@@ -716,7 +763,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       ...completeDefectDraft,
       status: RequestStatus.PENDING_TECH_REVIEW,
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.UNDER_ASSESSMENT,
       assignedTeam: 'Backend Engineering',
@@ -728,12 +775,16 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       triageNotes: 'Validated completeness',
     });
 
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         status: RequestStatus.UNDER_ASSESSMENT,
         triagedById: 'po-1',
         assignedTeam: 'Backend Engineering',
+      }),
+      expect.objectContaining({
+        actorId: 'po-1',
+        action: RequestHistoryAction.TRIAGE,
       }),
     );
     expect(result.request.status).toBe(RequestStatus.UNDER_ASSESSMENT);
@@ -763,7 +814,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       label: 'Out of product roadmap scope',
       type: 'FEATURE_DECLINE',
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       trackingId: 'FEAT-00001',
       title: 'Feature',
@@ -818,7 +869,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       ...completeDefectDraft,
       status: RequestStatus.UNDER_ASSESSMENT,
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.ASSESSED,
       technicalSeverity: TechnicalSeverity.HIGH,
@@ -835,13 +886,17 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       technicalSeverity: TechnicalSeverity.HIGH,
     });
 
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         status: RequestStatus.ASSESSED,
         isReproducible: true,
         assessedById: 'em-1',
         technicalSeverity: TechnicalSeverity.HIGH,
+      }),
+      expect.objectContaining({
+        actorId: 'em-1',
+        action: RequestHistoryAction.ASSESS,
       }),
     );
     expect(result.request.status).toBe(RequestStatus.ASSESSED);
@@ -886,7 +941,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.ASSESSED,
       requester: { id: requesterUser.id, email: requesterUser.email },
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.APPROVED_FOR_PLANNING,
       priority: RequestPriority.HIGH,
@@ -919,7 +974,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.ASSESSED,
       requester: { id: requesterUser.id, email: requesterUser.email },
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
       title: 'VAT miscalculation',
@@ -949,7 +1004,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       ...completeDefectDraft,
       status: RequestStatus.APPROVED_FOR_PLANNING,
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.PLANNED,
       definitionOfReadyConfirmed: true,
@@ -1004,7 +1059,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       assignedDeveloperId: null,
       currentOwnerId: null,
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.PLANNED,
       developmentPlanType: DevelopmentPlanType.SPRINT,
@@ -1020,7 +1075,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
 
     expect(result.request.sprintName).toBe('Sprint 24');
     expect(result.request.assignedDeveloperId).toBe('dev-1');
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         developmentPlanType: DevelopmentPlanType.SPRINT,
@@ -1028,6 +1083,10 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         assignedDeveloperId: 'dev-1',
         currentOwnerId: 'dev-1',
         scheduledById: 'em-1',
+      }),
+      expect.objectContaining({
+        actorId: 'em-1',
+        action: RequestHistoryAction.SCHEDULE_DEVELOPMENT,
       }),
     );
   });
@@ -1065,7 +1124,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.PLANNED,
       assignedDeveloperId: 'dev-1',
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.IN_PROGRESS,
       assignedDeveloperId: 'dev-1',
@@ -1074,12 +1133,17 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     const result = await service.startDevelopment('req-1', devUser);
 
     expect(result.request.status).toBe(RequestStatus.IN_PROGRESS);
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         status: RequestStatus.IN_PROGRESS,
         assignedDeveloperId: 'dev-1',
         currentOwnerId: 'dev-1',
+      }),
+      expect.objectContaining({
+        actorId: 'dev-1',
+        action: RequestHistoryAction.START_DEVELOPMENT,
+        fromStatus: RequestStatus.PLANNED,
       }),
     );
   });
@@ -1120,7 +1184,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       status: RequestStatus.IN_PROGRESS,
       assignedDeveloperId: 'dev-1',
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
       title: 'VAT miscalculation',
@@ -1233,6 +1297,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         status: RequestStatus.PENDING_UAT,
         currentOwnerId: 'user-1',
       }),
+      expect.objectContaining({
+        actorId: 'qa-1',
+        action: RequestHistoryAction.QA_PASS,
+        fromStatus: RequestStatus.IN_QA,
+      }),
     );
     expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
       'emp@yourparts.com',
@@ -1303,6 +1372,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         implementationCompleted: false,
         codeReviewCompleted: false,
       }),
+      expect.objectContaining({
+        actorId: 'qa-1',
+        action: RequestHistoryAction.QA_FAIL,
+        fromStatus: RequestStatus.IN_QA,
+      }),
     );
     expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
       'dev@yourparts.com',
@@ -1361,6 +1435,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         status: RequestStatus.READY_FOR_RELEASE,
         uatApprovedById: 'user-1',
         currentOwnerId: null,
+      }),
+      expect.objectContaining({
+        actorId: 'user-1',
+        action: RequestHistoryAction.UAT_APPROVE,
+        fromStatus: RequestStatus.PENDING_UAT,
       }),
     );
     expect(mailService.sendNotificationEmail).toHaveBeenCalled();
@@ -1428,6 +1507,11 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         implementationCompleted: false,
         codeReviewCompleted: false,
       }),
+      expect.objectContaining({
+        actorId: 'del-1',
+        action: RequestHistoryAction.UAT_REJECT,
+        fromStatus: RequestStatus.PENDING_UAT,
+      }),
     );
     expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
       'dev@yourparts.com',
@@ -1453,7 +1537,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       qaResults: [{ id: 'qa-1', status: QaResultStatus.PASSED }],
       uatResults: [{ id: 'uat-1', status: UatResultStatus.APPROVED }],
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.READY_FOR_RELEASE,
       releaseApprovedAt: new Date(),
@@ -1464,11 +1548,15 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     expect(result.request.releaseApprovedAt).toBeTruthy();
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         releaseApprovedById: 'tech-hod-1',
         releaseApprovalNotes: 'Approved for Thursday window',
+      }),
+      expect.objectContaining({
+        actorId: 'tech-hod-1',
+        action: RequestHistoryAction.APPROVE_RELEASE,
       }),
     );
   });
@@ -1511,7 +1599,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       releaseApprovedAt: new Date(),
       requester: { email: 'emp@yourparts.com' },
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
       title: 'VAT miscalculation',
@@ -1565,7 +1653,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       releaseVersion: 'v2.14.0',
       releasedAt: new Date('2026-12-20T22:00:00.000Z'),
     });
-    repository.update.mockResolvedValue({
+    repository.transitionRequest.mockResolvedValue({
       id: 'req-1',
       status: RequestStatus.CLOSED,
       productionVerified: true,
@@ -1577,13 +1665,17 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     });
 
     expect(result.request.status).toBe(RequestStatus.CLOSED);
-    expect(repository.update).toHaveBeenCalledWith(
+    expect(repository.transitionRequest).toHaveBeenCalledWith(
       'req-1',
       expect.objectContaining({
         status: RequestStatus.CLOSED,
         productionVerified: true,
         closedById: 'user-1',
         currentOwnerId: null,
+      }),
+      expect.objectContaining({
+        actorId: 'user-1',
+        action: RequestHistoryAction.CLOSE,
       }),
     );
   });

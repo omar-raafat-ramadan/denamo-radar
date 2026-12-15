@@ -179,8 +179,10 @@ export class AuthService {
       jti: session.id,
     });
 
+    const { password: _password, ...safeUser } = user;
+
     return {
-      ...user,
+      ...safeUser,
       accessToken,
     };
   }
