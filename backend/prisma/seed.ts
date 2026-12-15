@@ -9,7 +9,10 @@ import {
 import { seedGearModules } from '../src/master-data/gear-modules/gear-modules.seed.js';
 import { seedReasons } from '../src/master-data/reasons/reasons.seed.js';
 import {
+  SEED_ADMIN_EMAIL,
+  SEED_ADMIN_PASSWORD,
   SEED_DEFAULT_PASSWORD,
+  SEED_EXAMPLE_EMAIL,
   seedUsersAndHods,
 } from '../src/users/users.seed.js';
 
@@ -37,9 +40,9 @@ async function main() {
   console.log('Seeding rejection and decline reasons...');
   await seedReasons(prisma);
 
-  console.log(
-    `Seed completed successfully. Default password for seeded accounts: ${SEED_DEFAULT_PASSWORD}`,
-  );
+  console.log('Seed completed successfully.');
+  console.log(`Judges admin: ${SEED_ADMIN_EMAIL} / ${SEED_ADMIN_PASSWORD}`);
+  console.log(`Example requester: ${SEED_EXAMPLE_EMAIL} / ${SEED_DEFAULT_PASSWORD}`);
 }
 
 try {

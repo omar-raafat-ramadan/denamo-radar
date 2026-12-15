@@ -1,6 +1,9 @@
 import { PrismaClient, Role } from '@prisma/client';
 import { PasswordService } from '../auth/services/password.service.js';
 
+export const SEED_ADMIN_EMAIL = 'admin@yourparts.com';
+export const SEED_ADMIN_PASSWORD = 'Passw@rd01';
+export const SEED_EXAMPLE_EMAIL = 'requester@yourparts.com';
 export const SEED_DEFAULT_PASSWORD = 'Password@123';
 
 interface SeedUserInput {
@@ -16,8 +19,8 @@ interface SeedUserInput {
 // ------------------------------------------------------------
 const DEFAULT_USERS: SeedUserInput[] = [
   {
-    name: 'System Admin',
-    email: 'admin@yourparts.com',
+    name: 'admin',
+    email: SEED_ADMIN_EMAIL,
     role: Role.ADMIN,
     department: 'Master Data Management',
   },
@@ -95,7 +98,8 @@ export async function seedUsersAndHods(
   departmentIds: Record<string, string>,
 ): Promise<void> {
   const passwordService = new PasswordService();
-  const passwordHash = await passwordService.hash(SEED_DEFAULT_PASSWORD);
+  const adminPasswordHash = await passwordService.hash(SEED_ADMIN_PASSWORD);
+  const defaultPasswordHash = await passwordService.hash(SEED_DEFAULT_PASSWORD);
   const now = new Date();
 
   for (const item of DEFAULT_USERS) {
@@ -104,10 +108,13 @@ export async function seedUsersAndHods(
       throw new Error(`Department "${item.department}" not found in seed map`);
     }
 
+    const passwordHash = item.email === SEED_ADMIN_EMAIL ? adminPasswordHash : defaultPasswordHash;
+
     const user = await prisma.user.upsert({
       where: { email: item.email },
       update: {
         name: item.name,
+        password: passwordHash,
         role: item.role,
         departmentId,
         isVerified: true,
