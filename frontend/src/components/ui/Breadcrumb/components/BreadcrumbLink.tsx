@@ -13,7 +13,6 @@ export default function BreadcrumbLink({ asChild, className, ...props }: Breadcr
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'a';
 
     const baseClasses = 'hover:text-foreground transition-colors';

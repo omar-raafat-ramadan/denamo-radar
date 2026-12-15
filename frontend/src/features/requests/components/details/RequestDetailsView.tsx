@@ -1,36 +1,23 @@
 'use client';
 
-import type { JSX, ReactNode } from 'react';
+import type { JSX } from 'react';
 
 import dayjs from 'dayjs';
-import {
-    ArrowLeft,
-    Bug,
-    CircleAlert,
-    Code2,
-    ExternalLink,
-    FileQuestion,
-    FileText,
-    Gauge,
-    ListChecks,
-    RotateCw,
-    Sparkles,
-} from 'lucide-react';
+import { ArrowLeft, CircleAlert, FileQuestion, RotateCw } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/Button';
 import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
 import StateView from '@/components/ui/StateView';
-import UserChip from '@/components/ui/UserChip';
 import VerticalStepper from '@/components/ui/VerticalStepper';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { getRequestWorkflow } from '../../functions/getRequestWorkflow';
 import useFetchRequestDetails from '../../hooks/useFetchRequestDetails';
 import { requestsRoutes } from '../../routes/requestsRoutes';
 import RequestAttachmentList from '../RequestAttachmentList';
 import {
-    BusinessImpactBadge,
     RequestPriorityBadge,
     RequestStatusBadge,
     RequestTypeLabel,
@@ -38,30 +25,14 @@ import {
 } from '../RequestBadges';
 
 import RequestComments from './RequestComments';
+import RequestCoreDetailsSections from './RequestCoreDetailsSections';
 import RequestDecisionHistory from './RequestDecisionHistory';
+import RequestDeliveryDetailsSections from './RequestDeliveryDetailsSections';
 import RequestDetailsActions from './RequestDetailsActions';
-import RequestDetailsSection from './RequestDetailsSection';
 import RequestDetailsSkeleton from './RequestDetailsSkeleton';
 
-function DetailItem({ label, children }: { label: string; children: ReactNode }): JSX.Element {
-    return (
-        <div className="flex flex-col gap-1">
-            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-            <dd className="text-sm">{children}</dd>
-        </div>
-    );
-}
-
-function DetailText({ label, value }: { label: string; value: string }): JSX.Element {
-    return (
-        <div className="col-span-full flex flex-col gap-1">
-            <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-            <dd className="text-sm whitespace-pre-wrap">{value}</dd>
-        </div>
-    );
-}
-
 export default function RequestDetailsView({ id }: { id: string }): JSX.Element {
+    const { t } = useLocale();
     const { request, showLoader, isNotFound, isError, refetch } = useFetchRequestDetails({ id });
 
     if (showLoader) return <RequestDetailsSkeleton />;
@@ -104,15 +75,18 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
     }
 
     const steps = getRequestWorkflow(request);
-    const moduleDisplay =
-        request.gearModule?.isOther && request.gearModuleOther
-            ? `${request.gearModule.name} (${request.gearModuleOther})`
-            : (request.gearModule?.name ?? '—');
-
-    const affectedDeptDisplay = [
-        ...request.affectedDepartments,
-        ...(request.affectedDepartmentsOther ? [request.affectedDepartmentsOther] : []),
-    ].join(', ');
+    const decisionOwner =
+        request.status === 'HOD_REJECTED'
+            ? request.hodDecisionBy
+            : request.status === 'DEFERRED'
+              ? request.prioritizedBy
+              : request.prioritizedBy ?? request.triagedBy ?? request.hodDecisionBy ?? null;
+    const decisionAt =
+        request.status === 'HOD_REJECTED'
+            ? request.hodDecisionAt
+            : request.status === 'DEFERRED'
+              ? request.prioritizedAt
+              : request.prioritizedAt ?? request.triagedAt ?? request.hodDecisionAt ?? null;
 
     return (
         <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
@@ -120,7 +94,7 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                 href={requestsRoutes.pages.list()}
                 className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
             >
-                <ArrowLeft className="size-4" /> Back to requests
+                <ArrowLeft className="size-4" /> {t.common.backToRequests}
             </Link>
 
             <header className="flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-start sm:justify-between">
@@ -137,106 +111,48 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                     </h1>
                     <p className="text-sm text-muted-foreground">
                         Submitted by{' '}
-                        <span className="font-medium text-foreground">{request.requester.name || request.requester.email}</span> (
-                        {request.department.name}) · Created {dayjs(request.createdAt).format(appConfig.formatter.dateTime)}
+                        <span className="font-medium text-foreground">
+                            {request.requester.name || request.requester.email}
+                        </span>{' '}
+                        ({request.department.name}) · Created{' '}
+                        {dayjs(request.createdAt).format(appConfig.formatter.dateTime)}
                     </p>
                 </div>
             </header>
 
             <RequestDetailsActions request={request} />
 
-            {/* Rejection / Decline Banner */}
             {(request.decisionReason || request.decisionComment || request.deferralReason) && (
                 <section className="rounded-xl border border-amber-300/60 bg-amber-50/50 p-4 text-sm dark:border-amber-500/30 dark:bg-amber-500/5">
-                    <h2 className="font-semibold text-amber-800 dark:text-amber-300">Decision Details</h2>
+                    <h2 className="font-semibold text-amber-800 dark:text-amber-300">{t.details.decisionDetails}</h2>
+                    {decisionOwner && (
+                        <p className="mt-1">
+                            <span className="font-medium">{t.details.decisionOwner}:</span>{' '}
+                            {decisionOwner.name || decisionOwner.email} ({decisionOwner.role.replace(/_/g, ' ')})
+                            {decisionAt ? ` · ${dayjs(decisionAt).format(appConfig.formatter.dateTime)}` : ''}
+                        </p>
+                    )}
                     {request.decisionReason && (
                         <p className="mt-1">
-                            <span className="font-medium">Reason:</span> {request.decisionReason.label}
+                            <span className="font-medium">{t.details.decisionReason}:</span>{' '}
+                            {request.decisionReason.label}
                         </p>
                     )}
                     {request.deferralReason && (
                         <p className="mt-1">
-                            <span className="font-medium">Deferral reason:</span> {request.deferralReason}
+                            <span className="font-medium">{t.details.deferralReason}:</span> {request.deferralReason}
                         </p>
                     )}
-                    {request.decisionComment && <p className="mt-1 text-muted-foreground">{request.decisionComment}</p>}
+                    {request.decisionComment && (
+                        <p className="mt-1 text-muted-foreground">{request.decisionComment}</p>
+                    )}
                 </section>
             )}
 
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                 <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">
-                    {/* Overview */}
-                    <RequestDetailsSection title="General Information" icon={FileText}>
-                        <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <DetailItem label="Requester">
-                                <UserChip name={request.requester.name || request.requester.email} />
-                            </DetailItem>
-                            <DetailItem label="Department">{request.department.name}</DetailItem>
-                            <DetailItem label="Gear Module">{moduleDisplay}</DetailItem>
-                            <DetailItem label="Business Impact">
-                                <BusinessImpactBadge impact={request.businessImpact} />
-                            </DetailItem>
-                            <DetailItem label="Approving HOD">
-                                {request.approvingHod ? request.approvingHod.name || request.approvingHod.email : '—'}
-                            </DetailItem>
-                            {request.relatedRecordId && (
-                                <DetailItem label="Related Record ID">{request.relatedRecordId}</DetailItem>
-                            )}
-                            {request.additionalNotes && <DetailText label="Additional Notes" value={request.additionalNotes} />}
-                        </dl>
-                    </RequestDetailsSection>
+                    <RequestCoreDetailsSections request={request} />
 
-                    {/* Type-specific details */}
-                    {request.type === 'DEFECT' ? (
-                        <RequestDetailsSection title="Defect Details" icon={Bug}>
-                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {request.affectedScreen && <DetailItem label="Affected Screen">{request.affectedScreen}</DetailItem>}
-                                {request.issueFrequency && <DetailItem label="Frequency">{request.issueFrequency}</DetailItem>}
-                                {request.whoIsAffected && <DetailItem label="Who Is Affected">{request.whoIsAffected}</DetailItem>}
-                                {request.deviceBrowser && <DetailItem label="Device / Browser">{request.deviceBrowser}</DetailItem>}
-                                {request.workaroundAvailable !== null && (
-                                    <DetailItem label="Workaround Available">
-                                        {request.workaroundAvailable ? 'Yes' : 'No'}
-                                    </DetailItem>
-                                )}
-                                {request.workaroundDescription && (
-                                    <DetailText label="Workaround Description" value={request.workaroundDescription} />
-                                )}
-                                {request.stepsToReproduce && (
-                                    <DetailText label="Steps to Reproduce" value={request.stepsToReproduce} />
-                                )}
-                                {request.actualResult && <DetailText label="Actual Result" value={request.actualResult} />}
-                                {request.expectedResult && <DetailText label="Expected Result" value={request.expectedResult} />}
-                            </dl>
-                        </RequestDetailsSection>
-                    ) : (
-                        <RequestDetailsSection title="Feature / Enhancement Details" icon={Sparkles}>
-                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {affectedDeptDisplay && (
-                                    <DetailItem label="Affected Departments">{affectedDeptDisplay}</DetailItem>
-                                )}
-                                {request.preferredDeliveryDate && (
-                                    <DetailItem label="Preferred Delivery Date">
-                                        {dayjs(request.preferredDeliveryDate).format(appConfig.formatter.date)}
-                                    </DetailItem>
-                                )}
-                                {request.businessDeadlineReason && (
-                                    <DetailText label="Deadline Reason" value={request.businessDeadlineReason} />
-                                )}
-                                {request.currentProcessPainPoint && (
-                                    <DetailText label="Current Process / Pain Point" value={request.currentProcessPainPoint} />
-                                )}
-                                {request.requestedFunctionality && (
-                                    <DetailText label="Requested Functionality" value={request.requestedFunctionality} />
-                                )}
-                                {request.expectedBusinessOutcome && (
-                                    <DetailText label="Expected Business Outcome" value={request.expectedBusinessOutcome} />
-                                )}
-                            </dl>
-                        </RequestDetailsSection>
-                    )}
-
-                    {/* Attachments */}
                     {request.attachments.length > 0 && (
                         <section className="rounded-xl border bg-card p-5 shadow-xs sm:p-6">
                             <h2 className="mb-3 text-sm font-bold">Attachments ({request.attachments.length})</h2>
@@ -248,130 +164,13 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                         </section>
                     )}
 
-                    {/* Triage & Technical Assessment */}
-                    {(request.triagedAt || request.assessedAt) && (
-                        <RequestDetailsSection title="Triage & Technical Assessment" icon={Gauge}>
-                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {request.assignedTeam && <DetailItem label="Assigned Team">{request.assignedTeam}</DetailItem>}
-                                {request.technicalSeverity && (
-                                    <DetailItem label="Technical Severity">
-                                        <TechnicalSeverityBadge severity={request.technicalSeverity} />
-                                    </DetailItem>
-                                )}
-                                {request.estimatedEffort && (
-                                    <DetailItem label="Estimated Effort">{request.estimatedEffort}</DetailItem>
-                                )}
-                                {request.type === 'DEFECT' && request.isReproducible !== null && (
-                                    <DetailItem label="Reproducible">{request.isReproducible ? 'Yes' : 'No'}</DetailItem>
-                                )}
-                                {request.triageNotes && <DetailText label="Triage Notes" value={request.triageNotes} />}
-                                {request.reproducibilityNotes && (
-                                    <DetailText label="Reproducibility Notes" value={request.reproducibilityNotes} />
-                                )}
-                                {request.technicalImpact && (
-                                    <DetailText label="Technical Impact" value={request.technicalImpact} />
-                                )}
-                                {request.technicalRisks && <DetailText label="Technical Risks" value={request.technicalRisks} />}
-                                {request.technicalDependencies && (
-                                    <DetailText label="Technical Dependencies" value={request.technicalDependencies} />
-                                )}
-                            </dl>
-                        </RequestDetailsSection>
-                    )}
-
-                    {/* Requirements Readiness */}
-                    {(request.plannedAt || request.finalizedSpecification || request.acceptanceCriteria) && (
-                        <RequestDetailsSection title="Requirements & Definition of Ready" icon={ListChecks}>
-                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                <DetailItem label="Definition of Ready Confirmed">
-                                    {request.definitionOfReadyConfirmed ? 'Yes' : 'No'}
-                                </DetailItem>
-                                {request.stakeholdersConsulted && (
-                                    <DetailItem label="Stakeholders Consulted">{request.stakeholdersConsulted}</DetailItem>
-                                )}
-                                {request.finalizedSpecification && (
-                                    <DetailText label="Finalized Specification" value={request.finalizedSpecification} />
-                                )}
-                                {request.acceptanceCriteria && (
-                                    <DetailText label="Acceptance Criteria" value={request.acceptanceCriteria} />
-                                )}
-                                {request.readinessDependencies && (
-                                    <DetailText label="Readiness Dependencies" value={request.readinessDependencies} />
-                                )}
-                            </dl>
-                        </RequestDetailsSection>
-                    )}
-
-                    {/* Development & Delivery */}
-                    {(request.scheduledAt ||
-                        request.developmentStartedAt ||
-                        request.developmentCompletedAt ||
-                        request.releaseInfo?.version) && (
-                        <RequestDetailsSection title="Development & Delivery" icon={Code2}>
-                            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                                {request.developmentPlanType && (
-                                    <DetailItem label="Plan Type">
-                                        {request.developmentPlanType}
-                                        {request.sprintName ? ` — ${request.sprintName}` : ''}
-                                    </DetailItem>
-                                )}
-                                {request.assignedDeveloper && (
-                                    <DetailItem label="Assigned Developer">
-                                        <UserChip name={request.assignedDeveloper.name || request.assignedDeveloper.email} />
-                                    </DetailItem>
-                                )}
-                                {request.targetStartDate && (
-                                    <DetailItem label="Target Start">
-                                        {dayjs(request.targetStartDate).format(appConfig.formatter.date)}
-                                    </DetailItem>
-                                )}
-                                {request.targetCompletionDate && (
-                                    <DetailItem label="Target Completion">
-                                        {dayjs(request.targetCompletionDate).format(appConfig.formatter.date)}
-                                    </DetailItem>
-                                )}
-                                {request.pullRequestUrl && (
-                                    <DetailItem label="Pull Request">
-                                        <a
-                                            href={request.pullRequestUrl}
-                                            target="_blank"
-                                            rel="noreferrer"
-                                            className="inline-flex items-center gap-1 text-primary hover:underline"
-                                        >
-                                            View PR <ExternalLink className="size-3.5" />
-                                        </a>
-                                    </DetailItem>
-                                )}
-                                {request.releaseInfo?.version && (
-                                    <DetailItem label="Release Version">{request.releaseInfo.version}</DetailItem>
-                                )}
-                                {request.releaseInfo?.releasedAt && (
-                                    <DetailItem label="Release Date">
-                                        {dayjs(request.releaseInfo.releasedAt).format(appConfig.formatter.dateTime)}
-                                    </DetailItem>
-                                )}
-                                {request.developmentNotes && (
-                                    <DetailText label="Development Notes" value={request.developmentNotes} />
-                                )}
-                                {request.implementationNotes && (
-                                    <DetailText label="Implementation Notes" value={request.implementationNotes} />
-                                )}
-                                {request.codeReviewNotes && (
-                                    <DetailText label="Code Review Notes" value={request.codeReviewNotes} />
-                                )}
-                                {request.releaseInfo?.notes && (
-                                    <DetailText label="Release Notes" value={request.releaseInfo.notes} />
-                                )}
-                            </dl>
-                        </RequestDetailsSection>
-                    )}
+                    <RequestDeliveryDetailsSections request={request} />
 
                     <RequestComments requestId={request.id} />
 
                     <RequestDecisionHistory request={request} />
                 </div>
 
-                {/* Workflow Sidebar */}
                 <aside className="flex flex-col gap-6">
                     <section className="rounded-xl border bg-card p-5 shadow-xs">
                         <h2 className="mb-4 text-sm font-bold">Workflow Progress</h2>

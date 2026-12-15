@@ -15,6 +15,7 @@ import TextInput from '@/components/forms/TextInput';
 import Callout from '@/components/ui/Callout';
 import FormSection from '@/components/ui/FormSection';
 import { useAffectedDepartments } from '@/features/master-data/hooks/useMasterData';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { supportingMaterialUploadRules } from '../../constants/requestFormOptions';
 import type { RequestAttachment } from '../../types/RequestDetails';
@@ -36,6 +37,7 @@ type EnhancementFieldsProps = {
 };
 
 export default function EnhancementFields({ form, requestId, existingAttachments = [] }: EnhancementFieldsProps): JSX.Element {
+    const { t } = useLocale();
     const { affectedDepartments: deptOptions } = useAffectedDepartments();
     const [preferredDeliveryDate, selectedDepartments] = useWatch({
         control: form.control,
@@ -53,38 +55,38 @@ export default function EnhancementFields({ form, requestId, existingAttachments
         <FormSection
             icon={Sparkles}
             tone="violet"
-            title="Feature / enhancement details"
-            description="Describe the business need so the Product team can evaluate its value."
+            title={t.form.featureSectionTitle}
+            description={t.form.featureSectionDesc}
         >
             <TextArea
                 form={form}
                 name="currentProcessPainPoint"
-                label="Current process / pain point"
+                label={t.form.painPointLabel}
                 rows={3}
-                placeholder="How is this done today, and what makes it difficult?"
+                placeholder={t.form.painPointPlaceholder}
                 isRequired
             />
             <TextArea
                 form={form}
                 name="requestedFunctionality"
-                label="Requested functionality"
+                label={t.form.requestedFunctionalityLabel}
                 rows={3}
-                placeholder="What should the system do?"
+                placeholder={t.form.requestedFunctionalityPlaceholder}
                 isRequired
             />
             <TextArea
                 form={form}
                 name="expectedBusinessOutcome"
-                label="Expected business outcome"
+                label={t.form.expectedOutcomeLabel}
                 rows={3}
-                placeholder="e.g. Save 2 hours per day for the dispatch team, reduce order errors by 30%"
+                placeholder={t.form.expectedOutcomePlaceholder}
                 isRequired
             />
             <MultiSelect
                 form={form}
                 name="affectedDepartments"
-                label="Users / departments affected"
-                placeholder="Select departments"
+                label={t.form.affectedDeptsLabel}
+                placeholder={t.form.affectedDeptsPlaceholder}
                 searchPlaceholder="Search departments…"
                 emptyMessage="No departments found"
                 items={departmentItems}
@@ -95,7 +97,7 @@ export default function EnhancementFields({ form, requestId, existingAttachments
                 <TextInput
                     form={form}
                     name="affectedDepartmentsOther"
-                    label="Specify other department(s)"
+                    label={t.form.affectedDeptsOtherLabel}
                     type="text"
                     placeholder="e.g. Customer Support, Master Data"
                 />
@@ -105,20 +107,20 @@ export default function EnhancementFields({ form, requestId, existingAttachments
                 <DateInput
                     form={form}
                     name="preferredDeliveryDate"
-                    label="Preferred delivery date"
-                    placeholder="Pick a date"
+                    label={t.form.preferredDeliveryDateLabel}
+                    placeholder={t.form.preferredDeliveryDatePlaceholder}
                     minDate={dayjs().add(1, 'day').toDate()}
                 />
                 <TextArea
                     form={form}
                     name="businessDeadlineReason"
-                    label="Reason / business deadline"
+                    label={t.form.deadlineReasonLabel}
                     rows={2}
-                    placeholder="e.g. Needed before the Q1 price list launch"
-                    description={preferredDeliveryDate ? 'Recommended — explain why this date matters.' : undefined}
+                    placeholder={t.form.deadlineReasonPlaceholder}
+                    description={preferredDeliveryDate ? t.form.deadlineReasonRecommended : undefined}
                 />
             </div>
-            <Callout tone="neutral">A preferred delivery date helps planning but isn&apos;t a delivery commitment.</Callout>
+            <Callout tone="neutral">{t.form.preferredDateNotice}</Callout>
 
             {requestId && existingAttachments.length > 0 && (
                 <div className="flex flex-col gap-2">
@@ -129,13 +131,19 @@ export default function EnhancementFields({ form, requestId, existingAttachments
             <FileUpload
                 form={form}
                 name="supportingMaterial"
-                label="Supporting material"
-                title="Upload mockups, documents or examples"
-                description="Optional — screenshots, PDFs, Office docs, CSVs or spreadsheets."
+                label={t.form.supportingMaterialLabel}
+                title={t.form.supportingMaterialTitle}
+                description={t.form.supportingMaterialHint}
                 rules={supportingMaterialUploadRules}
             />
 
-            <TextArea form={form} name="additionalNotes" label="Additional details" rows={3} placeholder="Anything else the Product team should know?" />
+            <TextArea
+                form={form}
+                name="additionalNotes"
+                label={t.form.additionalDetailsLabel}
+                rows={3}
+                placeholder={t.form.additionalDetailsPlaceholder}
+            />
         </FormSection>
     );
 }

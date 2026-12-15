@@ -2,10 +2,8 @@
 
 import {
     createContext,
-    useCallback,
     useContext,
     useEffect,
-    useMemo,
     useState,
     type JSX,
     type ReactNode,
@@ -66,7 +64,7 @@ type AuthProviderProps = {
 export default function AuthProvider({ children }: AuthProviderProps): JSX.Element {
     const [state, setState] = useState<AuthState>(INITIAL_STATE);
 
-    const setSession = useCallback((session: AuthSession | null) => {
+    function setSession(session: AuthSession | null): void {
         persistSession(session);
         setState((prev) => ({
             ...prev,
@@ -76,9 +74,9 @@ export default function AuthProvider({ children }: AuthProviderProps): JSX.Eleme
             isLoading: false,
             isInitialized: true,
         }));
-    }, []);
+    }
 
-    const setUser = useCallback((user: User | null) => {
+    function setUser(user: User | null): void {
         setState((prev) => {
             if (!prev.session || !user) {
                 return {
@@ -96,9 +94,9 @@ export default function AuthProvider({ children }: AuthProviderProps): JSX.Eleme
                 isAuthenticated: true,
             };
         });
-    }, []);
+    }
 
-    const resetAuth = useCallback(() => {
+    function resetAuth(): void {
         persistSession(null);
         if (typeof window !== 'undefined') {
             try {
@@ -114,9 +112,9 @@ export default function AuthProvider({ children }: AuthProviderProps): JSX.Eleme
             isLoading: false,
             isInitialized: true,
         });
-    }, []);
+    }
 
-    const refreshUser = useCallback(async (): Promise<User | null> => {
+    async function refreshUser(): Promise<User | null> {
         try {
             const user = await getAuthService().getCurrentUser();
             setUser(user);
@@ -125,7 +123,7 @@ export default function AuthProvider({ children }: AuthProviderProps): JSX.Eleme
             resetAuth();
             return null;
         }
-    }, [resetAuth, setUser]);
+    }
 
     useEffect(() => {
         let cancelled = false;
@@ -212,18 +210,15 @@ export default function AuthProvider({ children }: AuthProviderProps): JSX.Eleme
 
         window.addEventListener('storage', handleStorage);
         return () => window.removeEventListener('storage', handleStorage);
-    }, [resetAuth]);
+    }, []);
 
-    const value = useMemo<AuthContextValue>(
-        () => ({
-            ...state,
-            setSession,
-            setUser,
-            resetAuth,
-            refreshUser,
-        }),
-        [state, setSession, setUser, resetAuth, refreshUser]
-    );
+    const value: AuthContextValue = {
+        ...state,
+        setSession,
+        setUser,
+        resetAuth,
+        refreshUser,
+    };
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

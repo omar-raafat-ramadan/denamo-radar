@@ -6,28 +6,21 @@ import { ClipboardList, ShieldAlert } from 'lucide-react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useWatch } from 'react-hook-form';
 
-import RadioCards from '@/components/forms/RadioCards';
 import Select from '@/components/forms/Select';
 import TextInput from '@/components/forms/TextInput';
 import Callout from '@/components/ui/Callout';
 import FormSection from '@/components/ui/FormSection';
 import ReadOnlyField from '@/components/ui/ReadOnlyField';
 import { useBusinessImpacts, useGearModules } from '@/features/master-data/hooks/useMasterData';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { titleLength } from '../../constants/requestFormOptions';
-import { businessImpactOptions, requestTypeOptions, toFilterOptions } from '../../constants/requestOptions';
-import type { RequestType } from '../../types/Request';
+import { businessImpactOptions } from '../../constants/requestOptions';
+import type { BusinessImpact } from '../../types/Request';
 import type { RequestFormValues } from '../../types/RequestFormValues';
-
-const typeCards = (Object.keys(requestTypeOptions) as RequestType[]).map((value) => {
-    const { formLabel, description, icon, tone } = requestTypeOptions[value];
-    return { value, label: formLabel, description, icon, tone };
-});
-const fallbackImpactOptions = toFilterOptions(businessImpactOptions);
 
 type GeneralInformationFieldsProps = {
     form: UseFormReturn<RequestFormValues>;
-    isTypeLocked?: boolean;
     requesterName: string;
     departmentName: string;
     approvingHodName: string;
@@ -35,11 +28,11 @@ type GeneralInformationFieldsProps = {
 
 export default function GeneralInformationFields({
     form,
-    isTypeLocked = false,
     requesterName,
     departmentName,
     approvingHodName,
 }: GeneralInformationFieldsProps): JSX.Element {
+    const { t, locale } = useLocale();
     const { gearModules, isLoading: isLoadingModules } = useGearModules(false);
     const { businessImpacts } = useBusinessImpacts();
 
@@ -52,32 +45,25 @@ export default function GeneralInformationFields({
     const isCritical = businessImpact === 'CRITICAL';
 
     const impactOptions =
-        businessImpacts.length > 0
+        locale === 'en' && businessImpacts.length > 0
             ? businessImpacts.map((opt) => ({ value: opt.value, label: opt.label }))
-            : fallbackImpactOptions;
+            : (Object.keys(businessImpactOptions) as BusinessImpact[]).map((value) => ({
+                  value,
+                  label: t.impacts[value],
+              }));
 
     return (
         <FormSection
             icon={ClipboardList}
-            title="General information"
-            description="Pick the request type and tell us what it's about so we can route it to the right team."
+            title={t.form.generalInfoTitle}
+            description={t.form.generalInfoDesc}
         >
-            <RadioCards
-                form={form}
-                name="requestType"
-                label="Request type"
-                options={typeCards}
-                description={isTypeLocked ? 'The request type can’t be changed after the request is created.' : undefined}
-                disabled={isTypeLocked}
-                isRequired
-            />
-
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <Select
                     form={form}
                     name="gearModuleId"
-                    label="Gear module"
-                    placeholder={isLoadingModules ? 'Loading modules…' : 'Select the Gear module'}
+                    label={t.form.gearModuleLabel}
+                    placeholder={isLoadingModules ? 'Loading…' : t.form.gearModulePlaceholder}
                     emptyMessage="No modules available"
                     options={gearModules}
                     idKey="id"
@@ -88,13 +74,13 @@ export default function GeneralInformationFields({
                 <Select
                     form={form}
                     name="businessImpact"
-                    label="Business impact"
-                    placeholder="Select business impact"
+                    label={t.form.businessImpactLabel}
+                    placeholder={t.form.businessImpactPlaceholder}
                     emptyMessage="No options"
                     options={impactOptions}
                     idKey="value"
                     labelKey="label"
-                    description="Your proposal — Technology confirms severity and priority."
+                    description={t.form.businessImpactDesc}
                     isRequired
                 />
             </div>
@@ -103,31 +89,31 @@ export default function GeneralInformationFields({
                 <TextInput
                     form={form}
                     name="gearModuleOther"
-                    label="Specify other module"
+                    label={t.form.gearModuleOtherLabel}
                     type="text"
-                    placeholder="Which module or system is this about?"
+                    placeholder={t.form.gearModuleOtherPlaceholder}
                     isRequired
                 />
             )}
 
             {isCritical && requestType === 'DEFECT' && (
-                <Callout tone="red" icon={ShieldAlert} title="Critical defects skip HOD approval">
-                    This request goes straight to Technology review, and {approvingHodName} will be notified.
+                <Callout tone="red" icon={ShieldAlert} title={t.form.criticalDefectTitle}>
+                    {t.form.criticalDefectNotice}
                 </Callout>
             )}
             {isCritical && requestType === 'FEATURE' && (
-                <Callout tone="amber" title="HOD approval is still required">
-                    New feature requests are reviewed by your HOD first, even when the business impact is critical.
+                <Callout tone="amber" title={t.form.criticalFeatureTitle}>
+                    {t.form.criticalFeatureNotice}
                 </Callout>
             )}
 
             <TextInput
                 form={form}
                 name="title"
-                label="Request title"
+                label={t.form.titleLabel}
                 type="text"
-                placeholder="Briefly describe the issue or request"
-                description={`${titleLength.min}–${titleLength.max} characters`}
+                placeholder={t.form.titlePlaceholder}
+                description={t.form.titleGuidance}
                 maxLength={titleLength.max}
                 isRequired
             />
@@ -135,16 +121,16 @@ export default function GeneralInformationFields({
             <TextInput
                 form={form}
                 name="relatedRecordId"
-                label="Related record ID"
+                label={t.form.relatedRecordLabel}
                 type="text"
-                placeholder="e.g. SO-001245, PO-003210, SKU-10023"
-                description="Optional — the sales order, purchase order or item this relates to."
+                placeholder={t.form.relatedRecordPlaceholder}
+                description={t.form.relatedRecordDesc}
             />
 
             <div className="grid grid-cols-1 gap-5 rounded-lg bg-muted/30 p-4 sm:grid-cols-3">
-                <ReadOnlyField label="Requester" value={requesterName} />
-                <ReadOnlyField label="Department" value={departmentName} />
-                <ReadOnlyField label="Approving HOD" value={approvingHodName} />
+                <ReadOnlyField label={t.form.requesterLabel} value={requesterName} />
+                <ReadOnlyField label={t.form.departmentLabel} value={departmentName} />
+                <ReadOnlyField label={t.form.approvingHodLabel} value={approvingHodName} />
             </div>
         </FormSection>
     );

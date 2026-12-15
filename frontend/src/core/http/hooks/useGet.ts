@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -37,7 +37,12 @@ export default function useGet<TData = unknown, TError = unknown>(
 ): UseGetResult<TData, TError> {
     const { axiosInstance } = useAxios();
     const params = cleanObject(queryParams);
-    const queryKey = useMemo(() => keys ?? [url, params], [keys, url, params]);
+    const queryKey = keys ?? [url, params];
+    const queryKeyHash = JSON.stringify(queryKey);
+    const queryKeyRef = useRef(queryKey);
+    useEffect(() => {
+        queryKeyRef.current = queryKey;
+    });
 
     const query = useQuery({
         queryKey,
@@ -81,9 +86,9 @@ export default function useGet<TData = unknown, TError = unknown>(
         if (!clearOnUnmount) return undefined;
 
         return (): void => {
-            void queryClient.removeQueries({ queryKey, exact: true });
+            void queryClient.removeQueries({ queryKey: queryKeyRef.current, exact: true });
         };
-    }, [clearOnUnmount, queryKey]);
+    }, [clearOnUnmount, queryKeyHash]);
 
     return {
         response: query.data,

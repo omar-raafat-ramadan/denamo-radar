@@ -12,6 +12,7 @@ describe('PermissionsService (user → role → permissions)', () => {
     findGrantsForRoles: ReturnType<typeof vi.fn>;
     findAllGrants: ReturnType<typeof vi.fn>;
     findPermissionsByKeys: ReturnType<typeof vi.fn>;
+    countHeadedDepartments: ReturnType<typeof vi.fn>;
     replaceRoleGrants: ReturnType<typeof vi.fn>;
   };
 
@@ -22,6 +23,7 @@ describe('PermissionsService (user → role → permissions)', () => {
       findGrantsForRoles: vi.fn(),
       findAllGrants: vi.fn(),
       findPermissionsByKeys: vi.fn(),
+      countHeadedDepartments: vi.fn().mockResolvedValue(0),
       replaceRoleGrants: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -108,5 +110,36 @@ describe('PermissionsService (user → role → permissions)', () => {
     ).rejects.toThrow(BadRequestException);
 
     expect(repository.replaceRoleGrants).not.toHaveBeenCalled();
+  });
+
+  it('grants department read and business approval permissions to users linked as HOD of 1+ departments', async () => {
+    repository.findGrantsForRole.mockResolvedValue([
+      { permission: { key: Permission.REQUESTS_CREATE } },
+      { permission: { key: Permission.REQUESTS_READ_OWN } },
+    ]);
+    repository.countHeadedDepartments.mockResolvedValue(2);
+
+    const result = await service.getPermissionsForUser(
+      'user-hod',
+      Role.REQUESTER,
+    );
+
+    expect(result).toContain(Permission.REQUESTS_READ_DEPARTMENT);
+    expect(result).toContain(Permission.REQUESTS_APPROVE_BUSINESS);
+  });
+
+  it('does not add HOD permissions when user heads no departments', async () => {
+    repository.findGrantsForRole.mockResolvedValue([
+      { permission: { key: Permission.REQUESTS_CREATE } },
+    ]);
+    repository.countHeadedDepartments.mockResolvedValue(0);
+
+    const result = await service.getPermissionsForUser(
+      'user-reg',
+      Role.REQUESTER,
+    );
+
+    expect(result).not.toContain(Permission.REQUESTS_READ_DEPARTMENT);
+    expect(result).not.toContain(Permission.REQUESTS_APPROVE_BUSINESS);
   });
 });

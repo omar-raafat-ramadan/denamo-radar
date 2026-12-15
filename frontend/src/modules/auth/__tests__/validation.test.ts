@@ -5,13 +5,24 @@ import { createPasswordSchema, loginSchema, registerSchema } from '../utils/vali
 describe('auth validation schemas', () => {
     test('accepts valid registration payload', () => {
         const result = registerSchema.safeParse({
+            name: 'New User',
             email: '  New.User@YourParts.com ',
             departmentId: 'dept-it',
         });
         expect(result.success).toBe(true);
         if (result.success) {
+            expect(result.data.name).toBe('New User');
             expect(result.data.email).toBe('new.user@yourparts.com');
         }
+    });
+
+    test('rejects missing name', () => {
+        const result = registerSchema.safeParse({
+            name: '   ',
+            email: 'user@yourparts.com',
+            departmentId: 'dept-it',
+        });
+        expect(result.success).toBe(false);
     });
 
     test('rejects invalid email format', () => {

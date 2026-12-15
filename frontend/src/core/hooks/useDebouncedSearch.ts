@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { appConfig } from '@/config/appConfig';
 
@@ -23,18 +23,18 @@ export default function useDebouncedSearch({
     const [debouncedSearch, setDebouncedSearch] = useState('');
     const debounceTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const handleSearchChange = useCallback((value: string) => {
+    function handleSearchChange(value: string): void {
         setSearchInput((current) => (current === value ? current : value));
-    }, []);
+    }
 
-    const resetSearch = useCallback(() => {
+    function resetSearch(): void {
         if (debounceTimeoutRef.current) {
             clearTimeout(debounceTimeoutRef.current);
             debounceTimeoutRef.current = null;
         }
         setSearchInput('');
         setDebouncedSearch('');
-    }, []);
+    }
 
     useEffect(() => {
         if (debounceTimeoutRef.current) {

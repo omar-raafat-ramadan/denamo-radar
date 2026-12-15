@@ -45,6 +45,7 @@
     "workaroundDescriptionRequired": "Workaround description is required when a workaround is available",
     "affectedDepartmentsRequired": "At least one affected department must be selected for feature requests",
     "missingRequiredRequestFields": "Please complete all required fields before submitting the request",
+    "titleLengthInvalid": "Request title must be between 8 and 120 characters",
     "hodActionForbidden": "Only the authorized department HOD can perform this action",
     "requestNotPendingHodApproval": "This request is not pending HOD approval",
     "invalidHodRejectionReason": "Selected rejection reason is invalid or inactive",

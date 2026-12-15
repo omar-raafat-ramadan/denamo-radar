@@ -1,30 +1,16 @@
 'use client';
 
-import { useMemo } from 'react';
-
 import type { AxiosError, AxiosInstance, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import axios from 'axios';
 
 import { env } from '@/core/env';
-import { AUTH_STORAGE_KEYS } from '@/modules/auth/constants/storageKeys';
+import { getStoredLocale } from '@/i18n/LocaleProvider';
 import { AUTH_ROUTES } from '@/modules/auth/routes/authRoutes';
-import type { AuthSession } from '@/modules/auth/types/session';
+import { persistStoredSession, readAccessToken } from '@/modules/auth/utils/sessionStorage';
 
 type UseAxiosReturn = {
     axiosInstance: AxiosInstance;
 };
-
-function readAccessToken(): string | null {
-    if (typeof window === 'undefined') return null;
-    try {
-        const raw = window.localStorage.getItem(AUTH_STORAGE_KEYS.session);
-        if (!raw) return null;
-        const session = JSON.parse(raw) as AuthSession;
-        return session.accessToken ?? null;
-    } catch {
-        return null;
-    }
-}
 
 let sharedAxiosInstance: AxiosInstance | null = null;
 
@@ -44,6 +30,7 @@ export function getSharedAxiosInstance(): AxiosInstance {
         if (token) {
             config.headers.Authorization = `Bearer ${token}`;
         }
+        config.headers['Accept-Language'] = getStoredLocale();
         return config;
     });
 
@@ -54,11 +41,7 @@ export function getSharedAxiosInstance(): AxiosInstance {
                 const requestUrl = error.config?.url ?? '';
                 const isAuthCall = requestUrl.startsWith('/auth/') && !requestUrl.includes('/auth/me');
                 if (!isAuthCall && readAccessToken()) {
-                    try {
-                        window.localStorage.removeItem(AUTH_STORAGE_KEYS.session);
-                    } catch {
-                        // ignore
-                    }
+                    persistStoredSession(null);
                     if (!window.location.pathname.startsWith(AUTH_ROUTES.login)) {
                         window.location.replace(AUTH_ROUTES.login);
                     }
@@ -77,6 +60,6 @@ export function getSharedAxiosInstance(): AxiosInstance {
  * Attaches the current access token and clears expired sessions on 401.
  */
 export default function useAxios(): UseAxiosReturn {
-    const axiosInstance = useMemo(() => getSharedAxiosInstance(), []);
+    const axiosInstance = getSharedAxiosInstance();
     return { axiosInstance };
 }

@@ -105,4 +105,18 @@ export class DepartmentsController {
   findByHod(@Param('userId', ParseUUIDPipe) userId: string) {
     return this.departmentsService.findByHod(userId);
   }
+
+  // ------------------------------------------------------------
+  // MARK: Get Department Details
+  // ------------------------------------------------------------
+  @Get(':id')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, AuthorizationGuard)
+  @RequirePermission(Permission.DEPARTMENTS_READ)
+  @ApiOperation({ summary: 'Get department details including HOD and members' })
+  @ApiResponse({ status: 200, description: 'Department details' })
+  @ApiResponse({ status: 404, description: 'Department not found' })
+  findOne(@Param('id', ParseUUIDPipe) id: string) {
+    return this.departmentsService.findOne(id);
+  }
 }

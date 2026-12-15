@@ -28,7 +28,7 @@ export default function DataTableToolbar<TData>({ toolbar, table, originalColumn
     const searchKey = toolbar.searchKey ?? appConfig.filter.defaultSearchQueryName;
     const resolvedPageKey = pageKey ?? appConfig.filter.defaultPageQueryName;
     const debounceTime = toolbar.searchDebounceMs ?? appConfig.filter.defaultSearchDebounceTime;
-    const [_, setPage] = useQueryState(resolvedPageKey, {
+    const [, setPage] = useQueryState(resolvedPageKey, {
         defaultValue: 1,
         parse: Number,
         history: 'push',

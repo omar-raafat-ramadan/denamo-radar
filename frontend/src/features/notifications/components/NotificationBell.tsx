@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/Button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/Popover';
 import { cn } from '@/components/utils';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { useNotifications } from '../hooks/useNotifications';
 import type { NotificationItem } from '../types/Notification';
@@ -20,6 +21,7 @@ dayjs.extend(relativeTime);
 
 export default function NotificationBell(): JSX.Element {
     const router = useRouter();
+    const { t } = useLocale();
     const [open, setOpen] = useState(false);
     const { notifications, unreadCount, isLoading, markAsRead, markAllAsRead } = useNotifications();
 
@@ -36,7 +38,7 @@ export default function NotificationBell(): JSX.Element {
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
-                <Button variant="ghost" size="icon" className="relative size-9" aria-label="Notifications">
+                <Button variant="ghost" size="icon" className="relative size-9" aria-label={t.common.notifications}>
                     <Bell className="size-4" />
                     {unreadCount > 0 && (
                         <span className="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground tabular-nums">
@@ -47,7 +49,7 @@ export default function NotificationBell(): JSX.Element {
             </PopoverTrigger>
             <PopoverContent align="end" className="w-80 p-0 sm:w-96">
                 <div className="flex items-center justify-between border-b px-4 py-3">
-                    <span className="text-sm font-semibold">Notifications</span>
+                    <span className="text-sm font-semibold">{t.common.notifications}</span>
                     {unreadCount > 0 && (
                         <Button
                             variant="ghost"
@@ -56,16 +58,16 @@ export default function NotificationBell(): JSX.Element {
                             disabled={markAllAsRead.isPending}
                             onClick={() => markAllAsRead.mutate()}
                         >
-                            <CheckCheck className="size-3.5" /> Mark all read
+                            <CheckCheck className="size-3.5" /> {t.common.markAllRead}
                         </Button>
                     )}
                 </div>
 
                 <div className="max-h-80 overflow-y-auto">
                     {isLoading ? (
-                        <p className="p-4 text-center text-xs text-muted-foreground">Loading notifications…</p>
+                        <p className="p-4 text-center text-xs text-muted-foreground">{t.common.loadingNotifications}</p>
                     ) : notifications.length === 0 ? (
-                        <p className="p-6 text-center text-xs text-muted-foreground">No notifications yet.</p>
+                        <p className="p-6 text-center text-xs text-muted-foreground">{t.common.noNotifications}</p>
                     ) : (
                         <ul className="divide-y">
                             {notifications.map((item) => (

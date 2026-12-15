@@ -22,11 +22,12 @@ import { appConfig } from '@/config/appConfig';
 import useFilters from '@/core/filters/hooks/useFilters';
 import useNavigation from '@/core/navigation/hooks/useNavigation';
 import { useGearModules } from '@/features/master-data/hooks/useMasterData';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Permission } from '@/modules/auth/enums/Permission';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
 import { filterParams } from '../constants/filterParams';
-import { perPageOptions, requestStatusOptions, requestTypeOptions, toFilterOptions } from '../constants/requestOptions';
+import { perPageOptions, requestStatusOptions, requestTypeOptions } from '../constants/requestOptions';
 import useFetchDashboard from '../hooks/useFetchDashboard';
 import useFetchRequests from '../hooks/useFetchRequests';
 import { requestsRoutes } from '../routes/requestsRoutes';
@@ -38,11 +39,10 @@ import RequestsTable from './RequestsTable';
 
 type FilterName = keyof typeof filterParams;
 
-const typeOptions = toFilterOptions(requestTypeOptions);
-const statusOptions = toFilterOptions(requestStatusOptions);
 const clearableFilters: FilterName[] = ['search', 'type', 'status', 'gearModuleId'];
 
 export default function MyRequests(): JSX.Element {
+    const { t } = useLocale();
     const filters = useFilters({ schema: filterParams });
     const { updateQueryParams } = useNavigation();
     const { hasPermission } = usePermission();
@@ -55,10 +55,19 @@ export default function MyRequests(): JSX.Element {
     const canReadDepartment = hasPermission(Permission.REQUESTS_READ_DEPARTMENT);
     const canReadAll = hasPermission(Permission.REQUESTS_READ_ALL);
 
+    const typeOptions = (Object.keys(requestTypeOptions) as RequestType[]).map((value) => ({
+        value,
+        label: t.types[value].label,
+    }));
+    const statusOptions = (Object.keys(requestStatusOptions) as RequestStatus[]).map((value) => ({
+        value,
+        label: t.statuses[value] ?? requestStatusOptions[value].label,
+    }));
+
     const scopeOptions: { value: RequestScope; label: string }[] = [
-        ...(canReadOwn ? [{ value: 'mine' as const, label: 'My requests' }] : []),
-        ...(canReadDepartment ? [{ value: 'department' as const, label: 'Department' }] : []),
-        ...(canReadAll ? [{ value: 'all' as const, label: 'All requests' }] : []),
+        ...(canReadOwn ? [{ value: 'mine' as const, label: t.requests.scopeMine }] : []),
+        ...(canReadDepartment ? [{ value: 'department' as const, label: t.requests.scopeDepartment }] : []),
+        ...(canReadAll ? [{ value: 'all' as const, label: t.requests.scopeAll }] : []),
     ];
 
     const [searchInput, setSearchInput] = useState(filters.get('search') ?? '');
@@ -105,17 +114,23 @@ export default function MyRequests(): JSX.Element {
 
     const filterControls = (
         <>
-            <FilterSelect label="Type" allLabel="All types" value={type} options={typeOptions} onChange={(value) => updateFilters({ type: value })} />
             <FilterSelect
-                label="Status"
-                allLabel="All statuses"
+                label={t.requests.type}
+                allLabel={t.requests.allTypes}
+                value={type}
+                options={typeOptions}
+                onChange={(value) => updateFilters({ type: value })}
+            />
+            <FilterSelect
+                label={t.requests.status}
+                allLabel={t.requests.allStatuses}
                 value={status}
                 options={statusOptions}
                 onChange={(value) => updateFilters({ status: value })}
             />
             <FilterSelect
-                label="Gear module"
-                allLabel="All modules"
+                label={t.requests.gearModule}
+                allLabel={t.requests.allModules}
                 value={gearModuleId}
                 options={moduleOptions}
                 onChange={(value) => updateFilters({ gearModuleId: value })}
@@ -135,7 +150,7 @@ export default function MyRequests(): JSX.Element {
                     description={error?.message ?? 'Something went wrong while loading requests. Please try again.'}
                     action={
                         <Button variant="outline" onClick={refetch}>
-                            <RotateCw /> Try again
+                            <RotateCw /> {t.common.tryAgain}
                         </Button>
                     }
                 />
@@ -146,23 +161,23 @@ export default function MyRequests(): JSX.Element {
             return hasFilters ? (
                 <StateView
                     icon={<FileSearch />}
-                    title="No matching requests"
-                    description="Nothing matches your search and filters. Try different keywords or clear the filters."
+                    title={t.requests.noMatchingTitle}
+                    description={t.requests.noMatchingDesc}
                     action={
                         <Button variant="outline" onClick={handleClearAll}>
-                            Clear filters
+                            {t.common.clearFilters}
                         </Button>
                     }
                 />
             ) : (
                 <StateView
                     icon={<Inbox />}
-                    title="No requests yet"
-                    description="Raise a defect or ask for a feature enhancement and track it here."
+                    title={t.requests.noRequestsTitle}
+                    description={t.requests.noRequestsDesc}
                     action={
                         canCreate ? (
                             <Link href={requestsRoutes.pages.create()} className={buttonVariants()}>
-                                <Plus /> New Request
+                                <Plus /> {t.common.newRequest}
                             </Link>
                         ) : undefined
                     }
@@ -183,13 +198,17 @@ export default function MyRequests(): JSX.Element {
     }
 
     const headingTitle =
-        effectiveScope === 'department' ? 'Department Requests' : effectiveScope === 'all' ? 'All Requests' : 'My Requests';
+        effectiveScope === 'department'
+            ? t.requests.departmentRequestsTitle
+            : effectiveScope === 'all'
+              ? t.requests.allRequestsTitle
+              : t.requests.myRequestsTitle;
     const headingDescription =
         effectiveScope === 'department'
-            ? 'Monitor and follow up on requests submitted in your departments.'
+            ? t.requests.departmentRequestsDesc
             : effectiveScope === 'all'
-              ? 'View and track requests across all departments.'
-              : 'Manage and track your submitted requests and drafts.';
+              ? t.requests.allRequestsDesc
+              : t.requests.myRequestsDesc;
 
     return (
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
@@ -200,7 +219,7 @@ export default function MyRequests(): JSX.Element {
                 </div>
                 {canCreate && (
                     <Link href={requestsRoutes.pages.create()} className={cn(buttonVariants({ size: 'lg' }), 'w-full shadow-sm sm:w-auto')}>
-                        <Plus /> New Request
+                        <Plus /> {t.common.newRequest}
                     </Link>
                 )}
             </header>
@@ -208,24 +227,24 @@ export default function MyRequests(): JSX.Element {
             {stats && (
                 <section aria-label="Request summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <div className="rounded-xl border bg-card p-4 shadow-xs">
-                        <p className="text-xs font-medium text-muted-foreground">Total Requests</p>
+                        <p className="text-xs font-medium text-muted-foreground">{t.requests.totalRequests}</p>
                         <p className="mt-1 text-2xl font-bold tabular-nums">{stats.total}</p>
                     </div>
                     <div className="rounded-xl border bg-card p-4 shadow-xs">
-                        <p className="text-xs font-medium text-muted-foreground">Defects</p>
+                        <p className="text-xs font-medium text-muted-foreground">{t.requests.defects}</p>
                         <p className="mt-1 text-2xl font-bold tabular-nums">
-                            {stats.byType.find((t) => t.type === 'DEFECT')?.count ?? 0}
+                            {stats.byType.find((item) => item.type === 'DEFECT')?.count ?? 0}
                         </p>
                     </div>
                     <div className="rounded-xl border bg-card p-4 shadow-xs">
-                        <p className="text-xs font-medium text-muted-foreground">Features</p>
+                        <p className="text-xs font-medium text-muted-foreground">{t.requests.features}</p>
                         <p className="mt-1 text-2xl font-bold tabular-nums">
-                            {stats.byType.find((t) => t.type === 'FEATURE')?.count ?? 0}
+                            {stats.byType.find((item) => item.type === 'FEATURE')?.count ?? 0}
                         </p>
                     </div>
                     <div className="rounded-xl border bg-card p-4 shadow-xs">
                         <p className="text-xs font-medium text-muted-foreground">
-                            {effectiveScope === 'department' ? 'Pending HOD Approval' : 'In Progress'}
+                            {effectiveScope === 'department' ? t.requests.pendingHodApproval : t.requests.inProgress}
                         </p>
                         <p className="mt-1 text-2xl font-bold tabular-nums">
                             {effectiveScope === 'department'
@@ -254,14 +273,14 @@ export default function MyRequests(): JSX.Element {
                             <SearchInput
                                 value={searchInput}
                                 onChange={handleSearchChange}
-                                placeholder="Search by tracking ID or title…"
+                                placeholder={t.requests.searchPlaceholder}
                                 label="Search requests"
                             />
                             <Sheet>
                                 <SheetTrigger asChild>
-                                    <Button variant="outline" className="shrink-0 @5xl:hidden" aria-label="Open filters">
+                                    <Button variant="outline" className="shrink-0 @5xl:hidden" aria-label={t.common.filters}>
                                         <SlidersHorizontal />
-                                        <span className="hidden sm:inline">Filters</span>
+                                        <span className="hidden sm:inline">{t.common.filters}</span>
                                         {chips.length > 0 && (
                                             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
                                                 {chips.length}
@@ -271,16 +290,16 @@ export default function MyRequests(): JSX.Element {
                                 </SheetTrigger>
                                 <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-2xl">
                                     <SheetHeader>
-                                        <SheetTitle>Filter requests</SheetTitle>
+                                        <SheetTitle>{t.common.filters}</SheetTitle>
                                         <SheetDescription>Narrow the list by type, status, or Gear module.</SheetDescription>
                                     </SheetHeader>
                                     <div className="grid grid-cols-1 gap-3 overflow-y-auto px-4 sm:grid-cols-2">{filterControls}</div>
                                     <SheetFooter className="flex-row">
                                         <Button variant="outline" className="flex-1" onClick={handleClearAll}>
-                                            Reset
+                                            {t.common.reset}
                                         </Button>
                                         <SheetClose asChild>
-                                            <Button className="flex-1">Show results</Button>
+                                            <Button className="flex-1">{t.common.showResults}</Button>
                                         </SheetClose>
                                     </SheetFooter>
                                 </SheetContent>

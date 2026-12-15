@@ -73,7 +73,6 @@ export function Button({
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Comp = asChild ? Slot : 'button';
     const isDisabled = disabledForPermission ? true : disabled;
 

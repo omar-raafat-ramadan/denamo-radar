@@ -32,6 +32,32 @@ export class PermissionsService {
   }
 
   // ------------------------------------------------------------
+  // MARK: Effective Permissions For User (Role + Assigned HOD)
+  // ------------------------------------------------------------
+  // A user linked as HOD for one or more departments (via Users Management)
+  // automatically receives department visibility and business approval rights
+  // for those departments, regardless of their base role.
+  async getPermissionsForUser(
+    userId: string,
+    role: Role,
+  ): Promise<Permission[]> {
+    const base = await this.getPermissionsForRole(role);
+    if (LOCKED_ROLES.includes(role)) return base;
+
+    const headedCount =
+      typeof this.permissionsRepository.countHeadedDepartments === 'function'
+        ? await this.permissionsRepository.countHeadedDepartments(userId)
+        : 0;
+
+    if (headedCount <= 0) return base;
+
+    const effective = new Set<Permission>(base);
+    effective.add(Permission.REQUESTS_READ_DEPARTMENT);
+    effective.add(Permission.REQUESTS_APPROVE_BUSINESS);
+    return [...effective];
+  }
+
+  // ------------------------------------------------------------
   // MARK: Batch Effective Permissions By Roles
   // ------------------------------------------------------------
   // Loads permissions for a set of roles in a single DB query to avoid N+1

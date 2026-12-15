@@ -32,7 +32,7 @@ export default function SegmentedControl<T extends string>({ label, value, optio
                         onClick={() => onChange(option.value)}
                         className={cn(
                             'flex-1 rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:flex-none',
-                            isSelected && 'bg-background text-foreground shadow-xs'
+                            isSelected && 'bg-primary text-primary-foreground shadow-xs hover:text-primary-foreground'
                         )}
                     >
                         {option.label}

@@ -16,6 +16,7 @@ import {
   ReasonType,
   RequestStatus,
   RequestType,
+  Role,
   UatResultStatus,
 } from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
@@ -237,10 +238,13 @@ export class RequestsService {
       this.i18n,
     );
 
+    const effectiveHodId =
+      existing.department?.hodId ?? existing.approvingHodId ?? null;
+
     const route = resolveInitialSubmissionRoute(
       existing.type,
       existing.businessImpact!,
-      existing.approvingHodId,
+      effectiveHodId,
     );
 
     const submitted = await this.requestsRepository.submitDraft(
@@ -248,33 +252,22 @@ export class RequestsService {
       existing.type,
       route.status,
       route.currentOwnerId,
+      effectiveHodId,
     );
 
-    // US-027: Critical defects bypass HOD approval and notify Technology + Department HOD
-    if (
-      submitted.type === RequestType.DEFECT &&
-      submitted.status === RequestStatus.PENDING_TECH_REVIEW
-    ) {
-      const techEmails = await this.requestsRepository.findTechReviewerEmails();
-      const tracking = submitted.trackingId ?? submitted.id;
-      const notifications: Promise<void>[] = [
-        this.mailService.sendNotificationEmail(
-          techEmails,
-          `[CRITICAL DEFECT] ${tracking} routed directly to Technology`,
-          `Critical defect "${submitted.title ?? tracking}" (${tracking}) from ${submitted.department.name} bypassed HOD approval and requires immediate Technology review.`,
-        ),
-      ];
-      if (submitted.approvingHod?.email) {
-        notifications.push(
-          this.mailService.sendNotificationEmail(
-            submitted.approvingHod.email,
-            `[CRITICAL DEFECT] ${tracking} expedited to Technology`,
-            `Critical defect "${submitted.title ?? tracking}" (${tracking}) submitted in ${submitted.department.name} was expedited directly to Technology review.`,
-          ),
-        );
-      }
-      await Promise.allSettled(notifications);
-    }
+    await this.recordHistory(
+      submitted.id,
+      user.id,
+      'SUBMIT',
+      RequestStatus.DRAFT,
+      submitted.status,
+    );
+
+    const requesterEmail = existing.requester?.email ?? user.email;
+    const hodEmail =
+      submitted.approvingHod?.email ?? existing.department?.hod?.email ?? null;
+
+    await this.notifyAfterSubmission(submitted, requesterEmail, hodEmail);
 
     return {
       message: this.i18n.t('messages.requestSubmitted'),
@@ -470,16 +463,48 @@ export class RequestsService {
 
     // If a submitted normal defect is escalated to CRITICAL before HOD approval,
     // route it directly to Pending Tech Review per US-016.
-    if (
+    const escalatedToCritical =
       existing.status === RequestStatus.PENDING_HOD_APPROVAL &&
       existing.type === RequestType.DEFECT &&
-      merged.businessImpact === 'CRITICAL'
-    ) {
+      merged.businessImpact === 'CRITICAL';
+
+    if (escalatedToCritical) {
       updateData.status = RequestStatus.PENDING_TECH_REVIEW;
       updateData.currentOwnerId = null;
     }
 
     const updated = await this.requestsRepository.update(id, updateData);
+
+    if (escalatedToCritical) {
+      await this.recordHistory(
+        id,
+        user.id,
+        'ESCALATE_CRITICAL',
+        RequestStatus.PENDING_HOD_APPROVAL,
+        RequestStatus.PENDING_TECH_REVIEW,
+      );
+      const techEmails = await this.requestsRepository.findTechReviewerEmails();
+      const tracking = updated.trackingId ?? updated.id;
+      const hodEmail =
+        updated.approvingHod?.email ?? existing.department?.hod?.email ?? null;
+      const notifications: Promise<unknown>[] = [
+        this.mailService.sendNotificationEmail(
+          techEmails,
+          `[CRITICAL DEFECT] ${tracking} routed directly to Technology`,
+          `Defect "${updated.title ?? tracking}" (${tracking}) was escalated to Critical impact and routed directly to Technology review.`,
+        ),
+      ];
+      if (hodEmail) {
+        notifications.push(
+          this.mailService.sendNotificationEmail(
+            hodEmail,
+            `[CRITICAL DEFECT] ${tracking} expedited to Technology`,
+            `Defect "${updated.title ?? tracking}" (${tracking}) was escalated to Critical impact and expedited directly to Technology review.`,
+          ),
+        );
+      }
+      await Promise.allSettled(notifications);
+    }
 
     return {
       message: this.i18n.t('messages.requestUpdated'),
@@ -532,9 +557,7 @@ export class RequestsService {
   // MARK: List Requests (RBAC Scoped)
   // ------------------------------------------------------------
   async findAll(user: AuthenticatedUser, query: QueryRequestsDto) {
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
 
     let scopeWhere: Prisma.RequestWhereInput;
     if (permissions.includes(Permission.REQUESTS_READ_ALL)) {
@@ -622,6 +645,14 @@ export class RequestsService {
       currentOwnerId: null,
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'HOD_APPROVE',
+      RequestStatus.PENDING_HOD_APPROVAL,
+      RequestStatus.PENDING_TECH_REVIEW,
+    );
+
     // Notify requester and Technology reviewers
     const techEmails = await this.requestsRepository.findTechReviewerEmails();
     const tracking = updated.trackingId ?? updated.id;
@@ -688,6 +719,14 @@ export class RequestsService {
 
     const tracking = updated.trackingId ?? updated.id;
     const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.recordHistory(
+      id,
+      user.id,
+      'HOD_REJECT',
+      RequestStatus.PENDING_HOD_APPROVAL,
+      RequestStatus.HOD_REJECTED,
+      reasonText,
+    );
     await this.mailService
       .sendNotificationEmail(
         request.requester.email,
@@ -786,6 +825,15 @@ export class RequestsService {
         : {}),
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'PRODUCT_TRIAGE',
+      RequestStatus.PENDING_TECH_REVIEW,
+      RequestStatus.UNDER_ASSESSMENT,
+      dto.triageNotes?.trim() ?? null,
+    );
+
     return {
       message: this.i18n.t('messages.requestTriaged'),
       request: updated,
@@ -805,20 +853,23 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    if (
-      request.status !== RequestStatus.PENDING_TECH_REVIEW &&
-      request.status !== RequestStatus.UNDER_ASSESSMENT
-    ) {
+    const isFeature = request.type === RequestType.FEATURE;
+    const allowedDeclineStatuses: RequestStatus[] = isFeature
+      ? [RequestStatus.PENDING_TECH_REVIEW, RequestStatus.UNDER_ASSESSMENT]
+      : [
+          RequestStatus.PENDING_TECH_REVIEW,
+          RequestStatus.UNDER_ASSESSMENT,
+          RequestStatus.IN_QA,
+        ];
+
+    if (!allowedDeclineStatuses.includes(request.status)) {
       throw new BadRequestException(
         this.i18n.t('errors.requestNotPendingTechReview'),
       );
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
 
-    const isFeature = request.type === RequestType.FEATURE;
     const requiredPermission = isFeature
       ? Permission.REQUESTS_TRIAGE_PRODUCT
       : Permission.REQUESTS_TEST;
@@ -857,6 +908,14 @@ export class RequestsService {
 
     const tracking = updated.trackingId ?? updated.id;
     const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.recordHistory(
+      id,
+      user.id,
+      'DECLINE',
+      request.status,
+      nextStatus,
+      reasonText,
+    );
     await this.mailService
       .sendNotificationEmail(
         request.requester.email,
@@ -915,6 +974,15 @@ export class RequestsService {
       assessedAt: new Date(),
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'TECH_ASSESS',
+      request.status,
+      RequestStatus.ASSESSED,
+      dto.technicalImpact.trim(),
+    );
+
     return {
       message: this.i18n.t('messages.requestAssessed'),
       request: updated,
@@ -941,9 +1009,7 @@ export class RequestsService {
       throw new BadRequestException(this.i18n.t('errors.requestNotAssessed'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     const canPrioritize =
       permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
       permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT);
@@ -975,6 +1041,15 @@ export class RequestsService {
         deferralReason: null,
       });
 
+      await this.recordHistory(
+        id,
+        user.id,
+        'PRIORITIZE_APPROVE',
+        request.status,
+        RequestStatus.APPROVED_FOR_PLANNING,
+        comment ?? `Priority: ${dto.priority}`,
+      );
+
       return {
         message: this.i18n.t('messages.requestPrioritizedApproved'),
         request: updated,
@@ -1003,6 +1078,14 @@ export class RequestsService {
       const reasonText = comment
         ? `${deferralReason} — ${comment}`
         : deferralReason;
+      await this.recordHistory(
+        id,
+        user.id,
+        'DEFER',
+        request.status,
+        RequestStatus.DEFERRED,
+        reasonText,
+      );
       await this.mailService
         .sendNotificationEmail(
           request.requester.email,
@@ -1052,6 +1135,14 @@ export class RequestsService {
     });
 
     const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.recordHistory(
+      id,
+      user.id,
+      'DECLINE',
+      request.status,
+      nextStatus,
+      reasonText,
+    );
     await this.mailService
       .sendNotificationEmail(
         request.requester.email,
@@ -1101,6 +1192,14 @@ export class RequestsService {
       plannedById: user.id,
       plannedAt: new Date(),
     });
+
+    await this.recordHistory(
+      id,
+      user.id,
+      'FINALIZE_REQUIREMENTS',
+      RequestStatus.APPROVED_FOR_PLANNING,
+      RequestStatus.PLANNED,
+    );
 
     return {
       message: this.i18n.t('messages.requestPlanned'),
@@ -1213,6 +1312,17 @@ export class RequestsService {
       scheduledAt: new Date(),
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'SCHEDULE_DEVELOPMENT',
+      request.status,
+      updated.status,
+      dto.developmentPlanType === DevelopmentPlanType.SPRINT
+        ? `Scheduled in ${dto.sprintName!.trim()}`
+        : 'Scheduled in Backlog',
+    );
+
     return {
       message: this.i18n.t('messages.requestScheduledForDevelopment'),
       request: updated,
@@ -1242,6 +1352,14 @@ export class RequestsService {
       currentOwnerId: user.id,
       developmentStartedAt: new Date(),
     });
+
+    await this.recordHistory(
+      id,
+      user.id,
+      'START_DEVELOPMENT',
+      RequestStatus.PLANNED,
+      RequestStatus.IN_PROGRESS,
+    );
 
     return {
       message: this.i18n.t('messages.developmentStarted'),
@@ -1291,6 +1409,15 @@ export class RequestsService {
       currentOwnerId: null,
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'COMPLETE_DEVELOPMENT',
+      RequestStatus.IN_PROGRESS,
+      RequestStatus.IN_QA,
+      dto.implementationNotes?.trim() ?? null,
+    );
+
     const qaEmails = await this.requestsRepository.findQaEngineerEmails();
     if (qaEmails.length > 0) {
       const tracking = updated.trackingId ?? updated.id;
@@ -1317,9 +1444,7 @@ export class RequestsService {
       return;
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     if (!permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)) {
       throw new ForbiddenException(this.i18n.t('errors.notAssignedDeveloper'));
     }
@@ -1369,6 +1494,15 @@ export class RequestsService {
           currentOwnerId: request.requesterId,
         },
       );
+
+    await this.recordHistory(
+      id,
+      user.id,
+      'QA_PASS',
+      RequestStatus.IN_QA,
+      RequestStatus.PENDING_UAT,
+      dto.notes?.trim() ?? null,
+    );
 
     const tracking = updated.trackingId ?? updated.id;
     await this.mailService
@@ -1421,6 +1555,15 @@ export class RequestsService {
         },
       );
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'QA_FAIL',
+      RequestStatus.IN_QA,
+      RequestStatus.IN_PROGRESS,
+      dto.failureDetails.trim(),
+    );
+
     if (request.assignedDeveloper?.email) {
       const tracking = updated.trackingId ?? updated.id;
       await this.mailService
@@ -1442,9 +1585,7 @@ export class RequestsService {
   // MARK: View Pending UAT Requests
   // ------------------------------------------------------------
   async findUatQueue(user: AuthenticatedUser, query: QueryRequestsDto) {
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     const where = this.buildFilterWhere(query, {});
     where.status = RequestStatus.PENDING_UAT;
 
@@ -1501,6 +1642,15 @@ export class RequestsService {
         },
       );
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'UAT_APPROVE',
+      RequestStatus.PENDING_UAT,
+      RequestStatus.READY_FOR_RELEASE,
+      dto.feedback?.trim() ?? null,
+    );
+
     const techEmails = await this.requestsRepository.findTechReviewerEmails();
     if (techEmails.length > 0) {
       const tracking = updated.trackingId ?? updated.id;
@@ -1550,6 +1700,15 @@ export class RequestsService {
         },
       );
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'UAT_REJECT',
+      RequestStatus.PENDING_UAT,
+      RequestStatus.IN_PROGRESS,
+      dto.feedback.trim(),
+    );
+
     if (request.assignedDeveloper?.email) {
       const tracking = updated.trackingId ?? updated.id;
       await this.mailService
@@ -1579,12 +1738,11 @@ export class RequestsService {
       return;
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     if (
-      permissions.includes(Permission.REQUESTS_UAT) &&
-      permissions.includes(Permission.REQUESTS_READ_ALL)
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT) ||
+      (permissions.includes(Permission.REQUESTS_UAT) &&
+        permissions.includes(Permission.REQUESTS_READ_ALL))
     ) {
       return;
     }
@@ -1645,6 +1803,15 @@ export class RequestsService {
       releaseApprovalNotes: dto.notes?.trim() ?? null,
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'APPROVE_RELEASE',
+      RequestStatus.READY_FOR_RELEASE,
+      RequestStatus.READY_FOR_RELEASE,
+      dto.notes?.trim() ?? null,
+    );
+
     return {
       message: this.i18n.t('messages.releaseApproved'),
       request: updated,
@@ -1659,9 +1826,7 @@ export class RequestsService {
     user: AuthenticatedUser,
     dto: RecordReleaseDto,
   ) {
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     if (
       !permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) &&
       !permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)
@@ -1701,6 +1866,17 @@ export class RequestsService {
       currentOwnerId: request.requesterId,
     });
 
+    await this.recordHistory(
+      id,
+      user.id,
+      'RECORD_RELEASE',
+      RequestStatus.READY_FOR_RELEASE,
+      RequestStatus.RELEASED,
+      dto.releaseNotes?.trim()
+        ? `${dto.releaseVersion.trim()} — ${dto.releaseNotes.trim()}`
+        : dto.releaseVersion.trim(),
+    );
+
     const tracking = updated.trackingId ?? updated.id;
     await this.mailService
       .sendNotificationEmail(
@@ -1735,9 +1911,7 @@ export class RequestsService {
 
     const isOwner = request.requesterId === user.id;
     if (!isOwner) {
-      const permissions = await this.permissionsService.getPermissionsForRole(
-        user.role,
-      );
+      const permissions = await this.getEffectivePermissions(user);
       const isTechRep =
         permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
         permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL) ||
@@ -1839,9 +2013,7 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds =
       await this.resolveAccessibleDepartmentIds(user);
     this.assertCanView(request, user, permissions, assignedDepartmentIds);
@@ -1875,14 +2047,64 @@ export class RequestsService {
       .catch(() => undefined);
 
     if (this.notificationsService) {
-      const req = await this.requestsRepository.findById(requestId).catch(() => null);
+      const req = await this.requestsRepository
+        .findById(requestId)
+        .catch(() => null);
       if (req) {
         const recipients = new Set<string>();
-        if (req.requesterId && req.requesterId !== actorId) recipients.add(req.requesterId);
-        if (req.currentOwnerId && req.currentOwnerId !== actorId) recipients.add(req.currentOwnerId);
-        if (req.approvingHodId && req.approvingHodId !== actorId && toStatus === RequestStatus.PENDING_HOD_APPROVAL) {
+        if (req.requesterId && req.requesterId !== actorId) {
+          recipients.add(req.requesterId);
+        }
+        if (req.currentOwnerId && req.currentOwnerId !== actorId) {
+          recipients.add(req.currentOwnerId);
+        }
+        if (
+          req.approvingHodId &&
+          req.approvingHodId !== actorId &&
+          (toStatus === RequestStatus.PENDING_HOD_APPROVAL ||
+            (toStatus === RequestStatus.PENDING_TECH_REVIEW &&
+              req.type === RequestType.DEFECT &&
+              req.businessImpact === 'CRITICAL'))
+        ) {
           recipients.add(req.approvingHodId);
         }
+
+        if (
+          toStatus === RequestStatus.PENDING_TECH_REVIEW &&
+          typeof this.requestsRepository.findUserIdsByRoles === 'function'
+        ) {
+          const techIds = await this.requestsRepository
+            .findUserIdsByRoles([
+              Role.PRODUCT_OWNER,
+              Role.TECH_HOD,
+              Role.ENGINEERING_MANAGER,
+            ])
+            .catch(() => []);
+          for (const uid of techIds) {
+            if (uid !== actorId) recipients.add(uid);
+          }
+        } else if (
+          toStatus === RequestStatus.IN_QA &&
+          typeof this.requestsRepository.findUserIdsByRoles === 'function'
+        ) {
+          const qaIds = await this.requestsRepository
+            .findUserIdsByRoles([Role.QA_ENGINEER])
+            .catch(() => []);
+          for (const uid of qaIds) {
+            if (uid !== actorId) recipients.add(uid);
+          }
+        } else if (
+          toStatus === RequestStatus.READY_FOR_RELEASE &&
+          typeof this.requestsRepository.findUserIdsByRoles === 'function'
+        ) {
+          const releaseIds = await this.requestsRepository
+            .findUserIdsByRoles([Role.TECH_HOD, Role.ENGINEERING_MANAGER])
+            .catch(() => []);
+          for (const uid of releaseIds) {
+            if (uid !== actorId) recipients.add(uid);
+          }
+        }
+
         const label = req.trackingId ?? req.title ?? 'Request';
         await this.notificationsService
           .createMany(
@@ -1908,7 +2130,7 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(user.role);
+    const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds = await this.resolveAccessibleDepartmentIds(user);
     this.assertCanView(request, user, permissions, assignedDepartmentIds);
 
@@ -1921,7 +2143,7 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(user.role);
+    const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds = await this.resolveAccessibleDepartmentIds(user);
     this.assertCanView(request, user, permissions, assignedDepartmentIds);
 
@@ -1995,14 +2217,22 @@ export class RequestsService {
       );
     } else if (submitted.status === RequestStatus.PENDING_TECH_REVIEW) {
       const techEmails = await this.requestsRepository.findTechReviewerEmails();
-      const recipients = hodEmail ? [...techEmails, hodEmail] : techEmails;
       notifications.push(
         this.mailService.sendNotificationEmail(
-          recipients,
-          `Critical defect ${tracking} submitted for immediate Tech Review`,
-          `Critical defect "${submitted.title ?? tracking}" (${tracking}) bypassed HOD approval and is awaiting Technology review.`,
+          techEmails,
+          `[CRITICAL DEFECT] ${tracking} routed directly to Technology`,
+          `Critical defect "${submitted.title ?? tracking}" (${tracking}) bypassed HOD approval and requires immediate Technology review.`,
         ),
       );
+      if (hodEmail) {
+        notifications.push(
+          this.mailService.sendNotificationEmail(
+            hodEmail,
+            `[CRITICAL DEFECT] ${tracking} expedited to Technology`,
+            `Critical defect "${submitted.title ?? tracking}" (${tracking}) was expedited directly to Technology review.`,
+          ),
+        );
+      }
     }
 
     await Promise.allSettled(notifications);
@@ -2017,9 +2247,7 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds =
       await this.resolveAccessibleDepartmentIds(user);
     this.assertCanView(request, user, permissions, assignedDepartmentIds);
@@ -2111,9 +2339,7 @@ export class RequestsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     const assignedDepartmentIds =
       await this.resolveAccessibleDepartmentIds(user);
     this.assertCanView(request, user, permissions, assignedDepartmentIds);
@@ -2200,6 +2426,15 @@ export class RequestsService {
     return [user.departmentId];
   }
 
+  private async getEffectivePermissions(
+    user: AuthenticatedUser,
+  ): Promise<Permission[]> {
+    if (typeof this.permissionsService.getPermissionsForUser === 'function') {
+      return this.permissionsService.getPermissionsForUser(user.id, user.role);
+    }
+    return this.permissionsService.getPermissionsForRole(user.role);
+  }
+
   private async assertCanPerformHodDecision(
     request: {
       departmentId: string;
@@ -2208,9 +2443,7 @@ export class RequestsService {
     },
     user: AuthenticatedUser,
   ): Promise<void> {
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.getEffectivePermissions(user);
     if (permissions.includes(Permission.REQUESTS_READ_ALL)) return;
 
     const headedIds =

@@ -66,6 +66,9 @@ export default function Checkbox({
     testId = testIds.checkbox.base,
     ...props
 }: CheckboxProps): React.JSX.Element {
+    void _backgroundShade;
+    void _indicatorBackgroundShade;
+    void _checkIcon;
     // ----------------------------------------------------------------------------------------------------
     // MARK: Main Component UI
     // ----------------------------------------------------------------------------------------------------

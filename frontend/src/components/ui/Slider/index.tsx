@@ -1,4 +1,4 @@
-import { useCallback, type JSX } from 'react';
+import type { JSX } from 'react';
 
 import { componentsConfig } from '@/components/config';
 
@@ -32,11 +32,11 @@ export default function Slider({
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
-    const getValues = useCallback(() => {
+    function getValues(): number[] {
         if (Array.isArray(value)) return value;
         if (Array.isArray(defaultValue)) return defaultValue;
         return [min, max];
-    }, [value, defaultValue, min, max]);
+    }
 
     const _values = getValues();
 

@@ -1,7 +1,6 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useMemo } from 'react';
 
 import { cva, type VariantProps } from 'class-variance-authority';
 
@@ -170,25 +169,17 @@ function FieldError({
 }: React.ComponentProps<'div'> & {
     errors?: Array<{ message?: string } | undefined>;
 }): JSX.Element | null {
-    const content = useMemo(() => {
-        if (children) {
-            return children;
-        }
-
-        if (!errors?.length) {
-            return null;
-        }
-
-        if (errors.length == 1) {
-            return errors[0]?.message;
-        }
-
-        return (
-            <ul className="ml-4 flex list-disc flex-col gap-1">
-                {errors.map((error, index) => error?.message && <li key={index}>{error.message}</li>)}
-            </ul>
-        );
-    }, [children, errors]);
+    const content = children
+        ? children
+        : !errors?.length
+          ? null
+          : errors.length == 1
+            ? errors[0]?.message
+            : (
+                  <ul className="ml-4 flex list-disc flex-col gap-1">
+                      {errors.map((error, index) => error?.message && <li key={index}>{error.message}</li>)}
+                  </ul>
+              );
 
     if (!content) {
         return null;

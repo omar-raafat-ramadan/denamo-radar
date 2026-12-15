@@ -1,0 +1,128 @@
+'use client';
+
+import type { FormEvent, JSX } from 'react';
+import { useState } from 'react';
+
+import { useReasons } from '@/features/master-data/hooks/useMasterData';
+
+import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
+import type { PrioritizationDecision, Request, RequestPriority } from '../../../types/Request';
+import type { RequestDetails } from '../../../types/RequestDetails';
+
+import {
+    NATIVE_SELECT_CLASS,
+    NATIVE_TEXTAREA_CLASS,
+    PRIORITY_OPTIONS,
+    WorkflowField,
+    WorkflowFormDialog,
+} from './WorkflowDialogPrimitives';
+
+type PrioritizeDialogProps = {
+    request: Request | RequestDetails;
+    action: ReturnType<typeof useRequestWorkflowActions>['prioritize'];
+    onClose: () => void;
+};
+
+export default function PrioritizeDialog({ request, action, onClose }: PrioritizeDialogProps): JSX.Element {
+    const detail = request as Partial<RequestDetails>;
+    const declineReasonType = request.type === 'FEATURE' ? 'FEATURE_DECLINE' : 'DEFECT_DECLINE';
+    const { reasons: declineReasons } = useReasons({ type: declineReasonType }, true);
+
+    const [prioritizeDecision, setPrioritizeDecision] = useState<PrioritizationDecision>('APPROVE');
+    const [priority, setPriority] = useState<RequestPriority>(request.priority ?? 'HIGH');
+    const [deferralReason, setDeferralReason] = useState(detail.deferralReason ?? '');
+    const [prioritizeReasonId, setPrioritizeReasonId] = useState('');
+    const [prioritizeComment, setPrioritizeComment] = useState('');
+
+    function handleSubmit(e: FormEvent): void {
+        e.preventDefault();
+        action.mutate(
+            {
+                decision: prioritizeDecision,
+                ...(prioritizeDecision === 'APPROVE' ? { priority } : {}),
+                ...(prioritizeDecision === 'DEFER' ? { deferralReason: deferralReason.trim(), priority } : {}),
+                ...(prioritizeDecision === 'DECLINE' ? { reasonId: prioritizeReasonId } : {}),
+                ...(prioritizeComment.trim() ? { comment: prioritizeComment.trim() } : {}),
+            },
+            { onSuccess: onClose }
+        );
+    }
+
+    return (
+        <WorkflowFormDialog
+            open
+            onClose={onClose}
+            size="lg"
+            title="Prioritize Request"
+            description="Approve for planning, defer to a later cycle, or decline with a reason."
+            onSubmit={handleSubmit}
+            submitLabel="Save Decision"
+            submitVariant={prioritizeDecision === 'DECLINE' ? 'destructive' : 'default'}
+            isPending={action.isPending}
+        >
+            <WorkflowField label="Decision *">
+                <select
+                    value={prioritizeDecision}
+                    onChange={(e) => setPrioritizeDecision(e.target.value as PrioritizationDecision)}
+                    className={NATIVE_SELECT_CLASS}
+                >
+                    <option value="APPROVE">Approve for Planning</option>
+                    <option value="DEFER">Defer</option>
+                    <option value="DECLINE">Decline</option>
+                </select>
+            </WorkflowField>
+            {prioritizeDecision !== 'DECLINE' && (
+                <WorkflowField label={`Priority ${prioritizeDecision === 'APPROVE' ? '*' : '(optional)'}`}>
+                    <select
+                        value={priority}
+                        onChange={(e) => setPriority(e.target.value as RequestPriority)}
+                        className={NATIVE_SELECT_CLASS}
+                    >
+                        {PRIORITY_OPTIONS.map((p) => (
+                            <option key={p} value={p}>
+                                {p}
+                            </option>
+                        ))}
+                    </select>
+                </WorkflowField>
+            )}
+            {prioritizeDecision === 'DEFER' && (
+                <WorkflowField label="Deferral Reason *">
+                    <textarea
+                        rows={3}
+                        value={deferralReason}
+                        onChange={(e) => setDeferralReason(e.target.value)}
+                        required
+                        placeholder="Explain why this request is deferred…"
+                        className={NATIVE_TEXTAREA_CLASS}
+                    />
+                </WorkflowField>
+            )}
+            {prioritizeDecision === 'DECLINE' && (
+                <WorkflowField label="Decline Reason *">
+                    <select
+                        value={prioritizeReasonId}
+                        onChange={(e) => setPrioritizeReasonId(e.target.value)}
+                        required
+                        className={NATIVE_SELECT_CLASS}
+                    >
+                        <option value="">Select reason…</option>
+                        {declineReasons.map((r) => (
+                            <option key={r.id} value={r.id}>
+                                {r.label}
+                            </option>
+                        ))}
+                    </select>
+                </WorkflowField>
+            )}
+            <WorkflowField label="Comments (optional)">
+                <textarea
+                    rows={2}
+                    value={prioritizeComment}
+                    onChange={(e) => setPrioritizeComment(e.target.value)}
+                    className={NATIVE_TEXTAREA_CLASS}
+                />
+            </WorkflowField>
+        </WorkflowFormDialog>
+    );
+}

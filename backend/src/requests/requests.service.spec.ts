@@ -226,12 +226,23 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     );
   });
 
-  it('routes a normal defect to PENDING_HOD_APPROVAL with approving HOD as owner', async () => {
-    repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
+  it('routes a normal defect to PENDING_HOD_APPROVAL with approving HOD as owner and sends receipt + HOD notification', async () => {
+    repository.findRawWithAttachments.mockResolvedValue({
+      ...completeDefectDraft,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: {
+        id: 'dept-1',
+        name: 'Finance',
+        hodId: 'hod-1',
+        hod: { id: 'hod-1', email: 'hod@yourparts.com' },
+      },
+    });
     repository.submitDraft.mockResolvedValue({
       id: 'req-1',
       trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
       status: RequestStatus.PENDING_HOD_APPROVAL,
+      approvingHod: { id: 'hod-1', email: 'hod@yourparts.com' },
     });
 
     const result = await service.submit('req-1', requesterUser);
@@ -241,14 +252,31 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       RequestType.DEFECT,
       RequestStatus.PENDING_HOD_APPROVAL,
       'hod-1',
+      'hod-1',
     );
     expect(result.request.trackingId).toBe('DEF-00001');
+    expect(repository.addHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: 'req-1',
+        action: 'SUBMIT',
+        fromStatus: RequestStatus.DRAFT,
+        toStatus: RequestStatus.PENDING_HOD_APPROVAL,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
   });
 
-  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW and notifies Tech + HOD', async () => {
+  it('routes a CRITICAL defect directly to PENDING_TECH_REVIEW and notifies requester + Tech + HOD', async () => {
     repository.findRawWithAttachments.mockResolvedValue({
       ...completeDefectDraft,
       businessImpact: BusinessImpact.CRITICAL,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+      department: {
+        id: 'dept-1',
+        name: 'Finance',
+        hodId: 'hod-1',
+        hod: { id: 'hod-1', email: 'hod@yourparts.com' },
+      },
     });
     repository.submitDraft.mockResolvedValue({
       id: 'req-1',
@@ -267,8 +295,46 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       RequestType.DEFECT,
       RequestStatus.PENDING_TECH_REVIEW,
       null,
+      'hod-1',
     );
-    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(2);
+    expect(repository.addHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestId: 'req-1',
+        action: 'SUBMIT',
+        toStatus: RequestStatus.PENDING_TECH_REVIEW,
+      }),
+    );
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(3);
+  });
+
+  it('rejects submitting a request whose title is outside 8-120 characters', async () => {
+    await expect(
+      service.create(requesterUser, {
+        type: RequestType.FEATURE,
+        submit: true,
+        gearModuleId: 'mod-1',
+        title: 'Short',
+        businessImpact: BusinessImpact.MEDIUM,
+        currentProcessPainPoint: 'Manual CSV exports',
+        requestedFunctionality: 'Real-time alert',
+        expectedBusinessOutcome: 'Faster approvals',
+        affectedDepartments: [AffectedDepartmentOption.COMMERCIAL],
+      }),
+    ).rejects.toThrow(BadRequestException);
+
+    await expect(
+      service.create(requesterUser, {
+        type: RequestType.FEATURE,
+        submit: true,
+        gearModuleId: 'mod-1',
+        title: 'A'.repeat(121),
+        businessImpact: BusinessImpact.MEDIUM,
+        currentProcessPainPoint: 'Manual CSV exports',
+        requestedFunctionality: 'Real-time alert',
+        expectedBusinessOutcome: 'Faster approvals',
+        affectedDepartments: [AffectedDepartmentOption.COMMERCIAL],
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 
   // ------------------------------------------------------------
@@ -1619,5 +1685,89 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
 
     expect(result.trackingId).toBe('DEF-00001');
     expect(result.history).toHaveLength(1);
+  });
+
+  it('allows Product Owner to perform Business UAT (Stage 09: Requester / HOD delegate + Product)', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-99',
+      sessionId: 'sess-po',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_TRIAGE_PRODUCT,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PENDING_UAT,
+    });
+    repository.recordUatResultAndUpdateRequest.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.READY_FOR_RELEASE,
+      uatResults: [{ id: 'uat-po-1', status: UatResultStatus.APPROVED }],
+    });
+
+    const result = await service.approveUat('req-1', poUser, {
+      feedback: 'Validated with stakeholder',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.READY_FOR_RELEASE);
+    expect(repository.addHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'UAT_APPROVE',
+        fromStatus: RequestStatus.PENDING_UAT,
+        toStatus: RequestStatus.READY_FOR_RELEASE,
+      }),
+    );
+  });
+
+  it('allows QA Engineer to decline a DEFECT during IN_QA with DEFECT_DECLINE reason and records history', async () => {
+    const qaUser = {
+      id: 'qa-1',
+      email: 'qa@yourparts.com',
+      role: Role.QA_ENGINEER,
+      departmentId: 'dept-99',
+      sessionId: 'sess-qa',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_TEST,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      type: RequestType.DEFECT,
+      trackingId: 'DEF-00009',
+      status: RequestStatus.IN_QA,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+    });
+    repository.findActiveReasonByIdAndType.mockResolvedValue({
+      id: 'reason-def-1',
+      label: 'Working as designed',
+      type: 'DEFECT_DECLINE',
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00009',
+      title: 'VAT miscalculation',
+      status: RequestStatus.DEFECT_DECLINED,
+    });
+
+    const result = await service.decline('req-1', qaUser, {
+      reasonId: 'reason-def-1',
+      comment: 'Confirmed expected tax behavior',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.DEFECT_DECLINED);
+    expect(repository.addHistory).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'DECLINE',
+        fromStatus: RequestStatus.IN_QA,
+        toStatus: RequestStatus.DEFECT_DECLINED,
+      }),
+    );
   });
 });

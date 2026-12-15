@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { formatFileSize } from '@/components/ui/FileDropzone';
 import { cn } from '@/components/utils';
 
-import { useRequestWorkflowActions } from '../hooks/useRequestWorkflowActions';
+import { useRequestAttachments } from '../hooks/useRequestAttachments';
 import type { RequestAttachment } from '../types/RequestDetails';
 
 function getAttachmentIcon(mimeType: string): JSX.Element {
@@ -31,7 +31,7 @@ export default function RequestAttachmentList({
     canDelete = false,
     className,
 }: RequestAttachmentListProps): JSX.Element {
-    const { downloadAttachment, deleteAttachment } = useRequestWorkflowActions(requestId);
+    const { downloadAttachment, deleteAttachment } = useRequestAttachments(requestId);
 
     return (
         <ul className={cn('grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-3', className)}>

@@ -1,10 +1,10 @@
 import type { FileUploadRules } from '@/components/ui/FileDropzone';
 
 export const issueFrequencyOptions = [
-    { value: 'Always', label: 'Always' },
+    { value: 'Every time', label: 'Every time' },
     { value: 'Often', label: 'Often' },
     { value: 'Sometimes', label: 'Sometimes' },
-    { value: 'Once', label: 'Happened once' },
+    { value: 'Happened once', label: 'Happened once' },
     { value: 'Not sure', label: 'Not sure' },
 ] as const;
 
@@ -19,6 +19,7 @@ export const affectedUsersOptions = [
 export const workaroundOptions = [
     { value: 'yes', label: 'Yes' },
     { value: 'no', label: 'No' },
+    { value: 'not_sure', label: 'Not sure' },
 ] as const;
 
 export const deviceBrowserOptions = [
@@ -63,4 +64,4 @@ export const supportingMaterialUploadRules: FileUploadRules = {
     },
 };
 
-export const titleLength = { min: 3, max: 200 };
+export const titleLength = { min: 8, max: 120 };

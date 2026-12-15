@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useState } from 'react';
 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -95,10 +95,10 @@ export default function useInfiniteGet<TItem, S extends FilterSchema>(
         return true;
     });
 
-    const handleLoadMore = useCallback(() => {
+    function handleLoadMore(): void {
         if (isFetchingNextPage || !hasNextPage) return;
         void fetchNextPage();
-    }, [fetchNextPage, hasNextPage, isFetchingNextPage]);
+    }
 
     const isSearchActive = isDebouncing || debouncedSearch !== '';
 

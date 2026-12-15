@@ -30,10 +30,26 @@ export const REASON_TYPE_METADATA = [
 // MARK: Business Impact Options
 // ------------------------------------------------------------
 export const BUSINESS_IMPACT_OPTIONS = [
-  { value: BusinessImpact.CRITICAL, label: 'Critical', sortOrder: 1 },
-  { value: BusinessImpact.HIGH, label: 'High', sortOrder: 2 },
-  { value: BusinessImpact.MEDIUM, label: 'Medium', sortOrder: 3 },
-  { value: BusinessImpact.LOW, label: 'Low', sortOrder: 4 },
+  {
+    value: BusinessImpact.CRITICAL,
+    label: 'Critical — operations blocked.',
+    sortOrder: 1,
+  },
+  {
+    value: BusinessImpact.HIGH,
+    label: 'High — major disruption.',
+    sortOrder: 2,
+  },
+  {
+    value: BusinessImpact.MEDIUM,
+    label: 'Medium — partial impact/workaround.',
+    sortOrder: 3,
+  },
+  {
+    value: BusinessImpact.LOW,
+    label: 'Low — minor issue/improvement',
+    sortOrder: 4,
+  },
 ] as const;
 
 // ------------------------------------------------------------

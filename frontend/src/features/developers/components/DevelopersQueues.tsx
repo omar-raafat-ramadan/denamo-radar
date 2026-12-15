@@ -5,6 +5,7 @@ import type { JSX } from 'react';
 import type { BackendQueueTab } from '@/features/requests/components/workflow/BackendQueueView';
 import BackendQueueView from '@/features/requests/components/workflow/BackendQueueView';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
+import { Permission } from '@/modules/auth/enums/Permission';
 
 const tabs: BackendQueueTab[] = [
     {
@@ -16,8 +17,15 @@ const tabs: BackendQueueTab[] = [
         status: 'UNDER_ASSESSMENT',
         emptyTitle: 'No requests under assessment',
         emptyDescription: 'Requests triaged by Product will appear here for technical assessment.',
+        requiredPermissions: [Permission.REQUESTS_ASSESS_TECHNICAL],
         actions: [
-            { label: 'Assess', modal: 'assess', variant: 'default', whenStatuses: ['UNDER_ASSESSMENT', 'PENDING_TECH_REVIEW'] },
+            {
+                label: 'Assess',
+                modal: 'assess',
+                variant: 'default',
+                whenStatuses: ['UNDER_ASSESSMENT', 'PENDING_TECH_REVIEW'],
+                requiredPermissions: [Permission.REQUESTS_ASSESS_TECHNICAL],
+            },
         ],
     },
     {
@@ -28,9 +36,29 @@ const tabs: BackendQueueTab[] = [
         queryKey: 'development-plan',
         emptyTitle: 'Development plan is empty',
         emptyDescription: 'Planned and in-progress requests will appear here.',
+        requiredPermissions: [Permission.REQUESTS_ASSESS_TECHNICAL, Permission.REQUESTS_IMPLEMENT],
         actions: [
-            { label: 'Schedule', modal: 'schedule-development', variant: 'outline', whenStatuses: ['PLANNED'] },
-            { label: 'Complete & QA', modal: 'complete-development', variant: 'default', whenStatuses: ['IN_PROGRESS'] },
+            {
+                label: 'Schedule',
+                modal: 'schedule-development',
+                variant: 'outline',
+                whenStatuses: ['APPROVED_FOR_PLANNING', 'PLANNED'],
+                requiredPermissions: [Permission.REQUESTS_ASSESS_TECHNICAL],
+            },
+            {
+                label: 'Start Dev',
+                directAction: 'start-development',
+                variant: 'default',
+                whenStatuses: ['PLANNED'],
+                requiredPermissions: [Permission.REQUESTS_IMPLEMENT],
+            },
+            {
+                label: 'Complete & QA',
+                modal: 'complete-development',
+                variant: 'default',
+                whenStatuses: ['IN_PROGRESS'],
+                requiredPermissions: [Permission.REQUESTS_IMPLEMENT],
+            },
         ],
     },
     {
@@ -41,9 +69,16 @@ const tabs: BackendQueueTab[] = [
         queryKey: 'dev-active',
         status: 'IN_PROGRESS',
         emptyTitle: 'No requests in development',
-        emptyDescription: 'Open a planned/scheduled request to start development, or check the Development Plan tab.',
+        emptyDescription: 'Start a planned request from the Development Plan tab to begin implementation.',
+        requiredPermissions: [Permission.REQUESTS_IMPLEMENT, Permission.REQUESTS_ASSESS_TECHNICAL],
         actions: [
-            { label: 'Complete & QA', modal: 'complete-development', variant: 'default', whenStatuses: ['IN_PROGRESS'] },
+            {
+                label: 'Complete & QA',
+                modal: 'complete-development',
+                variant: 'default',
+                whenStatuses: ['IN_PROGRESS'],
+                requiredPermissions: [Permission.REQUESTS_IMPLEMENT],
+            },
         ],
     },
 ];

@@ -3,11 +3,13 @@
 import type { JSX } from 'react';
 import { useState } from 'react';
 
+import { useMutation } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { CircleAlert, ExternalLink, Inbox, Info, RotateCw } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/Button';
 import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
@@ -21,10 +23,16 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { queryClient } from '@/core/http/config';
+import useAxios from '@/core/http/hooks/useAxios';
+import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
+import type { Permission } from '@/modules/auth/enums/Permission';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
 import useFetchQueue from '../../hooks/useFetchQueue';
 import { requestsRoutes } from '../../routes/requestsRoutes';
-import type { Request, RequestStatus } from '../../types/Request';
+import type { Request, RequestStatus, RequestType } from '../../types/Request';
+import type { RequestMutationResponse } from '../../types/RequestUpserted';
 import {
     BusinessImpactBadge,
     RequestPriorityBadge,
@@ -40,9 +48,12 @@ dayjs.extend(relativeTime);
 
 export type QueueActionConfig = {
     label: string;
-    modal: Exclude<WorkflowModalType, null>;
+    modal?: Exclude<WorkflowModalType, null>;
+    directAction?: 'start-development';
     variant?: 'default' | 'outline' | 'destructive';
     whenStatuses?: RequestStatus[];
+    when?: (request: Request) => boolean;
+    requiredPermissions?: Permission[];
 };
 
 export type BackendQueueTab = {
@@ -52,10 +63,12 @@ export type BackendQueueTab = {
     endpoint: string;
     queryKey: string;
     status?: RequestStatus;
+    type?: RequestType;
     emptyTitle: string;
     emptyDescription: string;
     notice?: string;
     actions?: QueueActionConfig[];
+    requiredPermissions?: Permission[];
 };
 
 type BackendQueueViewProps = {
@@ -72,22 +85,45 @@ export default function BackendQueueView({
     initialTabId,
 }: BackendQueueViewProps): JSX.Element {
     const router = useRouter();
-    const matchedInitial = tabs.find((t) => t.id === initialTabId)?.id ?? tabs[0].id;
+    const { axiosInstance } = useAxios();
+    const { hasAnyPermission } = usePermission();
+    const visibleTabs = tabs.filter(
+        (tab) => !tab.requiredPermissions || tab.requiredPermissions.length === 0 || hasAnyPermission(tab.requiredPermissions)
+    );
+    const effectiveTabs = visibleTabs.length > 0 ? visibleTabs : tabs;
+    const matchedInitial = effectiveTabs.find((t) => t.id === initialTabId)?.id ?? effectiveTabs[0].id;
     const [activeTabId, setActiveTabId] = useState(matchedInitial);
     const [page, setPage] = useState(1);
     const [modalState, setModalState] = useState<{ request: Request; modal: WorkflowModalType } | null>(null);
 
-    const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
+    const activeTab = effectiveTabs.find((t) => t.id === activeTabId) ?? effectiveTabs[0];
 
     const { requests, meta, showLoader, isError, refetch } = useFetchQueue(
         activeTab.endpoint,
         [activeTab.queryKey],
         {
             ...(activeTab.status ? { status: activeTab.status } : {}),
+            ...(activeTab.type ? { type: activeTab.type } : {}),
             page,
             limit: 15,
         }
     );
+
+    const startDevelopment = useMutation({
+        mutationFn: async (requestId: string): Promise<RequestMutationResponse> => {
+            const res = await axiosInstance.post<RequestMutationResponse>(
+                requestsRoutes.api.startDevelopment(requestId)
+            );
+            return res.data;
+        },
+        onSuccess: (data) => {
+            void queryClient.invalidateQueries({ queryKey: ['requests'] });
+            void queryClient.invalidateQueries({ queryKey: [activeTab.queryKey] });
+            void refetch();
+            toast.success(data.message || 'Development started. Status is now In Progress.');
+        },
+        onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to start development.')),
+    });
 
     function selectTab(id: string): void {
         setActiveTabId(id);
@@ -101,9 +137,9 @@ export default function BackendQueueView({
                 <p className="text-sm text-pretty text-muted-foreground">{description}</p>
             </header>
 
-            {tabs.length > 1 && (
+            {effectiveTabs.length > 1 && (
                 <div className="flex flex-wrap gap-2 border-b pb-3">
-                    {tabs.map((tab) => {
+                    {effectiveTabs.map((tab) => {
                         const isActive = tab.id === activeTab.id;
                         return (
                             <button
@@ -181,9 +217,14 @@ export default function BackendQueueView({
                                 </TableHeader>
                                 <TableBody>
                                     {requests.map((request) => {
-                                        const rowActions = (activeTab.actions ?? []).filter(
-                                            (a) => !a.whenStatuses || a.whenStatuses.includes(request.status)
-                                        );
+                                        const rowActions = (activeTab.actions ?? []).filter((a) => {
+                                            if (a.whenStatuses && !a.whenStatuses.includes(request.status)) return false;
+                                            if (a.when && !a.when(request)) return false;
+                                            if (a.requiredPermissions && a.requiredPermissions.length > 0 && !hasAnyPermission(a.requiredPermissions)) {
+                                                return false;
+                                            }
+                                            return true;
+                                        });
 
                                         return (
                                             <TableRow
@@ -240,7 +281,17 @@ export default function BackendQueueView({
                                                                 key={action.label}
                                                                 size="sm"
                                                                 variant={action.variant ?? 'default'}
-                                                                onClick={() => setModalState({ request, modal: action.modal })}
+                                                                disabled={
+                                                                    action.directAction === 'start-development' &&
+                                                                    startDevelopment.isPending
+                                                                }
+                                                                onClick={() => {
+                                                                    if (action.directAction === 'start-development') {
+                                                                        startDevelopment.mutate(request.id);
+                                                                    } else if (action.modal) {
+                                                                        setModalState({ request, modal: action.modal });
+                                                                    }
+                                                                }}
                                                             >
                                                                 {action.label}
                                                             </Button>

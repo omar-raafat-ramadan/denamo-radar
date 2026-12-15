@@ -25,6 +25,18 @@ export class DepartmentsService {
   }
 
   // ------------------------------------------------------------
+  // MARK: Find Department By ID
+  // ------------------------------------------------------------
+  async findOne(departmentId: string) {
+    const department =
+      await this.departmentsRepository.findDetailsById(departmentId);
+    if (!department)
+      throw new NotFoundException(this.i18n.t('errors.departmentNotFound'));
+
+    return department;
+  }
+
+  // ------------------------------------------------------------
   // MARK: Create Department
   // ------------------------------------------------------------
   async create(dto: CreateDepartmentDto) {

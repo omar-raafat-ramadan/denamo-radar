@@ -7,7 +7,6 @@ export default function FlagComponent({ country, countryName }: RPNInput.FlagPro
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
-    // eslint-disable-next-line @typescript-eslint/naming-convention
     const Flag = flags[country];
 
     // ----------------------------------------------------------------------------------------------------

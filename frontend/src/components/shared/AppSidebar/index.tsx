@@ -47,13 +47,14 @@ import { reasonsRoutes } from '@/features/rejection_reasons/routes/reasonsRoutes
 import { releaseRoutes } from '@/features/release/routes/releaseRoutes';
 import { requestsRoutes } from '@/features/requests/routes/requestsRoutes';
 import { usersRoutes } from '@/features/users/routes/usersRoutes';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Permission } from '@/modules/auth/enums/Permission';
 import useAuth from '@/modules/auth/hooks/useAuth';
 import useLogout from '@/modules/auth/hooks/useLogout';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
 type NavItem = {
-    title: string;
+    titleKey: keyof ReturnType<typeof useLocale>['t']['nav'];
     href: string;
     icon: LucideIcon;
     requiredPermissions?: Permission[];
@@ -61,12 +62,12 @@ type NavItem = {
 
 const mainNav: NavItem[] = [
     {
-        title: 'Requests',
+        titleKey: 'requests',
         href: appConfig.routes.home,
         icon: ClipboardList,
     },
     {
-        title: 'Approvals',
+        titleKey: 'approvals',
         href: requestsRoutes.pages.approvals(),
         icon: ClipboardCheck,
         requiredPermissions: [Permission.REQUESTS_APPROVE_BUSINESS, Permission.REQUESTS_READ_DEPARTMENT],
@@ -75,62 +76,62 @@ const mainNav: NavItem[] = [
 
 const workflowNav: NavItem[] = [
     {
-        title: 'Product Manager',
+        titleKey: 'productManager',
         href: productManagerRoutes.pages.queues(),
         icon: Layers,
-        requiredPermissions: [Permission.REQUESTS_TRIAGE_PRODUCT, Permission.REQUESTS_READ_ALL],
+        requiredPermissions: [Permission.REQUESTS_TRIAGE_PRODUCT, Permission.REQUESTS_APPROVE_RELEASE],
     },
     {
-        title: 'Developers',
+        titleKey: 'developers',
         href: developersRoutes.pages.queues(),
         icon: Code2,
-        requiredPermissions: [
-            Permission.REQUESTS_ASSESS_TECHNICAL,
-            Permission.REQUESTS_IMPLEMENT,
-            Permission.REQUESTS_READ_ALL,
-        ],
+        requiredPermissions: [Permission.REQUESTS_ASSESS_TECHNICAL, Permission.REQUESTS_IMPLEMENT],
     },
     {
-        title: 'QA',
+        titleKey: 'qa',
         href: qaRoutes.pages.queues(),
         icon: FlaskConical,
-        requiredPermissions: [Permission.REQUESTS_TEST, Permission.REQUESTS_UAT, Permission.REQUESTS_READ_ALL],
+        requiredPermissions: [Permission.REQUESTS_TEST, Permission.REQUESTS_UAT],
     },
     {
-        title: 'Release',
+        titleKey: 'release',
         href: releaseRoutes.pages.queues(),
         icon: Rocket,
-        requiredPermissions: [Permission.REQUESTS_APPROVE_RELEASE, Permission.REQUESTS_READ_ALL],
+        requiredPermissions: [
+            Permission.REQUESTS_APPROVE_RELEASE,
+            Permission.REQUESTS_ASSESS_TECHNICAL,
+            Permission.REQUESTS_TRIAGE_PRODUCT,
+        ],
     },
 ];
 
 const masterDataNav: NavItem[] = [
     {
-        title: 'Departments',
+        titleKey: 'departments',
         href: departmentsRoutes.pages.list(),
         icon: Building2,
-        requiredPermissions: [Permission.DEPARTMENTS_READ, Permission.DEPARTMENTS_MANAGE],
+        requiredPermissions: [Permission.DEPARTMENTS_MANAGE],
     },
     {
-        title: 'Rejection Reasons',
+        titleKey: 'rejectionReasons',
         href: reasonsRoutes.pages.list(),
         icon: MessageSquareX,
-        requiredPermissions: [Permission.MASTER_DATA_READ, Permission.MASTER_DATA_MANAGE],
+        requiredPermissions: [Permission.MASTER_DATA_MANAGE],
     },
     {
-        title: 'Gear Modules',
+        titleKey: 'gearModules',
         href: masterDataRoutes.pages.admin(),
         icon: Database,
-        requiredPermissions: [Permission.MASTER_DATA_READ, Permission.MASTER_DATA_MANAGE],
+        requiredPermissions: [Permission.MASTER_DATA_MANAGE],
     },
     {
-        title: 'Users',
+        titleKey: 'users',
         href: usersRoutes.pages.list(),
         icon: Users,
         requiredPermissions: [Permission.USERS_READ, Permission.USERS_MANAGE],
     },
     {
-        title: 'Roles & Permissions',
+        titleKey: 'rolesPermissions',
         href: adminRoutes.pages.roles(),
         icon: Shield,
         requiredPermissions: [Permission.ROLES_READ, Permission.ROLES_MANAGE],
@@ -141,7 +142,8 @@ export default function AppSidebar(): JSX.Element {
     const pathname = usePathname();
     const { user } = useAuth();
     const { hasAnyPermission } = usePermission();
-    const { logout, isLoggingOut, t } = useLogout();
+    const { logout, isLoggingOut, t: authT } = useLogout();
+    const { t, isRtl } = useLocale();
 
     const canSee = (item: NavItem): boolean => {
         if (!item.requiredPermissions || item.requiredPermissions.length === 0) return true;
@@ -153,7 +155,7 @@ export default function AppSidebar(): JSX.Element {
     const visibleMasterData = masterDataNav.filter(canSee);
 
     return (
-        <Sidebar collapsible="icon">
+        <Sidebar collapsible="icon" side={isRtl ? 'right' : 'left'}>
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
@@ -176,17 +178,18 @@ export default function AppSidebar(): JSX.Element {
 
             <SidebarContent>
                 <SidebarGroup>
-                    <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+                    <SidebarGroupLabel>{t.nav.navigation}</SidebarGroupLabel>
                     <SidebarMenu>
                         {visibleMain.map((item) => {
                             const Icon = item.icon;
+                            const label = t.nav[item.titleKey];
                             const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
                             return (
                                 <SidebarMenuItem key={item.href}>
-                                    <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+                                    <SidebarMenuButton asChild isActive={isActive} tooltip={label}>
                                         <Link href={item.href} className={cn(isActive && 'font-medium')}>
                                             <Icon />
-                                            <span>{item.title}</span>
+                                            <span>{label}</span>
                                         </Link>
                                     </SidebarMenuButton>
                                 </SidebarMenuItem>
@@ -197,17 +200,18 @@ export default function AppSidebar(): JSX.Element {
 
                 {visibleWorkflow.length > 0 && (
                     <SidebarGroup>
-                        <SidebarGroupLabel>Workflow</SidebarGroupLabel>
+                        <SidebarGroupLabel>{t.nav.workflow}</SidebarGroupLabel>
                         <SidebarMenu>
                             {visibleWorkflow.map((item) => {
                                 const Icon = item.icon;
+                                const label = t.nav[item.titleKey];
                                 const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                                 return (
                                     <SidebarMenuItem key={item.href}>
-                                        <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+                                        <SidebarMenuButton asChild isActive={isActive} tooltip={label}>
                                             <Link href={item.href} className={cn(isActive && 'font-medium')}>
                                                 <Icon />
-                                                <span>{item.title}</span>
+                                                <span>{label}</span>
                                             </Link>
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>
@@ -219,17 +223,18 @@ export default function AppSidebar(): JSX.Element {
 
                 {visibleMasterData.length > 0 && (
                     <SidebarGroup>
-                        <SidebarGroupLabel>Master Data</SidebarGroupLabel>
+                        <SidebarGroupLabel>{t.nav.masterData}</SidebarGroupLabel>
                         <SidebarMenu>
                             {visibleMasterData.map((item) => {
                                 const Icon = item.icon;
+                                const label = t.nav[item.titleKey];
                                 const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
                                 return (
                                     <SidebarMenuItem key={item.href}>
-                                        <SidebarMenuButton asChild isActive={isActive} tooltip={item.title}>
+                                        <SidebarMenuButton asChild isActive={isActive} tooltip={label}>
                                             <Link href={item.href} className={cn(isActive && 'font-medium')}>
                                                 <Icon />
-                                                <span>{item.title}</span>
+                                                <span>{label}</span>
                                             </Link>
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>
@@ -253,19 +258,19 @@ export default function AppSidebar(): JSX.Element {
                             <SidebarMenuButton
                                 type="button"
                                 size="default"
-                                tooltip={t.logout.action}
+                                tooltip={authT.logout.action}
                                 disabled={isLoggingOut}
                                 onClick={() => {
                                     void logout();
                                 }}
-                                className="h-10 justify-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 shadow-xs transition-colors hover:border-red-300 hover:bg-red-100 hover:text-red-800 active:bg-red-200/70 dark:border-red-900/60 dark:bg-red-950/50 dark:text-red-300 dark:hover:border-red-800 dark:hover:bg-red-950/80 dark:hover:text-red-200 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+                                className="h-10 justify-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 text-sm font-semibold text-red-700 shadow-xs transition-colors hover:border-red-300 hover:bg-red-100 hover:text-red-800 active:bg-red-200/70 dark:border-red-900/60 dark:bg-red-950/50 dark:text-white dark:hover:border-red-800 dark:hover:bg-red-950/80 dark:hover:text-white group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
                             >
                                 {isLoggingOut ? (
                                     <Loader2Icon className="size-4 shrink-0 animate-spin" />
                                 ) : (
                                     <LogOut className="size-4 shrink-0" />
                                 )}
-                                <span className="truncate">{t.logout.action}</span>
+                                <span className="truncate">{authT.logout.action}</span>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
                     </SidebarMenu>

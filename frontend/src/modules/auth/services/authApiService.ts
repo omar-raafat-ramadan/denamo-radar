@@ -1,9 +1,9 @@
 import axios, { type AxiosError, type AxiosInstance } from 'axios';
 
 import { env } from '@/core/env';
+import { getStoredLocale } from '@/i18n/LocaleProvider';
 
 import { AUTH_ENDPOINTS, SESSION_TTL_MS } from '../constants/defaultValues';
-import { AUTH_STORAGE_KEYS } from '../constants/storageKeys';
 import { AuthErrorCode } from '../enums/AuthErrorCode';
 import type { Permission } from '../enums/Permission';
 import type { UserRole } from '../enums/UserRole';
@@ -27,6 +27,7 @@ import type {
 import type { AuthSession } from '../types/session';
 import type { User } from '../types/user';
 import { createAuthError, mapAuthErrorCodeToMessage } from '../utils/errors';
+import { readStoredSession } from '../utils/sessionStorage';
 import { createExpiresAt } from '../utils/token';
 import type { AuthService } from './authService.types';
 
@@ -88,22 +89,10 @@ type BackendCreatePasswordResponse = {
     redirectUrl: string;
 };
 
-type BackendLoginResponse =
-{
+type BackendLoginResponse = {
     accessToken: string;
     user: BackendUser;
 };
-
-function readStoredSession(): AuthSession | null {
-    if (typeof window === 'undefined') return null;
-    try {
-        const raw = window.localStorage.getItem(AUTH_STORAGE_KEYS.session);
-        if (!raw) return null;
-        return JSON.parse(raw) as AuthSession;
-    } catch {
-        return null;
-    }
-}
 
 function normalizeUser(raw: BackendUser): User {
     return {
@@ -176,6 +165,7 @@ function createClient(): AxiosInstance {
         if (session?.accessToken) {
             config.headers.Authorization = `Bearer ${session.accessToken}`;
         }
+        config.headers['Accept-Language'] = getStoredLocale();
         return config;
     });
 
