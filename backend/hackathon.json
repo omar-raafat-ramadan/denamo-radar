@@ -4,7 +4,7 @@
   "prisma:migrate": "npx prisma migrate deploy",
   "prisma:seed": "npm run prisma:seed",
   "start": "npm run start:prod",
-  "start:dev": "npm run dev",
+  "start:dev": "npm run start:dev",
   "env": {
     "port": "PORT",
     "frontendUrl": "FRONTEND_URL",
