@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { queryClient } from '@/core/http/config';
 import useAxios from '@/core/http/hooks/useAxios';
-import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
+import { getApiErrorMessage, readableApiMessage } from '@/core/http/utils/getApiErrorMessage';
 
 import { requestsRoutes } from '../routes/requestsRoutes';
 import { downloadRequestAttachment } from '../services/requestAttachments';
@@ -22,7 +22,7 @@ export function useRequestAttachments(requestId: string) {
         },
         onSuccess: (data) => {
             void queryClient.invalidateQueries({ queryKey: ['requests'] });
-            toast.success(data.message || 'Attachment removed.');
+            toast.success(readableApiMessage(data.message, 'Attachment removed.'));
         },
         onError: (err) => toast.error(getApiErrorMessage(err, 'Failed to remove attachment.')),
     });

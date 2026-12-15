@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { queryClient } from '@/core/http/config';
 import useAxios from '@/core/http/hooks/useAxios';
-import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
+import { getApiErrorMessage, readableApiMessage } from '@/core/http/utils/getApiErrorMessage';
 
 import { requestsRoutes } from '../routes/requestsRoutes';
 import type { RequestMutationResponse } from '../types/RequestUpserted';
@@ -57,7 +57,7 @@ function useWorkflowMutation<TPayload = void, TResponse extends { message?: stri
         mutationFn,
         onSuccess: (data) => {
             invalidateAllRequestQueries();
-            toast.success(data.message || successFallback);
+            toast.success(readableApiMessage(data.message, successFallback));
         },
         onError: (err) => toast.error(getApiErrorMessage(err, errorFallback)),
     });
