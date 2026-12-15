@@ -6,7 +6,7 @@ import {
 } from '@prisma/client';
 
 // ------------------------------------------------------------
-// MARK: Reason Types & Owners (US-012)
+// MARK: Reason Types & Owners
 // ------------------------------------------------------------
 export const REASON_TYPE_METADATA = [
   {
@@ -27,7 +27,7 @@ export const REASON_TYPE_METADATA = [
 ] as const;
 
 // ------------------------------------------------------------
-// MARK: Business Impact Options (US-013)
+// MARK: Business Impact Options
 // ------------------------------------------------------------
 export const BUSINESS_IMPACT_OPTIONS = [
   { value: BusinessImpact.CRITICAL, label: 'Critical', sortOrder: 1 },
@@ -37,7 +37,7 @@ export const BUSINESS_IMPACT_OPTIONS = [
 ] as const;
 
 // ------------------------------------------------------------
-// MARK: Technical Severity Options (US-013)
+// MARK: Technical Severity Options
 // ------------------------------------------------------------
 export const TECHNICAL_SEVERITY_OPTIONS = [
   { value: TechnicalSeverity.CRITICAL, label: 'Critical', sortOrder: 1 },
@@ -47,7 +47,7 @@ export const TECHNICAL_SEVERITY_OPTIONS = [
 ] as const;
 
 // ------------------------------------------------------------
-// MARK: Affected Department Options (US-014)
+// MARK: Affected Department Options
 // ------------------------------------------------------------
 // Provisional mapping to the six registered departments; to be confirmed with Business.
 export const AFFECTED_DEPARTMENT_OPTIONS = [

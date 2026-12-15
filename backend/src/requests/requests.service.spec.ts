@@ -6,9 +6,12 @@ import {
 import {
   AffectedDepartmentOption,
   BusinessImpact,
+  PrioritizationDecision,
+  RequestPriority,
   RequestStatus,
   RequestType,
   Role,
+  TechnicalSeverity,
 } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Permission } from '../auth/permissions/permissions.constants.js';
@@ -153,7 +156,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-015 & US-018 — Form Context & Drafts
+  // MARK: Form Context & Drafts
   // ------------------------------------------------------------
   it('returns auto-populated requester, department, and approving HOD', async () => {
     const context = await service.getFormContext(requesterUser);
@@ -182,7 +185,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-016 — Submit Defect Request & Routing
+  // MARK: Submit Defect Request & Routing
   // ------------------------------------------------------------
   it('rejects submitting a defect draft with no evidence attachment', async () => {
     repository.findRawWithAttachments.mockResolvedValue({
@@ -241,7 +244,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-017 — Submit New Feature Request
+  // MARK: Submit New Feature Request
   // ------------------------------------------------------------
   it('requires at least one affected department when submitting a feature request', async () => {
     await expect(
@@ -283,7 +286,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-019 — Edit Request Rules
+  // MARK: Edit Request Rules
   // ------------------------------------------------------------
   it('blocks non-owners from editing a request', async () => {
     repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
@@ -306,7 +309,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-020 — Attachment Validation
+  // MARK: Attachment Validation
   // ------------------------------------------------------------
   it('rejects unsupported file formats on defect attachment upload', async () => {
     repository.findRawWithAttachments.mockResolvedValue(completeDefectDraft);
@@ -354,7 +357,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-021 & US-022 — View My Requests & Details
+  // MARK: View My Requests & Details
   // ------------------------------------------------------------
   it('scopes findMine strictly to the authenticated requester', async () => {
     repository.findManyPaginated.mockResolvedValue({
@@ -432,7 +435,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-023, US-024, US-025 — HOD Approval & Rejection
+  // MARK: HOD Approval & Rejection
   // ------------------------------------------------------------
   it('lists non-draft requests across all departments assigned to the HOD', async () => {
     repository.findHodAssignedDepartmentIds.mockResolvedValue([
@@ -578,7 +581,7 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
   });
 
   // ------------------------------------------------------------
-  // MARK: US-026, US-028, US-029 — Product Triage & Decline
+  // MARK: Product Triage & Decline
   // ------------------------------------------------------------
   it('lists Pending Tech Review requests in intake queue and flags expedited critical defects', async () => {
     repository.findManyPaginated.mockResolvedValue({
@@ -704,5 +707,189 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     await expect(
       service.decline('req-1', poUser, { reasonId: 'reason-def' }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: Assessment & Planning
+  // ------------------------------------------------------------
+  it('saves technical assessment for a defect and moves it to ASSESSED', async () => {
+    const emUser = {
+      id: 'em-1',
+      email: 'em@yourparts.com',
+      role: Role.ENGINEERING_MANAGER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-em',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.UNDER_ASSESSMENT,
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.ASSESSED,
+      technicalSeverity: TechnicalSeverity.HIGH,
+      estimatedEffort: '3 days',
+    });
+
+    const result = await service.assess('req-1', emUser, {
+      isReproducible: true,
+      reproducibilityNotes: 'Reproduced on staging',
+      technicalImpact: 'VAT ledger calculation',
+      technicalRisks: 'Regression on tax rules',
+      technicalDependencies: 'Tax API v2',
+      estimatedEffort: '3 days',
+      technicalSeverity: TechnicalSeverity.HIGH,
+    });
+
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        status: RequestStatus.ASSESSED,
+        isReproducible: true,
+        assessedById: 'em-1',
+        technicalSeverity: TechnicalSeverity.HIGH,
+      }),
+    );
+    expect(result.request.status).toBe(RequestStatus.ASSESSED);
+  });
+
+  it('requires reproducibility when assessing a defect', async () => {
+    const emUser = {
+      id: 'em-1',
+      email: 'em@yourparts.com',
+      role: Role.ENGINEERING_MANAGER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-em',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.UNDER_ASSESSMENT,
+    });
+
+    await expect(
+      service.assess('req-1', emUser, {
+        technicalImpact: 'VAT ledger',
+        estimatedEffort: '2 days',
+        technicalSeverity: TechnicalSeverity.MEDIUM,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('approves and prioritizes an assessed request into APPROVED_FOR_PLANNING', async () => {
+    const techHod = {
+      id: 'tech-hod-1',
+      email: 'tech.hod@yourparts.com',
+      role: Role.TECH_HOD,
+      departmentId: 'dept-1',
+      sessionId: 'sess-th',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_APPROVE_RELEASE,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.ASSESSED,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.APPROVED_FOR_PLANNING,
+      priority: RequestPriority.HIGH,
+    });
+
+    const result = await service.prioritize('req-1', techHod, {
+      decision: PrioritizationDecision.APPROVE,
+      priority: RequestPriority.HIGH,
+    });
+
+    expect(result.request.status).toBe(RequestStatus.APPROVED_FOR_PLANNING);
+    expect(result.request.priority).toBe(RequestPriority.HIGH);
+  });
+
+  it('defers an assessed request with a mandatory reason and notifies requester', async () => {
+    const techHod = {
+      id: 'tech-hod-1',
+      email: 'tech.hod@yourparts.com',
+      role: Role.TECH_HOD,
+      departmentId: 'dept-1',
+      sessionId: 'sess-th',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_APPROVE_RELEASE,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      trackingId: 'DEF-00001',
+      status: RequestStatus.ASSESSED,
+      requester: { id: requesterUser.id, email: requesterUser.email },
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.DEFERRED,
+      deferralReason: 'Deferred to Q3',
+    });
+
+    const result = await service.prioritize('req-1', techHod, {
+      decision: PrioritizationDecision.DEFER,
+      deferralReason: 'Deferred to Q3',
+      comment: 'Pending ERP v2',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.DEFERRED);
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('finalizes requirements with Definition of Ready confirmed and moves request to PLANNED', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-po',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.APPROVED_FOR_PLANNING,
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.PLANNED,
+      definitionOfReadyConfirmed: true,
+    });
+
+    const result = await service.finalizeRequirements('req-1', poUser, {
+      finalizedSpecification: 'Finalized VAT calculation spec',
+      acceptanceCriteria: '- VAT calculated once per line item',
+      definitionOfReadyConfirmed: true,
+      stakeholdersConsulted: 'Finance HOD',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.PLANNED);
+  });
+
+  it('blocks moving to PLANNED when Definition of Ready is not confirmed', async () => {
+    const poUser = {
+      id: 'po-1',
+      email: 'po@yourparts.com',
+      role: Role.PRODUCT_OWNER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-po',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.APPROVED_FOR_PLANNING,
+    });
+
+    await expect(
+      service.finalizeRequirements('req-1', poUser, {
+        finalizedSpecification: 'Finalized spec',
+        acceptanceCriteria: '- Criteria',
+        definitionOfReadyConfirmed: false,
+      }),
+    ).rejects.toThrow(BadRequestException);
   });
 });

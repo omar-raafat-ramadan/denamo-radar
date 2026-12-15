@@ -1,7 +1,7 @@
 import { RequestStatus } from '@prisma/client';
 
 // ------------------------------------------------------------
-// MARK: Attachment Limits & Allowed Formats (US-020)
+// MARK: Attachment Limits & Allowed Formats
 // ------------------------------------------------------------
 export const MAX_ATTACHMENT_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
 export const MAX_DEFECT_ATTACHMENTS = 5;
@@ -50,7 +50,7 @@ export const FEATURE_ALLOWED_MIME_TYPES = new Set([
 ]);
 
 // ------------------------------------------------------------
-// MARK: Editable Request Statuses (US-019)
+// MARK: Editable Request Statuses
 // ------------------------------------------------------------
 export const EDITABLE_STATUSES = new Set<RequestStatus>([
   RequestStatus.DRAFT,
@@ -58,7 +58,7 @@ export const EDITABLE_STATUSES = new Set<RequestStatus>([
 ]);
 
 // ------------------------------------------------------------
-// MARK: Available Request Actions (US-022)
+// MARK: Available Request Actions
 // ------------------------------------------------------------
 export enum RequestAction {
   EDIT = 'EDIT',
@@ -70,6 +70,8 @@ export enum RequestAction {
   PRODUCT_TRIAGE = 'PRODUCT_TRIAGE',
   DECLINE_REQUEST = 'DECLINE_REQUEST',
   TECH_ASSESS = 'TECH_ASSESS',
+  PRIORITIZE = 'PRIORITIZE',
+  FINALIZE_REQUIREMENTS = 'FINALIZE_REQUIREMENTS',
   START_IMPLEMENTATION = 'START_IMPLEMENTATION',
   QA_TEST = 'QA_TEST',
   UAT_VERIFY = 'UAT_VERIFY',

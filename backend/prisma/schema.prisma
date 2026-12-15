@@ -50,6 +50,9 @@ model User {
   ownedRequests      Request[]           @relation("CurrentOwner")
   hodDecisions       Request[]           @relation("HodDecisionBy")
   triagedRequests    Request[]           @relation("TriagedBy")
+  assessedRequests   Request[]           @relation("AssessedBy")
+  prioritizedRequests Request[]          @relation("PrioritizedBy")
+  plannedRequests    Request[]           @relation("PlannedBy")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -163,11 +166,27 @@ enum RequestType {
   FEATURE
 }
 
+enum RequestPriority {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum PrioritizationDecision {
+  APPROVE
+  DEFER
+  DECLINE
+}
+
 enum RequestStatus {
   DRAFT
   PENDING_HOD_APPROVAL
   PENDING_TECH_REVIEW
   UNDER_ASSESSMENT
+  ASSESSED
+  APPROVED_FOR_PLANNING
+  PLANNED
   HOD_REJECTED
   PENDING_PRODUCT_TRIAGE
   FEATURE_DECLINED
@@ -194,7 +213,6 @@ model Request {
   type                     RequestType
   status                   RequestStatus              @default(DRAFT)
 
-  // Ownership & routing (auto-populated from requester on creation)
   requesterId              String
   requester                User                       @relation("RequestedBy", fields: [requesterId], references: [id])
   departmentId             String
@@ -204,7 +222,6 @@ model Request {
   currentOwnerId           String?
   currentOwner             User?                      @relation("CurrentOwner", fields: [currentOwnerId], references: [id], onDelete: SetNull)
 
-  // Common fields
   gearModuleId             String?
   gearModule               GearModule?                @relation(fields: [gearModuleId], references: [id], onDelete: SetNull)
   gearModuleOther          String?
@@ -214,7 +231,6 @@ model Request {
   relatedRecordId          String?
   additionalNotes          String?
 
-  // Defect-specific fields (US-016)
   affectedScreen           String?
   stepsToReproduce         String?
   actualResult             String?
@@ -225,7 +241,6 @@ model Request {
   workaroundAvailable      Boolean?
   workaroundDescription    String?
 
-  // Feature-specific fields (US-017)
   currentProcessPainPoint  String?
   requestedFunctionality   String?
   expectedBusinessOutcome  String?
@@ -233,6 +248,33 @@ model Request {
   affectedDepartmentsOther String?
   preferredDeliveryDate    DateTime?
   businessDeadlineReason   String?
+
+  isReproducible           Boolean?
+  reproducibilityNotes     String?
+  technicalImpact          String?
+  technicalRisks           String?
+  technicalDependencies    String?
+  estimatedEffort          String?
+  assessedById             String?
+  assessedBy               User?                      @relation("AssessedBy", fields: [assessedById], references: [id], onDelete: SetNull)
+  assessedAt               DateTime?
+
+  priority                 RequestPriority?
+  prioritizationDecision   PrioritizationDecision?
+  prioritizedById          String?
+  prioritizedBy            User?                      @relation("PrioritizedBy", fields: [prioritizedById], references: [id], onDelete: SetNull)
+  prioritizedAt            DateTime?
+  deferralReason           String?
+
+  // Requirements Readiness (US-033)
+  finalizedSpecification   String?
+  acceptanceCriteria       String?
+  readinessDependencies    String?
+  definitionOfReadyConfirmed Boolean                  @default(false)
+  stakeholdersConsulted    String?
+  plannedById              String?
+  plannedBy                User?                      @relation("PlannedBy", fields: [plannedById], references: [id], onDelete: SetNull)
+  plannedAt                DateTime?
 
   hodDecisionById          String?
   hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)

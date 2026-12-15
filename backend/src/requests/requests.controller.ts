@@ -38,7 +38,10 @@ import { Permission } from '../auth/permissions/permissions.constants.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
+import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
+import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
 import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
 import {
@@ -55,7 +58,7 @@ export class RequestsController {
   constructor(private readonly requestsService: RequestsService) {}
 
   // ------------------------------------------------------------
-  // MARK: New Request Form Context (US-015)
+  // MARK: New Request Form Context
   // ------------------------------------------------------------
   @Get('form-context')
   @RequirePermission(Permission.REQUESTS_CREATE)
@@ -69,7 +72,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Create Request / Save Draft (US-015, US-016, US-017, US-018)
+  // MARK: Create Request / Save Draft
   // ------------------------------------------------------------
   @Post()
   @RequirePermission(Permission.REQUESTS_CREATE)
@@ -87,7 +90,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: View My Requests (US-021)
+  // MARK: View My Requests
   // ------------------------------------------------------------
   @Get('mine')
   @RequirePermission(Permission.REQUESTS_READ_OWN)
@@ -104,7 +107,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: View Department Requests (US-023)
+  // MARK: View Department Requests
   // ------------------------------------------------------------
   @Get('department')
   @RequirePermission(Permission.REQUESTS_READ_DEPARTMENT)
@@ -124,7 +127,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Technology Intake Queue (US-026)
+  // MARK: Technology Intake Queue
   // ------------------------------------------------------------
   @Get('intake-queue')
   @RequirePermission(Permission.REQUESTS_TRIAGE_PRODUCT)
@@ -158,7 +161,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: View Request Details (US-022)
+  // MARK: View Request Details
   // ------------------------------------------------------------
   @Get(':id')
   @Can.Anyone()
@@ -177,7 +180,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Edit Request (US-019)
+  // MARK: Edit Request
   // ------------------------------------------------------------
   @Patch(':id')
   @RequirePermission(Permission.REQUESTS_CREATE)
@@ -197,7 +200,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Submit Draft (US-015, US-016, US-017, US-018)
+  // MARK: Submit Draft
   // ------------------------------------------------------------
   @Post(':id/submit')
   @HttpCode(HttpStatus.OK)
@@ -217,7 +220,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: HOD Approve Request (US-024)
+  // MARK: HOD Approve Request
   // ------------------------------------------------------------
   @Post(':id/hod-approve')
   @HttpCode(HttpStatus.OK)
@@ -237,7 +240,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: HOD Reject Request (US-025)
+  // MARK: HOD Reject Request
   // ------------------------------------------------------------
   @Post(':id/hod-reject')
   @HttpCode(HttpStatus.OK)
@@ -260,7 +263,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Review & Triage Request (US-028)
+  // MARK: Review & Triage Request
   // ------------------------------------------------------------
   @Post(':id/triage')
   @HttpCode(HttpStatus.OK)
@@ -280,7 +283,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Decline Request During Triage (US-029)
+  // MARK: Decline Request During Triage
   // ------------------------------------------------------------
   @Post(':id/decline')
   @HttpCode(HttpStatus.OK)
@@ -304,7 +307,68 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Delete Draft (US-018)
+  // MARK: Technical Assessment
+  // ------------------------------------------------------------
+  @Post(':id/assess')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_ASSESS_TECHNICAL)
+  @ApiOperation({
+    summary:
+      'Record technical assessment (reproducibility, impact, risks, dependencies, effort, severity)',
+  })
+  @ApiResponse({ status: 200, description: 'Technical assessment saved' })
+  @ApiResponse({ status: 400, description: 'Invalid status or missing reproducibility for defect' })
+  assess(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: TechnicalAssessmentDto,
+  ) {
+    return this.requestsService.assess(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Prioritize / Defer / Decline Request
+  // ------------------------------------------------------------
+  @Post(':id/prioritize')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'Prioritize an assessed request: APPROVE (with priority), DEFER (with reason), or DECLINE (with reason)',
+  })
+  @ApiResponse({ status: 200, description: 'Prioritization decision recorded' })
+  @ApiResponse({ status: 400, description: 'Invalid status or missing required decision fields' })
+  @ApiResponse({ status: 403, description: 'Only Tech HOD or Product Owner can prioritize' })
+  prioritize(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: PrioritizeRequestDto,
+  ) {
+    return this.requestsService.prioritize(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Requirements Readiness & Planning
+  // ------------------------------------------------------------
+  @Post(':id/finalize-requirements')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_TRIAGE_PRODUCT)
+  @ApiOperation({
+    summary:
+      'Finalize user story / bug specification, acceptance criteria, and Definition of Ready to move to Planned',
+  })
+  @ApiResponse({ status: 200, description: 'Request moved to Planned' })
+  @ApiResponse({ status: 400, description: 'Invalid status or Definition of Ready not confirmed' })
+  finalizeRequirements(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RequirementsReadinessDto,
+  ) {
+    return this.requestsService.finalizeRequirements(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Delete Draft
   // ------------------------------------------------------------
   @Delete(':id')
   @RequirePermission(Permission.REQUESTS_CREATE)
@@ -320,7 +384,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Upload Attachment (US-020)
+  // MARK: Upload Attachment
   // ------------------------------------------------------------
   @Post(':id/attachments')
   @RequirePermission(Permission.REQUESTS_CREATE)
@@ -354,7 +418,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Download Attachment (US-020)
+  // MARK: Download Attachment
   // ------------------------------------------------------------
   @Get(':id/attachments/:attachmentId')
   @Can.Anyone()
@@ -386,7 +450,7 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
-  // MARK: Delete Attachment (US-020)
+  // MARK: Delete Attachment
   // ------------------------------------------------------------
   @Delete(':id/attachments/:attachmentId')
   @RequirePermission(Permission.REQUESTS_CREATE)

@@ -49,7 +49,7 @@ export interface GearModuleMeta {
 }
 
 // ------------------------------------------------------------
-// MARK: Submission Validation (US-015, US-016, US-017)
+// MARK: Submission Validation
 // ------------------------------------------------------------
 export function validateRequestForSubmission(
   request: ValidatableRequest,
@@ -134,7 +134,7 @@ export function validateRequestForSubmission(
 }
 
 // ------------------------------------------------------------
-// MARK: Routing Logic (US-016 & US-017)
+// MARK: Routing Logic
 // ------------------------------------------------------------
 export function resolveInitialSubmissionRoute(
   type: RequestType,
@@ -155,7 +155,7 @@ export function resolveInitialSubmissionRoute(
 }
 
 // ------------------------------------------------------------
-// MARK: Attachment Validation (US-020)
+// MARK: Attachment Validation
 // ------------------------------------------------------------
 export function validateAttachmentUpload(
   requestType: RequestType,
@@ -198,7 +198,7 @@ export function validateAttachmentUpload(
 }
 
 // ------------------------------------------------------------
-// MARK: Available Actions Calculation (US-022)
+// MARK: Available Actions Calculation
 // ------------------------------------------------------------
 export function computeAvailableActions(
   request: {
@@ -264,6 +264,22 @@ export function computeAvailableActions(
     permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)
   ) {
     actions.push(RequestAction.TECH_ASSESS);
+  }
+
+  if (
+    (request.status === RequestStatus.ASSESSED ||
+      request.status === RequestStatus.DEFERRED) &&
+    (permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT))
+  ) {
+    actions.push(RequestAction.PRIORITIZE);
+  }
+
+  if (
+    request.status === RequestStatus.APPROVED_FOR_PLANNING &&
+    permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT)
+  ) {
+    actions.push(RequestAction.FINALIZE_REQUIREMENTS);
   }
 
   if (

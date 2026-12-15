@@ -50,7 +50,16 @@
     "invalidHodRejectionReason": "سبب الرفض المحدد غير صالح أو غير نشط",
     "requestNotPendingTechReview": "هذا الطلب ليس بانتظار مراجعة التكنولوجيا",
     "requestDeclineForbidden": "ليس لديك صلاحية رفض هذا النوع من الطلبات",
-    "invalidDeclineReason": "سبب الرفض المحدد غير صالح أو لا يتطابق مع نوع الطلب"
+    "invalidDeclineReason": "سبب الرفض المحدد غير صالح أو لا يتطابق مع نوع الطلب",
+    "requestNotUnderAssessment": "هذا الطلب غير جاهز للتقييم الفني",
+    "reproducibilityRequiredForDefect": "يجب تسجيل قابلية إعادة إنتاج الخطأ عند تقييم بلاغات الأخطاء",
+    "requestNotAssessed": "يجب إتمام التقييم الفني للطلب قبل تحديد الأولوية",
+    "prioritizationForbidden": "يمكن لرئيس التكنولوجيا أو مالك المنتج فقط تحديد أولوية الطلبات",
+    "priorityRequiredOnApprove": "أولوية التنفيذ مطلوبة عند الموافقة على الطلب",
+    "deferralReasonRequired": "سبب التأجيل مطلوب عند تأجيل الطلب",
+    "declineReasonRequired": "سبب الرفض مطلوب عند رفض الطلب",
+    "requestNotApprovedForPlanning": "يجب الموافقة على الطلب للتخطيط قبل اعتماد المتطلبات",
+    "definitionOfReadyRequired": "يجب تأكيد معايير الجاهزية قبل نقل الطلب إلى حالة مخطط"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -73,6 +82,10 @@
     "requestHodApproved": "تمت الموافقة على الطلب وتوجيهه إلى مراجعة التكنولوجيا",
     "requestHodRejected": "تم رفض الطلب من قِبل مدير القسم",
     "requestTriaged": "تم فرز الطلب ونقله إلى مرحلة التقييم",
-    "requestDeclined": "تم رفض الطلب أثناء الفرز"
+    "requestDeclined": "تم رفض الطلب أثناء الفرز",
+    "requestAssessed": "تم حفظ التقييم الفني بنجاح",
+    "requestPrioritizedApproved": "تم تحديد أولوية الطلب والموافقة عليه للتخطيط",
+    "requestDeferred": "تم تأجيل الطلب بنجاح",
+    "requestPlanned": "تم اعتماد المتطلبات ونقل الطلب إلى حالة مخطط"
   }
 }
