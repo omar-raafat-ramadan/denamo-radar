@@ -595,4 +595,118 @@ export class RequestsRepository {
   deleteAttachment(attachmentId: string) {
     return this.prisma.requestAttachment.delete({ where: { id: attachmentId } });
   }
+
+  // ------------------------------------------------------------
+  // MARK: Request History
+  // ------------------------------------------------------------
+  addHistory(data: Prisma.RequestHistoryUncheckedCreateInput) {
+    return this.prisma.requestHistory.create({
+      data,
+      select: {
+        id: true,
+        action: true,
+        fromStatus: true,
+        toStatus: true,
+        comment: true,
+        actor: { select: USER_SUMMARY_SELECT },
+        createdAt: true,
+      },
+    });
+  }
+
+  findHistoryByRequestId(requestId: string) {
+    return this.prisma.requestHistory.findMany({
+      where: { requestId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        action: true,
+        fromStatus: true,
+        toStatus: true,
+        comment: true,
+        actor: { select: USER_SUMMARY_SELECT },
+        createdAt: true,
+      },
+    });
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Dashboard Aggregations
+  // ------------------------------------------------------------
+  async getDashboardStats(where: Prisma.RequestWhereInput) {
+    const [total, byStatus, byType, byBusinessImpact] =
+      await this.prisma.$transaction([
+        this.prisma.request.count({ where }),
+        this.prisma.request.groupBy({
+          by: ['status'],
+          where,
+          orderBy: { status: 'asc' },
+          _count: { _all: true },
+        }),
+        this.prisma.request.groupBy({
+          by: ['type'],
+          where,
+          orderBy: { type: 'asc' },
+          _count: { _all: true },
+        }),
+        this.prisma.request.groupBy({
+          by: ['businessImpact'],
+          where,
+          orderBy: { businessImpact: 'asc' },
+          _count: { _all: true },
+        }),
+      ]);
+
+    return {
+      total,
+      byStatus: byStatus.map((row) => ({
+        status: row.status,
+        count: (row._count as { _all: number })._all,
+      })),
+      byType: byType.map((row) => ({
+        type: row.type,
+        count: (row._count as { _all: number })._all,
+      })),
+      byBusinessImpact: byBusinessImpact.map((row) => ({
+        businessImpact: row.businessImpact,
+        count: (row._count as { _all: number })._all,
+      })),
+    };
+  }
+
+  async getPipelineBreakdown() {
+    const [byDepartmentRaw, byModuleRaw, departments, modules] =
+      await this.prisma.$transaction([
+        this.prisma.request.groupBy({
+          by: ['departmentId'],
+          orderBy: { departmentId: 'asc' },
+          _count: { _all: true },
+        }),
+        this.prisma.request.groupBy({
+          by: ['gearModuleId'],
+          orderBy: { gearModuleId: 'asc' },
+          _count: { _all: true },
+        }),
+        this.prisma.department.findMany({ select: { id: true, name: true } }),
+        this.prisma.gearModule.findMany({ select: { id: true, name: true } }),
+      ]);
+
+    const deptMap = new Map(departments.map((d) => [d.id, d.name]));
+    const moduleMap = new Map(modules.map((m) => [m.id, m.name]));
+
+    return {
+      byDepartment: byDepartmentRaw.map((row) => ({
+        departmentId: row.departmentId,
+        departmentName: deptMap.get(row.departmentId) ?? 'Unknown',
+        count: (row._count as { _all: number })._all,
+      })),
+      byGearModule: byModuleRaw.map((row) => ({
+        gearModuleId: row.gearModuleId,
+        gearModuleName: row.gearModuleId
+          ? (moduleMap.get(row.gearModuleId) ?? 'Unknown')
+          : 'Unassigned',
+        count: (row._count as { _all: number })._all,
+      })),
+    };
+  }
 }

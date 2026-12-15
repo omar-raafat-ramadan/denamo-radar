@@ -39,6 +39,10 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     recordQaResultAndUpdateRequest: ReturnType<typeof vi.fn>;
     findUatQueuePaginated: ReturnType<typeof vi.fn>;
     recordUatResultAndUpdateRequest: ReturnType<typeof vi.fn>;
+    addHistory: ReturnType<typeof vi.fn>;
+    findHistoryByRequestId: ReturnType<typeof vi.fn>;
+    getDashboardStats: ReturnType<typeof vi.fn>;
+    getPipelineBreakdown: ReturnType<typeof vi.fn>;
     findById: ReturnType<typeof vi.fn>;
     findRawWithAttachments: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
@@ -147,6 +151,10 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       recordQaResultAndUpdateRequest: vi.fn(),
       findUatQueuePaginated: vi.fn(),
       recordUatResultAndUpdateRequest: vi.fn(),
+      addHistory: vi.fn().mockResolvedValue(undefined),
+      findHistoryByRequestId: vi.fn().mockResolvedValue([]),
+      getDashboardStats: vi.fn(),
+      getPipelineBreakdown: vi.fn(),
       findById: vi.fn(),
       findRawWithAttachments: vi.fn(),
       update: vi.fn(),
@@ -1527,5 +1535,89 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         productionVerified: false,
       }),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: Dashboards & Request History
+  // ------------------------------------------------------------
+  it('returns personal request stats grouped by status for requester dashboard', async () => {
+    repository.getDashboardStats.mockResolvedValue({
+      total: 3,
+      byStatus: [{ status: RequestStatus.DRAFT, count: 1 }],
+      byType: [{ type: RequestType.DEFECT, count: 3 }],
+      byBusinessImpact: [{ businessImpact: BusinessImpact.HIGH, count: 3 }],
+    });
+
+    const result = await service.getRequesterDashboard(requesterUser);
+
+    expect(result.total).toBe(3);
+    expect(repository.getDashboardStats).toHaveBeenCalledWith({
+      requesterId: 'user-1',
+    });
+  });
+
+  it('returns department stats and pending approvals for HOD dashboard', async () => {
+    repository.getDashboardStats.mockResolvedValue({
+      total: 5,
+      byStatus: [{ status: RequestStatus.PENDING_HOD_APPROVAL, count: 2 }],
+      byType: [],
+      byBusinessImpact: [],
+    });
+    repository.findManyPaginated.mockResolvedValue({
+      items: [{ id: 'req-1' }, { id: 'req-2' }],
+      meta: { total: 2, page: 1, limit: 10, totalPages: 1 },
+    });
+
+    const result = await service.getDepartmentDashboard(hodUser);
+
+    expect(result.total).toBe(5);
+    expect(result.pendingApprovalsCount).toBe(2);
+    expect(result.pendingApprovals).toHaveLength(2);
+  });
+
+  it('returns full pipeline breakdown for Technology dashboard', async () => {
+    repository.getDashboardStats.mockResolvedValue({
+      total: 10,
+      byStatus: [],
+      byType: [],
+      byBusinessImpact: [],
+    });
+    repository.getPipelineBreakdown.mockResolvedValue({
+      byDepartment: [
+        { departmentId: 'dept-1', departmentName: 'Finance', count: 10 },
+      ],
+      byGearModule: [
+        { gearModuleId: 'mod-1', gearModuleName: 'Sales', count: 10 },
+      ],
+    });
+
+    const result = await service.getPipelineDashboard();
+
+    expect(result.total).toBe(10);
+    expect(result.byDepartment).toHaveLength(1);
+    expect(result.byGearModule).toHaveLength(1);
+  });
+
+  it('returns chronological request history for authorized viewers', async () => {
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      trackingId: 'DEF-00001',
+      status: RequestStatus.CLOSED,
+    });
+    repository.findHistoryByRequestId.mockResolvedValue([
+      {
+        id: 'hist-1',
+        action: 'SUBMIT',
+        fromStatus: RequestStatus.DRAFT,
+        toStatus: RequestStatus.PENDING_HOD_APPROVAL,
+        comment: null,
+        createdAt: new Date(),
+      },
+    ]);
+
+    const result = await service.getRequestHistory('req-1', requesterUser);
+
+    expect(result.trackingId).toBe('DEF-00001');
+    expect(result.history).toHaveLength(1);
   });
 });

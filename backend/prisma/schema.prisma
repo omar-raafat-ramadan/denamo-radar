@@ -61,6 +61,7 @@ model User {
   releaseApprovals   Request[]           @relation("ReleaseApprovedBy")
   recordedReleases   Request[]           @relation("ReleasedBy")
   closedRequests     Request[]           @relation("ClosedBy")
+  requestHistory     RequestHistory[]    @relation("HistoryActor")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -356,6 +357,7 @@ model Request {
   attachments              RequestAttachment[]
   qaResults                QaTestResult[]
   uatResults               UatResult[]
+  history                  RequestHistory[]
 
   @@index([requesterId, status])
   @@index([departmentId, status])
@@ -412,4 +414,20 @@ model UatResult {
 
   @@index([requestId, createdAt])
   @@map("uat_results")
+}
+
+model RequestHistory {
+  id         String         @id @default(uuid())
+  requestId  String
+  request    Request        @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  actorId    String
+  actor      User           @relation("HistoryActor", fields: [actorId], references: [id])
+  action     String
+  fromStatus RequestStatus?
+  toStatus   RequestStatus
+  comment    String?
+  createdAt  DateTime       @default(now())
+
+  @@index([requestId, createdAt])
+  @@map("request_history")
 }

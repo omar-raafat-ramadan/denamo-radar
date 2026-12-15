@@ -206,6 +206,47 @@ export class RequestsController {
   }
 
   // ------------------------------------------------------------
+  // MARK: Requester Dashboard
+  // ------------------------------------------------------------
+  @Get('dashboard/me')
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'Get personal request statistics grouped by status',
+  })
+  @ApiResponse({ status: 200, description: 'Requester dashboard statistics' })
+  getRequesterDashboard(@CurrentUser() user: AuthenticatedUser) {
+    return this.requestsService.getRequesterDashboard(user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Department HOD Dashboard
+  // ------------------------------------------------------------
+  @Get('dashboard/department')
+  @RequirePermission(Permission.REQUESTS_READ_DEPARTMENT)
+  @ApiOperation({
+    summary:
+      'Get department request statistics and pending HOD approvals',
+  })
+  @ApiResponse({ status: 200, description: 'Department HOD dashboard' })
+  getDepartmentDashboard(@CurrentUser() user: AuthenticatedUser) {
+    return this.requestsService.getDepartmentDashboard(user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Technology Pipeline Dashboard
+  // ------------------------------------------------------------
+  @Get('dashboard/pipeline')
+  @RequirePermission(Permission.REQUESTS_READ_ALL)
+  @ApiOperation({
+    summary:
+      'Get Technology pipeline statistics grouped by status, type, department, module, and impact',
+  })
+  @ApiResponse({ status: 200, description: 'Technology pipeline dashboard' })
+  getPipelineDashboard() {
+    return this.requestsService.getPipelineDashboard();
+  }
+
+  // ------------------------------------------------------------
   // MARK: List Requests (RBAC Scoped)
   // ------------------------------------------------------------
   @Get()
@@ -239,6 +280,25 @@ export class RequestsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     return this.requestsService.findOne(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Request History
+  // ------------------------------------------------------------
+  @Get(':id/history')
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'View chronological status transitions, decision makers, timestamps, and comments for a request',
+  })
+  @ApiResponse({ status: 200, description: 'Request history' })
+  @ApiResponse({ status: 403, description: 'Access denied' })
+  @ApiResponse({ status: 404, description: 'Request not found' })
+  getHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.getRequestHistory(id, user);
   }
 
   // ------------------------------------------------------------
