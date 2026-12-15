@@ -394,16 +394,26 @@ export const authApiService: AuthService = {
 
     async login(payload: LoginRequest): Promise<LoginResponse> {
         try {
-            const { data } = await createClient().post<BackendLoginResponse>(
+            const client = createClient();
+            const { data } = await client.post<BackendLoginResponse | (BackendUser & { accessToken: string })>(
                 AUTH_ENDPOINTS.login,
                 payload
             );
-            const rawUser = 'user' in data && data.user ? data.user : (data as BackendUser);
+            const accessToken = data.accessToken;
+            let rawUser: BackendUser;
+            try {
+                const meResponse = await client.get<BackendUser>(AUTH_ENDPOINTS.me, {
+                    headers: { Authorization: `Bearer ${accessToken}` },
+                });
+                rawUser = meResponse.data;
+            } catch {
+                rawUser = 'user' in data && data.user ? data.user : (data as BackendUser);
+            }
             const user = normalizeUser(rawUser);
             const session: AuthSession = {
-                accessToken: data.accessToken,
+                accessToken,
                 user,
-                expiresAt: decodeJwtExpiresAt(data.accessToken),
+                expiresAt: decodeJwtExpiresAt(accessToken),
             };
             return { session };
         } catch (error) {

@@ -1,43 +1,36 @@
-import type {
-    affectedDepartmentOptions,
-    affectedUsersOptions,
-    deviceBrowserOptions,
-    issueFrequencyOptions,
-    workaroundOptions,
-} from '../constants/requestFormOptions';
-import type { BusinessImpact, GearModule, RequestType } from './Request';
+import type { AffectedDepartmentOption, BusinessImpact, RequestType } from './Request';
 
-type OptionValue<T extends readonly { value: string }[]> = T[number]['value'];
+export type WorkaroundChoice = 'yes' | 'no';
 
 export type RequestFormValues = {
-    // Common fields (US-02)
+    // Common fields
     requestType: RequestType;
-    gearModule: GearModule;
-    otherModule: string;
+    gearModuleId: string;
+    gearModuleOther: string;
     title: string;
     businessImpact: BusinessImpact;
     relatedRecordId: string;
+    additionalNotes: string;
 
-    // Defect fields (US-03)
+    // Defect fields
     affectedScreen: string;
     stepsToReproduce: string;
     actualResult: string;
     expectedResult: string;
-    issueFrequency?: OptionValue<typeof issueFrequencyOptions>;
-    affectedUsers?: OptionValue<typeof affectedUsersOptions>;
-    workaroundAvailable?: OptionValue<typeof workaroundOptions>;
+    issueFrequency: string;
+    whoIsAffected: string;
+    deviceBrowser: string;
+    workaroundAvailable?: WorkaroundChoice;
     workaroundDescription: string;
-    deviceBrowser?: OptionValue<typeof deviceBrowserOptions>;
     evidence: File[];
-    additionalNotes: string;
 
-    // Enhancement fields (US-04)
-    currentProcess: string;
+    // Feature fields
+    currentProcessPainPoint: string;
     requestedFunctionality: string;
     expectedBusinessOutcome: string;
-    affectedDepartments: (typeof affectedDepartmentOptions)[number]['id'][];
+    affectedDepartments: AffectedDepartmentOption[];
+    affectedDepartmentsOther: string;
     preferredDeliveryDate?: Date | null;
     businessDeadlineReason: string;
     supportingMaterial: File[];
-    additionalDetails: string;
 };

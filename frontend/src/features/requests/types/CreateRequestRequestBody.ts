@@ -1,9 +1,53 @@
-import type { RequestFormValues } from './RequestFormValues';
+import type { AffectedDepartmentOption, BusinessImpact, RequestType } from './Request';
 
-export type UpdateRequestRequestBody = Partial<RequestFormValues> & {
-    isDraft: boolean;
+export type CreateRequestRequestBody = {
+    type: RequestType;
+    submit?: boolean;
+    gearModuleId?: string;
+    gearModuleOther?: string;
+    title?: string;
+    businessImpact?: BusinessImpact;
+    relatedRecordId?: string;
+    additionalNotes?: string;
+    affectedScreen?: string;
+    stepsToReproduce?: string;
+    actualResult?: string;
+    expectedResult?: string;
+    issueFrequency?: string;
+    whoIsAffected?: string;
+    deviceBrowser?: string;
+    workaroundAvailable?: boolean;
+    workaroundDescription?: string;
+    currentProcessPainPoint?: string;
+    requestedFunctionality?: string;
+    expectedBusinessOutcome?: string;
+    affectedDepartments?: AffectedDepartmentOption[];
+    affectedDepartmentsOther?: string;
+    preferredDeliveryDate?: string;
+    businessDeadlineReason?: string;
 };
 
-export type CreateRequestRequestBody = UpdateRequestRequestBody & {
-    requesterId: string;
+export type UpdateRequestRequestBody = {
+    gearModuleId?: string | null;
+    gearModuleOther?: string | null;
+    title?: string | null;
+    businessImpact?: BusinessImpact | null;
+    relatedRecordId?: string | null;
+    additionalNotes?: string | null;
+    affectedScreen?: string | null;
+    stepsToReproduce?: string | null;
+    actualResult?: string | null;
+    expectedResult?: string | null;
+    issueFrequency?: string | null;
+    whoIsAffected?: string | null;
+    deviceBrowser?: string | null;
+    workaroundAvailable?: boolean | null;
+    workaroundDescription?: string | null;
+    currentProcessPainPoint?: string | null;
+    requestedFunctionality?: string | null;
+    expectedBusinessOutcome?: string | null;
+    affectedDepartments?: AffectedDepartmentOption[];
+    affectedDepartmentsOther?: string | null;
+    preferredDeliveryDate?: string | null;
+    businessDeadlineReason?: string | null;
 };

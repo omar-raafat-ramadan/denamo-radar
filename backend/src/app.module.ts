@@ -10,6 +10,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { PermissionsModule } from './auth/permissions/permissions.module.js';
 import { DepartmentsModule } from './departments/departments.module.js';
 import { MasterDataModule } from './master-data/master-data.module.js';
+import { NotificationsModule } from './notifications/notifications.module.js';
 import { RequestsModule } from './requests/requests.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -42,6 +43,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     DepartmentsModule,
     MasterDataModule,
+    NotificationsModule,
     RequestsModule,
   ],
 })

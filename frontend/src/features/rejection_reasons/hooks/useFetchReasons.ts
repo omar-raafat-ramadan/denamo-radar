@@ -1,35 +1,33 @@
 import useGet from '@/core/http/hooks/useGet';
 import type { ErrorResponse } from '@/core/http/types/ErrorResponse';
 import type { UseGetResult } from '@/core/http/types/UseGetResult';
+import type { ReasonItem } from '@/features/master-data/types/MasterData';
 
-import { getMockReasons } from '../functions/mockReasonStore';
 import { reasonsQueryKey, reasonsRoutes } from '../routes/reasonsRoutes';
-import type { Reason, ReasonsResponse } from '../types/Reason';
+import type { Reason, ReasonType } from '../types/Reason';
 
-/** Serve dummy data through `useGet`'s cache without hitting the network until the API is ready. */
-export const isUsingDummyReasons = true;
-
-type UseFetchReasonsReturn = UseGetResult<ReasonsResponse, ErrorResponse> & {
+type UseFetchReasonsReturn = UseGetResult<ReasonItem[], ErrorResponse> & {
     reasons: Reason[];
     showLoader: boolean;
 };
 
 export default function useFetchReasons(): UseFetchReasonsReturn {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const result = useGet<ReasonsResponse, ErrorResponse>(reasonsRoutes.api.base(), {
+    const result = useGet<ReasonItem[], ErrorResponse>(reasonsRoutes.api.base(), {
         keys: reasonsQueryKey,
-        enabled: !isUsingDummyReasons,
-        initialData: isUsingDummyReasons ? { data: getMockReasons() } : undefined,
+        queryParams: { includeInactive: true },
     });
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Return
-    // ----------------------------------------------------------------------------------------------------
+    const reasons: Reason[] = (result.response ?? []).map((item) => ({
+        id: item.id,
+        label: item.label,
+        type: item.type.toLowerCase() as ReasonType,
+        isActive: item.isActive,
+        updatedAt: item.updatedAt,
+    }));
+
     return {
         ...result,
-        reasons: result.response?.data ?? [],
-        showLoader: !isUsingDummyReasons && (result.isLoading || result.isPending),
+        reasons,
+        showLoader: result.isLoading || result.isPending,
     };
 }

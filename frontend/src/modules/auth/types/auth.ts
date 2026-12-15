@@ -10,6 +10,7 @@ export type AuthState = {
 };
 
 export type RegisterFormValues = {
+    name: string;
     email: string;
     departmentId: string;
 };

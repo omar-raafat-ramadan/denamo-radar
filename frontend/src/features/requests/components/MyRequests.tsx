@@ -3,21 +3,17 @@
 import type { JSX } from 'react';
 import { useRef, useState } from 'react';
 
-import dayjs from 'dayjs';
 import { CircleAlert, FileSearch, Inbox, Plus, RotateCw, SlidersHorizontal } from 'lucide-react';
 import Link from 'next/link';
 
 import { Button } from '@/components/ui/Button';
 import { buttonVariants } from '@/components/ui/Button/variants/buttonVariants';
-import type { DateRangeValue } from '@/components/ui/DateRangePicker';
-import DateRangePicker, { formatDateRange } from '@/components/ui/DateRangePicker';
 import type { FilterChip } from '@/components/ui/FilterChips';
 import FilterChips from '@/components/ui/FilterChips';
 import FilterSelect from '@/components/ui/FilterSelect';
 import SearchInput from '@/components/ui/SearchInput';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/Sheet';
-import StatCard from '@/components/ui/StatCard';
 import StateView from '@/components/ui/StateView';
 import TablePagination from '@/components/ui/TablePagination';
 import TableSkeleton from '@/components/ui/TableSkeleton';
@@ -25,23 +21,17 @@ import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
 import useFilters from '@/core/filters/hooks/useFilters';
 import useNavigation from '@/core/navigation/hooks/useNavigation';
+import { useGearModules } from '@/features/master-data/hooks/useMasterData';
+import { Permission } from '@/modules/auth/enums/Permission';
+import usePermission from '@/modules/auth/hooks/usePermission';
 
 import { filterParams } from '../constants/filterParams';
-import { currentUser } from '../constants/mockRequests';
-import {
-    businessImpactOptions,
-    gearModuleOptions,
-    perPageOptions,
-    requestScopeOptions,
-    requestStatusOptions,
-    requestTypeOptions,
-    statusGroupOptions,
-    toFilterOptions,
-} from '../constants/requestOptions';
+import { perPageOptions, requestStatusOptions, requestTypeOptions, toFilterOptions } from '../constants/requestOptions';
+import useFetchDashboard from '../hooks/useFetchDashboard';
 import useFetchRequests from '../hooks/useFetchRequests';
 import { requestsRoutes } from '../routes/requestsRoutes';
-import type { BusinessImpact, GearModule, RequestStatus, RequestType } from '../types/Request';
-import type { RequestScope, StatusGroup } from '../types/RequestsResponse';
+import type { RequestStatus, RequestType } from '../types/Request';
+import type { RequestScope } from '../types/RequestsResponse';
 
 import RequestsMobileList from './RequestsMobileList';
 import RequestsTable from './RequestsTable';
@@ -50,49 +40,44 @@ type FilterName = keyof typeof filterParams;
 
 const typeOptions = toFilterOptions(requestTypeOptions);
 const statusOptions = toFilterOptions(requestStatusOptions);
-const moduleOptions = toFilterOptions(gearModuleOptions);
-const impactOptions = toFilterOptions(businessImpactOptions);
-const statusGroups = Object.keys(statusGroupOptions) as StatusGroup[];
-const clearableFilters: FilterName[] = ['search', 'type', 'status', 'gearModule', 'businessImpact', 'statusGroup', 'createdFrom', 'createdTo'];
+const clearableFilters: FilterName[] = ['search', 'type', 'status', 'gearModuleId'];
 
 export default function MyRequests(): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
     const filters = useFilters({ schema: filterParams });
     const { updateQueryParams } = useNavigation();
-    const { requests, meta, summary, showLoader, isError, error, refetch } = useFetchRequests();
+    const { hasPermission } = usePermission();
+    const { gearModules } = useGearModules(false);
+    const { effectiveScope, requests, meta, showLoader, isError, error, refetch } = useFetchRequests();
+    const { stats } = useFetchDashboard(effectiveScope);
+
+    const canCreate = hasPermission(Permission.REQUESTS_CREATE);
+    const canReadOwn = hasPermission(Permission.REQUESTS_READ_OWN);
+    const canReadDepartment = hasPermission(Permission.REQUESTS_READ_DEPARTMENT);
+    const canReadAll = hasPermission(Permission.REQUESTS_READ_ALL);
+
+    const scopeOptions: { value: RequestScope; label: string }[] = [
+        ...(canReadOwn ? [{ value: 'mine' as const, label: 'My requests' }] : []),
+        ...(canReadDepartment ? [{ value: 'department' as const, label: 'Department' }] : []),
+        ...(canReadAll ? [{ value: 'all' as const, label: 'All requests' }] : []),
+    ];
 
     const [searchInput, setSearchInput] = useState(filters.get('search') ?? '');
     const searchTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const scope = (filters.get('scope') ?? 'mine') as RequestScope;
-    const statusGroup = (filters.get('statusGroup') ?? 'all') as StatusGroup;
     const type = filters.get('type') as RequestType | null;
     const status = filters.get('status') as RequestStatus | null;
-    const gearModule = filters.get('gearModule') as GearModule | null;
-    const businessImpact = filters.get('businessImpact') as BusinessImpact | null;
-    const createdFrom = filters.get('createdFrom');
-    const createdTo = filters.get('createdTo');
-    const createdDate: DateRangeValue | null =
-        createdFrom || createdTo
-            ? { from: createdFrom ? dayjs(createdFrom).toDate() : undefined, to: createdTo ? dayjs(createdTo).toDate() : undefined }
-            : null;
+    const gearModuleId = filters.get('gearModuleId') as string | null;
+
+    const moduleOptions = gearModules.map((m) => ({ value: m.id, label: m.name }));
+    const selectedModuleName = gearModules.find((m) => m.id === gearModuleId)?.name;
 
     const chips: FilterChip[] = [
-        ...(statusGroup !== 'all' ? [{ id: 'statusGroup', label: statusGroupOptions[statusGroup].label }] : []),
-        ...(type ? [{ id: 'type', label: `Type: ${requestTypeOptions[type].label}` }] : []),
-        ...(status ? [{ id: 'status', label: `Status: ${requestStatusOptions[status].label}` }] : []),
-        ...(gearModule ? [{ id: 'gearModule', label: `Module: ${gearModuleOptions[gearModule].label}` }] : []),
-        ...(businessImpact ? [{ id: 'businessImpact', label: `Impact: ${businessImpactOptions[businessImpact].label}` }] : []),
-        ...(createdDate ? [{ id: 'createdDate', label: `Created: ${formatDateRange(createdDate)}` }] : []),
+        ...(type ? [{ id: 'type', label: `Type: ${requestTypeOptions[type]?.label ?? type}` }] : []),
+        ...(status ? [{ id: 'status', label: `Status: ${requestStatusOptions[status]?.label ?? status}` }] : []),
+        ...(gearModuleId ? [{ id: 'gearModuleId', label: `Module: ${selectedModuleName ?? gearModuleId}` }] : []),
     ];
-    const sheetFilterCount = chips.filter((chip) => chip.id !== 'statusGroup').length;
     const hasFilters = chips.length > 0 || Boolean(filters.get('search'));
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Functions
-    // ----------------------------------------------------------------------------------------------------
     function updateFilters(updates: Partial<Record<FilterName, string | null>>, shouldResetPage = true): void {
         const query: Record<string, string> = {};
         (Object.keys(updates) as FilterName[]).forEach((name) => {
@@ -107,19 +92,10 @@ export default function MyRequests(): JSX.Element {
     function handleSearchChange(value: string): void {
         setSearchInput(value);
         if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-        searchTimeoutRef.current = setTimeout(() => updateFilters({ search: value.trim() || null }), appConfig.filter.defaultSearchDebounceTime);
-    }
-
-    function handleDateChange(range: DateRangeValue | null): void {
-        updateFilters({
-            createdFrom: range?.from ? dayjs(range.from).format('YYYY-MM-DD') : null,
-            createdTo: range?.to ? dayjs(range.to).format('YYYY-MM-DD') : null,
-        });
-    }
-
-    function handleRemoveChip(id: string): void {
-        if (id === 'createdDate') handleDateChange(null);
-        else updateFilters({ [id]: null });
+        searchTimeoutRef.current = setTimeout(
+            () => updateFilters({ search: value.trim() || null }),
+            appConfig.filter.defaultSearchDebounceTime
+        );
     }
 
     function handleClearAll(): void {
@@ -127,9 +103,6 @@ export default function MyRequests(): JSX.Element {
         updateFilters(Object.fromEntries(clearableFilters.map((name) => [name, null])));
     }
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Mini Components UI
-    // ----------------------------------------------------------------------------------------------------
     const filterControls = (
         <>
             <FilterSelect label="Type" allLabel="All types" value={type} options={typeOptions} onChange={(value) => updateFilters({ type: value })} />
@@ -143,23 +116,15 @@ export default function MyRequests(): JSX.Element {
             <FilterSelect
                 label="Gear module"
                 allLabel="All modules"
-                value={gearModule}
+                value={gearModuleId}
                 options={moduleOptions}
-                onChange={(value) => updateFilters({ gearModule: value })}
+                onChange={(value) => updateFilters({ gearModuleId: value })}
             />
-            <FilterSelect
-                label="Business impact"
-                allLabel="Any impact"
-                value={businessImpact}
-                options={impactOptions}
-                onChange={(value) => updateFilters({ businessImpact: value })}
-            />
-            <DateRangePicker label="Created date" value={createdDate} onChange={handleDateChange} maxDate={new Date()} />
         </>
     );
 
     function renderContent(): JSX.Element {
-        if (showLoader) return <TableSkeleton rows={perPageOptions[0] / 2} />;
+        if (showLoader) return <TableSkeleton rows={5} />;
 
         if (isError) {
             return (
@@ -167,7 +132,7 @@ export default function MyRequests(): JSX.Element {
                     variant="destructive"
                     icon={<CircleAlert />}
                     title="Couldn't load requests"
-                    description={error?.message ?? 'Something went wrong while loading your requests. Please try again.'}
+                    description={error?.message ?? 'Something went wrong while loading requests. Please try again.'}
                     action={
                         <Button variant="outline" onClick={refetch}>
                             <RotateCw /> Try again
@@ -193,11 +158,13 @@ export default function MyRequests(): JSX.Element {
                 <StateView
                     icon={<Inbox />}
                     title="No requests yet"
-                    description="Raise a defect or ask for an enhancement and track it here."
+                    description="Raise a defect or ask for a feature enhancement and track it here."
                     action={
-                        <Link href={requestsRoutes.pages.create()} className={buttonVariants()}>
-                            <Plus /> New Request
-                        </Link>
+                        canCreate ? (
+                            <Link href={requestsRoutes.pages.create()} className={buttonVariants()}>
+                                <Plus /> New Request
+                            </Link>
+                        ) : undefined
                     }
                 />
             );
@@ -215,53 +182,71 @@ export default function MyRequests(): JSX.Element {
         );
     }
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
+    const headingTitle =
+        effectiveScope === 'department' ? 'Department Requests' : effectiveScope === 'all' ? 'All Requests' : 'My Requests';
+    const headingDescription =
+        effectiveScope === 'department'
+            ? 'Monitor and follow up on requests submitted in your departments.'
+            : effectiveScope === 'all'
+              ? 'View and track requests across all departments.'
+              : 'Manage and track your submitted requests and drafts.';
+
     return (
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div className="flex min-w-0 flex-col gap-1">
-                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{scope === 'team' ? 'Team Requests' : 'My Requests'}</h1>
-                    <p className="text-sm text-pretty text-muted-foreground">
-                        {scope === 'team' ? "Monitor and follow up on your team's requests." : 'Manage and track your requests.'}
-                    </p>
+                    <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{headingTitle}</h1>
+                    <p className="text-sm text-pretty text-muted-foreground">{headingDescription}</p>
                 </div>
-                <Link href={requestsRoutes.pages.create()} className={cn(buttonVariants({ size: 'lg' }), 'w-full shadow-sm sm:w-auto')}>
-                    <Plus /> New Request
-                </Link>
+                {canCreate && (
+                    <Link href={requestsRoutes.pages.create()} className={cn(buttonVariants({ size: 'lg' }), 'w-full shadow-sm sm:w-auto')}>
+                        <Plus /> New Request
+                    </Link>
+                )}
             </header>
 
-            <section aria-label="Requests summary" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
-                {statusGroups.map((group) => {
-                    const { label, hint, icon, tone } = statusGroupOptions[group];
-                    const count = summary?.[group];
-                    const share = summary && summary.all > 0 && group !== 'all' ? `${Math.round(((count ?? 0) / summary.all) * 100)}%` : undefined;
-                    return (
-                        <StatCard
-                            key={group}
-                            label={label}
-                            value={showLoader ? undefined : (count ?? 0)}
-                            icon={icon}
-                            tone={tone}
-                            hint={hint}
-                            meta={share}
-                            isActive={statusGroup === group}
-                            onClick={() => updateFilters({ statusGroup: statusGroup === group ? null : group })}
-                        />
-                    );
-                })}
-            </section>
+            {stats && (
+                <section aria-label="Request summary" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="rounded-xl border bg-card p-4 shadow-xs">
+                        <p className="text-xs font-medium text-muted-foreground">Total Requests</p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">{stats.total}</p>
+                    </div>
+                    <div className="rounded-xl border bg-card p-4 shadow-xs">
+                        <p className="text-xs font-medium text-muted-foreground">Defects</p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {stats.byType.find((t) => t.type === 'DEFECT')?.count ?? 0}
+                        </p>
+                    </div>
+                    <div className="rounded-xl border bg-card p-4 shadow-xs">
+                        <p className="text-xs font-medium text-muted-foreground">Features</p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {stats.byType.find((t) => t.type === 'FEATURE')?.count ?? 0}
+                        </p>
+                    </div>
+                    <div className="rounded-xl border bg-card p-4 shadow-xs">
+                        <p className="text-xs font-medium text-muted-foreground">
+                            {effectiveScope === 'department' ? 'Pending HOD Approval' : 'In Progress'}
+                        </p>
+                        <p className="mt-1 text-2xl font-bold tabular-nums">
+                            {effectiveScope === 'department'
+                                ? (stats.pendingApprovalsCount ??
+                                  stats.byStatus.find((s) => s.status === 'PENDING_HOD_APPROVAL')?.count ??
+                                  0)
+                                : (stats.byStatus.find((s) => s.status === 'IN_PROGRESS')?.count ?? 0)}
+                        </p>
+                    </div>
+                </section>
+            )}
 
             <section aria-label="Requests list" className="@container min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
                 <div className="flex flex-col gap-3 border-b p-4">
                     <div className="flex flex-col gap-3 @2xl:flex-row @2xl:items-center">
-                        {currentUser.isHod && (
+                        {scopeOptions.length > 1 && (
                             <SegmentedControl
                                 className="w-full sm:w-fit"
                                 label="Request scope"
-                                value={scope}
-                                options={requestScopeOptions}
+                                value={effectiveScope}
+                                options={scopeOptions}
                                 onChange={(value) => updateFilters({ scope: value })}
                             />
                         )}
@@ -277,9 +262,9 @@ export default function MyRequests(): JSX.Element {
                                     <Button variant="outline" className="shrink-0 @5xl:hidden" aria-label="Open filters">
                                         <SlidersHorizontal />
                                         <span className="hidden sm:inline">Filters</span>
-                                        {sheetFilterCount > 0 && (
+                                        {chips.length > 0 && (
                                             <span className="flex size-5 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-                                                {sheetFilterCount}
+                                                {chips.length}
                                             </span>
                                         )}
                                     </Button>
@@ -287,7 +272,7 @@ export default function MyRequests(): JSX.Element {
                                 <SheetContent side="bottom" className="max-h-[85dvh] rounded-t-2xl">
                                     <SheetHeader>
                                         <SheetTitle>Filter requests</SheetTitle>
-                                        <SheetDescription>Narrow the list by type, status, module, impact or created date.</SheetDescription>
+                                        <SheetDescription>Narrow the list by type, status, or Gear module.</SheetDescription>
                                     </SheetHeader>
                                     <div className="grid grid-cols-1 gap-3 overflow-y-auto px-4 sm:grid-cols-2">{filterControls}</div>
                                     <SheetFooter className="flex-row">
@@ -302,8 +287,8 @@ export default function MyRequests(): JSX.Element {
                             </Sheet>
                         </div>
                     </div>
-                    <div className="hidden grid-cols-5 gap-2 @5xl:grid">{filterControls}</div>
-                    <FilterChips chips={chips} onRemove={handleRemoveChip} onClearAll={handleClearAll} />
+                    <div className="hidden grid-cols-3 gap-2 @5xl:grid">{filterControls}</div>
+                    <FilterChips chips={chips} onRemove={(id) => updateFilters({ [id]: null })} onClearAll={handleClearAll} />
                 </div>
 
                 {renderContent()}

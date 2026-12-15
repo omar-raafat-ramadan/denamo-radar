@@ -1,24 +1,23 @@
 import { z } from 'zod';
 
-import { requiredMessage } from './buildRequestFormSchema';
-
-export const approvalCommentMaxLength = 1000;
+export const approvalCommentMaxLength = 2000;
 
 export function buildApprovalDecisionSchema() {
     return z
         .object({
-            decision: z.enum(['approved', 'rejected'], { error: requiredMessage }),
+            decision: z.enum(['approved', 'rejected']),
             reasonId: z.string().optional(),
-            comments: z.string().trim().max(approvalCommentMaxLength, `Keep it under ${approvalCommentMaxLength} characters.`),
+            comments: z.string().trim().max(approvalCommentMaxLength, `Keep comments under ${approvalCommentMaxLength} characters.`),
         })
-        .superRefine(
-            (data, context) => {
-                if (data.decision === 'rejected' && !data.reasonId) {
-                    context.addIssue({ code: 'custom', path: ['reasonId'], message: requiredMessage });
-                }
-            },
-            { when: () => true }
-        );
+        .superRefine((data, context) => {
+            if (data.decision === 'rejected' && !data.reasonId) {
+                context.addIssue({
+                    code: 'custom',
+                    path: ['reasonId'],
+                    message: 'Please select a rejection reason.',
+                });
+            }
+        });
 }
 
 export type ApprovalDecisionFormValues = z.infer<ReturnType<typeof buildApprovalDecisionSchema>>;

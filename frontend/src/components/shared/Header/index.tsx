@@ -2,12 +2,12 @@
 
 import type { JSX } from 'react';
 
-import HStack from '@/components/layout/HStack';
 import Breadcrumb from '@/components/ui/Breadcrumb';
 import type { BreadcrumbItem } from '@/components/ui/Breadcrumb/types/BreadcrumbItem';
 import { Separator } from '@/components/ui/Separator';
 import { SidebarTrigger } from '@/components/ui/Sidebar';
 import Text from '@/components/ui/Text';
+import NotificationBell from '@/features/notifications/components/NotificationBell';
 import useAuth from '@/modules/auth/hooks/useAuth';
 
 type HeaderProps = {
@@ -18,23 +18,24 @@ export default function Header({ breadcrumbItems }: HeaderProps): JSX.Element {
     const { user } = useAuth();
 
     return (
-        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border/60 sm:h-16">
-            <HStack justify="between" className="w-full min-w-0 px-2 sm:px-3">
-                <HStack justify="start" className="min-w-0 flex-1 gap-1 sm:gap-2">
+        <header className="flex h-14 w-full shrink-0 items-center border-b border-border/60 sm:h-16">
+            <div className="flex w-full min-w-0 items-center justify-between gap-2 px-2 sm:px-4">
+                <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
                     <SidebarTrigger />
-                    <Separator orientation="vertical" className="mr-1 hidden h-4 sm:block sm:mr-2" />
+                    <Separator orientation="vertical" className="mr-1 hidden h-4 sm:mr-2 sm:block" />
                     <div className="min-w-0 overflow-hidden">
                         <Breadcrumb items={breadcrumbItems} />
                     </div>
-                </HStack>
+                </div>
                 {user ? (
-                    <HStack gap={2} alignItems="center" className="shrink-0">
-                        <Text className="hidden max-w-[180px] truncate text-sm text-muted-foreground sm:block">
+                    <div className="ms-auto flex shrink-0 items-center gap-2">
+                        <Text className="hidden max-w-[220px] truncate text-sm text-muted-foreground sm:block">
                             {user.email}
                         </Text>
-                    </HStack>
+                        <NotificationBell />
+                    </div>
                 ) : null}
-            </HStack>
+            </div>
         </header>
     );
 }

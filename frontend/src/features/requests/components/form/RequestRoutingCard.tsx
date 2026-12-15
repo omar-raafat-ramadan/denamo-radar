@@ -4,40 +4,48 @@ import { Route } from 'lucide-react';
 
 import VerticalStepper from '@/components/ui/VerticalStepper';
 
-import { currentUser } from '../../constants/mockRequests';
 import type { BusinessImpact, RequestType } from '../../types/Request';
 
 type RequestRoutingCardProps = {
     requestType: RequestType | undefined;
     businessImpact: BusinessImpact | undefined;
+    requesterName: string;
+    approvingHodName: string;
 };
 
 type Step = { title: string; description: string };
 
-function getSteps(requestType: RequestType, businessImpact: BusinessImpact | undefined): Step[] {
-    const submitted = { title: 'Submitted', description: `By ${currentUser.name}` };
+function getSteps(
+    requestType: RequestType,
+    businessImpact: BusinessImpact | undefined,
+    requesterName: string,
+    approvingHodName: string
+): Step[] {
+    const submitted = { title: 'Submitted', description: `By ${requesterName}` };
 
-    if (requestType === 'defect' && businessImpact === 'critical') {
+    if (requestType === 'DEFECT' && businessImpact === 'CRITICAL') {
         return [
             submitted,
-            { title: 'Technology triage', description: `Skips HOD approval · ${currentUser.approvingHod.name} is notified` },
-            { title: 'Fix & verification', description: 'Technology confirms severity, fixes and tests' },
+            { title: 'Technology review', description: `Skips HOD approval · ${approvingHodName} is notified` },
+            { title: 'Assessment & fix', description: 'Technology confirms severity, fixes and verifies' },
         ];
     }
 
     return [
         submitted,
-        { title: 'HOD approval', description: currentUser.approvingHod.name },
-        requestType === 'defect'
+        { title: 'HOD approval', description: approvingHodName },
+        requestType === 'DEFECT'
             ? { title: 'Technology triage', description: 'Severity and priority are confirmed' }
-            : { title: 'Product assessment', description: 'Business value and effort are evaluated' },
+            : { title: 'Product triage & assessment', description: 'Business value and effort are evaluated' },
     ];
 }
 
-export default function RequestRoutingCard({ requestType, businessImpact }: RequestRoutingCardProps): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
+export default function RequestRoutingCard({
+    requestType,
+    businessImpact,
+    requesterName,
+    approvingHodName,
+}: RequestRoutingCardProps): JSX.Element {
     return (
         <section className="rounded-xl border bg-card p-5 shadow-xs">
             <div className="flex items-center gap-2">
@@ -48,7 +56,7 @@ export default function RequestRoutingCard({ requestType, businessImpact }: Requ
             {requestType ? (
                 <VerticalStepper
                     className="mt-4"
-                    steps={getSteps(requestType, businessImpact).map((step, index) => ({
+                    steps={getSteps(requestType, businessImpact, requesterName, approvingHodName).map((step, index) => ({
                         id: step.title,
                         title: step.title,
                         description: step.description,

@@ -201,4 +201,42 @@ export class AuthRepository {
       include: { user: true },
     });
   }
+
+  // ------------------------------------------------------------
+  // MARK: Password Reset Tokens
+  // ------------------------------------------------------------
+  createPasswordResetToken(userId: string, token: string, expiresAt: Date) {
+    return this.prisma.passwordResetToken.create({
+      data: { userId, token, expiresAt },
+    });
+  }
+
+  findPasswordResetTokenWithUser(token: string) {
+    return this.prisma.passwordResetToken.findUnique({
+      where: { token },
+      include: { user: true },
+    });
+  }
+
+  resetPasswordAndRevokeSessions(params: {
+    userId: string;
+    tokenId: string;
+    passwordHash: string;
+    now: Date;
+  }) {
+    return this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: params.userId },
+        data: { password: params.passwordHash },
+      }),
+      this.prisma.passwordResetToken.update({
+        where: { id: params.tokenId },
+        data: { usedAt: params.now },
+      }),
+      this.prisma.session.updateMany({
+        where: { userId: params.userId, revokedAt: null },
+        data: { revokedAt: params.now },
+      }),
+    ]);
+  }
 }

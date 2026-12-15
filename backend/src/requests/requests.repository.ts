@@ -709,4 +709,51 @@ export class RequestsRepository {
       })),
     };
   }
+
+  // ------------------------------------------------------------
+  // MARK: Request Comments
+  // ------------------------------------------------------------
+  findCommentsByRequestId(requestId: string) {
+    return this.prisma.requestComment.findMany({
+      where: { requestId },
+      orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        requestId: true,
+        body: true,
+        author: { select: USER_SUMMARY_SELECT },
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  createComment(data: { requestId: string; authorId: string; body: string }) {
+    return this.prisma.requestComment.create({
+      data,
+      select: {
+        id: true,
+        requestId: true,
+        body: true,
+        author: { select: USER_SUMMARY_SELECT },
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  findCommentById(commentId: string) {
+    return this.prisma.requestComment.findUnique({
+      where: { id: commentId },
+      select: {
+        id: true,
+        requestId: true,
+        authorId: true,
+      },
+    });
+  }
+
+  deleteComment(commentId: string) {
+    return this.prisma.requestComment.delete({ where: { id: commentId } });
+  }
 }

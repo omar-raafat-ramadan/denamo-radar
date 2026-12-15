@@ -1,3 +1,5 @@
+'use client';
+
 import type { JSX } from 'react';
 
 import dayjs from 'dayjs';
@@ -9,30 +11,44 @@ import DateInput from '@/components/forms/DateInput';
 import FileUpload from '@/components/forms/FileUpload';
 import MultiSelect from '@/components/forms/MultiSelect';
 import TextArea from '@/components/forms/TextArea';
+import TextInput from '@/components/forms/TextInput';
 import Callout from '@/components/ui/Callout';
 import FormSection from '@/components/ui/FormSection';
+import { useAffectedDepartments } from '@/features/master-data/hooks/useMasterData';
 
-import { affectedDepartmentOptions, supportingMaterialUploadRules } from '../../constants/requestFormOptions';
-import type { RequestFormValues } from '../../types/RequestFormValues';
+import { supportingMaterialUploadRules } from '../../constants/requestFormOptions';
 import type { RequestAttachment } from '../../types/RequestDetails';
+import type { RequestFormValues } from '../../types/RequestFormValues';
 import RequestAttachmentList from '../RequestAttachmentList';
 
-const departmentItems = affectedDepartmentOptions.map((option) => ({ ...option }));
+const FALLBACK_DEPARTMENTS = [
+    { id: 'OPERATIONS', title: 'Operations' },
+    { id: 'COMMERCIAL', title: 'Commercial' },
+    { id: 'LOGISTICS', title: 'Logistics' },
+    { id: 'FINANCE', title: 'Finance' },
+    { id: 'OTHER', title: 'Other' },
+];
 
 type EnhancementFieldsProps = {
     form: UseFormReturn<RequestFormValues>;
+    requestId?: string;
     existingAttachments?: RequestAttachment[];
 };
 
-export default function EnhancementFields({ form, existingAttachments = [] }: EnhancementFieldsProps): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
-    const preferredDeliveryDate = useWatch({ control: form.control, name: 'preferredDeliveryDate' });
+export default function EnhancementFields({ form, requestId, existingAttachments = [] }: EnhancementFieldsProps): JSX.Element {
+    const { affectedDepartments: deptOptions } = useAffectedDepartments();
+    const [preferredDeliveryDate, selectedDepartments] = useWatch({
+        control: form.control,
+        name: ['preferredDeliveryDate', 'affectedDepartments'],
+    });
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
+    const departmentItems =
+        deptOptions.length > 0
+            ? deptOptions.map((opt) => ({ id: opt.value, title: opt.label }))
+            : FALLBACK_DEPARTMENTS;
+
+    const includesOther = Array.isArray(selectedDepartments) && selectedDepartments.includes('OTHER');
+
     return (
         <FormSection
             icon={Sparkles}
@@ -42,7 +58,7 @@ export default function EnhancementFields({ form, existingAttachments = [] }: En
         >
             <TextArea
                 form={form}
-                name="currentProcess"
+                name="currentProcessPainPoint"
                 label="Current process / pain point"
                 rows={3}
                 placeholder="How is this done today, and what makes it difficult?"
@@ -75,6 +91,16 @@ export default function EnhancementFields({ form, existingAttachments = [] }: En
                 isRequired
             />
 
+            {includesOther && (
+                <TextInput
+                    form={form}
+                    name="affectedDepartmentsOther"
+                    label="Specify other department(s)"
+                    type="text"
+                    placeholder="e.g. Customer Support, Master Data"
+                />
+            )}
+
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                 <DateInput
                     form={form}
@@ -94,10 +120,10 @@ export default function EnhancementFields({ form, existingAttachments = [] }: En
             </div>
             <Callout tone="neutral">A preferred delivery date helps planning but isn&apos;t a delivery commitment.</Callout>
 
-            {existingAttachments.length > 0 && (
+            {requestId && existingAttachments.length > 0 && (
                 <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">Already attached</p>
-                    <RequestAttachmentList attachments={existingAttachments} />
+                    <RequestAttachmentList requestId={requestId} attachments={existingAttachments} canDelete />
                 </div>
             )}
             <FileUpload
@@ -105,11 +131,11 @@ export default function EnhancementFields({ form, existingAttachments = [] }: En
                 name="supportingMaterial"
                 label="Supporting material"
                 title="Upload mockups, documents or examples"
-                description="Optional — screenshots, process documents or spreadsheets."
+                description="Optional — screenshots, PDFs, Office docs, CSVs or spreadsheets."
                 rules={supportingMaterialUploadRules}
             />
 
-            <TextArea form={form} name="additionalDetails" label="Additional details" rows={3} placeholder="Anything else the Product team should know?" />
+            <TextArea form={form} name="additionalNotes" label="Additional details" rows={3} placeholder="Anything else the Product team should know?" />
         </FormSection>
     );
 }

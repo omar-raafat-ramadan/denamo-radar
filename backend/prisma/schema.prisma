@@ -44,7 +44,10 @@ model User {
   department         Department          @relation("DepartmentUsers", fields: [departmentId], references: [id])
   headedDepartments  Department[]        @relation("DepartmentHod")
   verificationTokens VerificationToken[]
+  passwordResetTokens PasswordResetToken[]
   sessions           Session[]
+  notifications      Notification[]
+  requestComments    RequestComment[]
   submittedRequests  Request[]           @relation("RequestedBy")
   approvingRequests  Request[]           @relation("ApprovingHod")
   ownedRequests      Request[]           @relation("CurrentOwner")
@@ -358,6 +361,8 @@ model Request {
   qaResults                QaTestResult[]
   uatResults               UatResult[]
   history                  RequestHistory[]
+  comments                 RequestComment[]
+  notifications            Notification[]
 
   @@index([requesterId, status])
   @@index([departmentId, status])
@@ -430,4 +435,48 @@ model RequestHistory {
 
   @@index([requestId, createdAt])
   @@map("request_history")
+}
+
+model PasswordResetToken {
+  id        String    @id @default(uuid())
+  token     String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@map("auth_password_reset_tokens")
+}
+
+model RequestComment {
+  id        String   @id @default(uuid())
+  requestId String
+  request   Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([requestId, createdAt])
+  @@map("request_comments")
+}
+
+model Notification {
+  id        String    @id @default(uuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestId String?
+  request   Request?  @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  title     String
+  message   String
+  type      String    @default("INFO")
+  isRead    Boolean   @default(false)
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
 }

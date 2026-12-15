@@ -22,24 +22,19 @@ type RequestSubmittedConfirmationProps = {
     onStartNewRequest: () => void;
 };
 
-export default function RequestSubmittedConfirmation({ request, onStartNewRequest }: RequestSubmittedConfirmationProps): JSX.Element {
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: States & Constants
-    // ----------------------------------------------------------------------------------------------------
+export default function RequestSubmittedConfirmation({
+    request,
+    onStartNewRequest,
+}: RequestSubmittedConfirmationProps): JSX.Element {
     const containerRef = useRef<HTMLElement>(null);
-    const isExpedited = request.status === 'pending_tech_review';
+    const isExpedited = request.status === 'PENDING_TECH_REVIEW' && request.type === 'DEFECT';
+    const tracking = request.trackingId ?? request.id;
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Side Effects
-    // ----------------------------------------------------------------------------------------------------
     useEffect(() => {
         containerRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
         containerRef.current?.focus({ preventScroll: true });
     }, []);
 
-    // ----------------------------------------------------------------------------------------------------
-    // MARK: Main Component UI
-    // ----------------------------------------------------------------------------------------------------
     return (
         <section
             ref={containerRef}
@@ -55,8 +50,8 @@ export default function RequestSubmittedConfirmation({ request, onStartNewReques
                     <h2 className="text-lg font-bold tracking-tight">Request submitted successfully.</h2>
                     <p className="text-sm text-muted-foreground">Use this tracking ID to follow its progress.</p>
                 </div>
-                <CopyButton value={request.trackingId} aria-label={`Copy tracking ID ${request.trackingId}`}>
-                    <span className="text-muted-foreground">Tracking ID:</span> {request.trackingId}
+                <CopyButton value={tracking} aria-label={`Copy tracking ID ${tracking}`}>
+                    <span className="text-muted-foreground">Tracking ID:</span> {tracking}
                 </CopyButton>
             </div>
 
@@ -70,7 +65,14 @@ export default function RequestSubmittedConfirmation({ request, onStartNewReques
                 <div className="flex items-center justify-between gap-4 px-6 py-3">
                     <dt className="text-muted-foreground">Next owner</dt>
                     <dd className="min-w-0">
-                        <UserChip name={request.currentOwner.name} suffix={`· ${request.currentOwner.role}`} />
+                        {request.currentOwner ? (
+                            <UserChip
+                                name={request.currentOwner.name || request.currentOwner.email}
+                                suffix={`· ${request.currentOwner.role.replace(/_/g, ' ')}`}
+                            />
+                        ) : (
+                            <span className="text-muted-foreground">Technology Queue</span>
+                        )}
                     </dd>
                 </div>
             </dl>
@@ -78,7 +80,7 @@ export default function RequestSubmittedConfirmation({ request, onStartNewReques
             <div className="flex flex-col gap-4 px-6 py-5">
                 {isExpedited && (
                     <Callout tone="orange" icon={Zap} title="Expedited as a critical defect">
-                        It skipped HOD approval and went straight to Technology triage. Your HOD has been notified.
+                        It skipped HOD approval and went straight to Technology review. Your HOD has been notified.
                     </Callout>
                 )}
 
