@@ -22,6 +22,8 @@ import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js'
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { ApproveReleaseDto } from './dto/approve-release.dto.js';
+import { CloseRequestDto } from './dto/close-request.dto.js';
 import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
@@ -30,6 +32,7 @@ import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
 import { QaFailDto } from './dto/qa-fail.dto.js';
 import { QaPassDto } from './dto/qa-pass.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { RecordReleaseDto } from './dto/record-release.dto.js';
 import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
 import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
 import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
@@ -1584,6 +1587,178 @@ export class RequestsService {
     }
 
     throw new ForbiddenException(this.i18n.t('errors.uatActionForbidden'));
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Production Release Approval
+  // ------------------------------------------------------------
+  async approveRelease(
+    id: string,
+    user: AuthenticatedUser,
+    dto: ApproveReleaseDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.READY_FOR_RELEASE) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotReadyForRelease'),
+      );
+    }
+
+    const latestQa = request.qaResults[request.qaResults.length - 1];
+    if (!latestQa || latestQa.status !== QaResultStatus.PASSED) {
+      throw new BadRequestException(
+        this.i18n.t('errors.qaVerificationRequiredForRelease'),
+      );
+    }
+
+    const latestUat = request.uatResults[request.uatResults.length - 1];
+    if (!latestUat || latestUat.status !== UatResultStatus.APPROVED) {
+      throw new BadRequestException(
+        this.i18n.t('errors.uatApprovalRequiredForRelease'),
+      );
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      releaseApprovedById: user.id,
+      releaseApprovedAt: new Date(),
+      releaseApprovalNotes: dto.notes?.trim() ?? null,
+    });
+
+    return {
+      message: this.i18n.t('messages.releaseApproved'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Record Production Release
+  // ------------------------------------------------------------
+  async recordRelease(
+    id: string,
+    user: AuthenticatedUser,
+    dto: RecordReleaseDto,
+  ) {
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    if (
+      !permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) &&
+      !permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)
+    ) {
+      throw new ForbiddenException(
+        this.i18n.t('errors.releaseRecordForbidden'),
+      );
+    }
+
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.READY_FOR_RELEASE) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotReadyForRelease'),
+      );
+    }
+
+    if (!request.releaseApprovedAt) {
+      throw new BadRequestException(
+        this.i18n.t('errors.releaseAuthorizationRequired'),
+      );
+    }
+
+    const deploymentDate = dto.deploymentDate
+      ? new Date(dto.deploymentDate)
+      : new Date();
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.RELEASED,
+      releaseVersion: dto.releaseVersion.trim(),
+      releaseNotes: dto.releaseNotes?.trim() ?? null,
+      releasedAt: deploymentDate,
+      releasedById: user.id,
+      currentOwnerId: request.requesterId,
+    });
+
+    const tracking = updated.trackingId ?? updated.id;
+    await this.mailService
+      .sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} released to production (${dto.releaseVersion.trim()})`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) has been released to production in version ${dto.releaseVersion.trim()} on ${deploymentDate.toISOString()}.`,
+      )
+      .catch(() => undefined);
+
+    return {
+      message: this.i18n.t('messages.requestReleased'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Verify and Close Request
+  // ------------------------------------------------------------
+  async closeRequest(
+    id: string,
+    user: AuthenticatedUser,
+    dto: CloseRequestDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.RELEASED) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotReleased'));
+    }
+
+    const isOwner = request.requesterId === user.id;
+    if (!isOwner) {
+      const permissions = await this.permissionsService.getPermissionsForRole(
+        user.role,
+      );
+      const isTechRep =
+        permissions.includes(Permission.REQUESTS_APPROVE_RELEASE) ||
+        permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL) ||
+        permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT);
+
+      if (!isTechRep) {
+        throw new ForbiddenException(
+          this.i18n.t('errors.closeRequestForbidden'),
+        );
+      }
+    }
+
+    if (!dto.productionVerified) {
+      throw new BadRequestException(
+        this.i18n.t('errors.productionVerificationRequired'),
+      );
+    }
+
+    if (!request.releaseVersion || !request.releasedAt) {
+      throw new BadRequestException(
+        this.i18n.t('errors.releaseInfoRequiredForClosure'),
+      );
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.CLOSED,
+      productionVerified: true,
+      productionVerificationNotes:
+        dto.productionVerificationNotes?.trim() ?? null,
+      closedById: user.id,
+      closedAt: new Date(),
+      currentOwnerId: null,
+    });
+
+    return {
+      message: this.i18n.t('messages.requestClosed'),
+      request: updated,
+    };
   }
 
   // ------------------------------------------------------------

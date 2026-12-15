@@ -1361,4 +1361,171 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       expect.stringContaining('Missing VAT breakdown column'),
     );
   });
+
+  // ------------------------------------------------------------
+  // MARK: Release & Closure
+  // ------------------------------------------------------------
+  it('authorizes production release when READY_FOR_RELEASE with passed QA and approved UAT', async () => {
+    const techHod = {
+      id: 'tech-hod-1',
+      email: 'tech.hod@yourparts.com',
+      role: Role.TECH_HOD,
+      departmentId: 'dept-1',
+      sessionId: 'sess-th',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.READY_FOR_RELEASE,
+      qaResults: [{ id: 'qa-1', status: QaResultStatus.PASSED }],
+      uatResults: [{ id: 'uat-1', status: UatResultStatus.APPROVED }],
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.READY_FOR_RELEASE,
+      releaseApprovedAt: new Date(),
+    });
+
+    const result = await service.approveRelease('req-1', techHod, {
+      notes: 'Approved for Thursday window',
+    });
+
+    expect(result.request.releaseApprovedAt).toBeTruthy();
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        releaseApprovedById: 'tech-hod-1',
+        releaseApprovalNotes: 'Approved for Thursday window',
+      }),
+    );
+  });
+
+  it('blocks production release approval when QA verification has not passed', async () => {
+    const techHod = {
+      id: 'tech-hod-1',
+      email: 'tech.hod@yourparts.com',
+      role: Role.TECH_HOD,
+      departmentId: 'dept-1',
+      sessionId: 'sess-th',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.READY_FOR_RELEASE,
+      qaResults: [{ id: 'qa-1', status: QaResultStatus.FAILED }],
+      uatResults: [{ id: 'uat-1', status: UatResultStatus.APPROVED }],
+    });
+
+    await expect(
+      service.approveRelease('req-1', techHod, {}),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('records production release when authorized, moves to RELEASED, and notifies requester', async () => {
+    const emUser = {
+      id: 'em-1',
+      email: 'em@yourparts.com',
+      role: Role.ENGINEERING_MANAGER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-em',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_ASSESS_TECHNICAL,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.READY_FOR_RELEASE,
+      releaseApprovedAt: new Date(),
+      requester: { email: 'emp@yourparts.com' },
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.RELEASED,
+      releaseVersion: 'v2.14.0',
+      releasedAt: new Date('2026-12-20T22:00:00.000Z'),
+    });
+
+    const result = await service.recordRelease('req-1', emUser, {
+      releaseVersion: 'v2.14.0',
+      deploymentDate: '2026-12-20T22:00:00.000Z',
+      releaseNotes: 'Zero-downtime deployment',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.RELEASED);
+    expect(result.request.releaseVersion).toBe('v2.14.0');
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
+      'emp@yourparts.com',
+      expect.stringContaining('v2.14.0'),
+      expect.stringContaining('v2.14.0'),
+    );
+  });
+
+  it('blocks recording production release if release is not authorized', async () => {
+    const emUser = {
+      id: 'em-1',
+      email: 'em@yourparts.com',
+      role: Role.ENGINEERING_MANAGER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-em',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_ASSESS_TECHNICAL,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.READY_FOR_RELEASE,
+      releaseApprovedAt: null,
+    });
+
+    await expect(
+      service.recordRelease('req-1', emUser, { releaseVersion: 'v2.14.0' }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('verifies production and closes a RELEASED request while preserving history', async () => {
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.RELEASED,
+      releaseVersion: 'v2.14.0',
+      releasedAt: new Date('2026-12-20T22:00:00.000Z'),
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.CLOSED,
+      productionVerified: true,
+    });
+
+    const result = await service.closeRequest('req-1', requesterUser, {
+      productionVerified: true,
+      productionVerificationNotes: 'Confirmed on live invoice #INV-98210',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.CLOSED);
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        status: RequestStatus.CLOSED,
+        productionVerified: true,
+        closedById: 'user-1',
+        currentOwnerId: null,
+      }),
+    );
+  });
+
+  it('blocks closing a request before production verification is completed', async () => {
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.RELEASED,
+      releaseVersion: 'v2.14.0',
+      releasedAt: new Date('2026-12-20T22:00:00.000Z'),
+    });
+
+    await expect(
+      service.closeRequest('req-1', requesterUser, {
+        productionVerified: false,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
 });

@@ -35,6 +35,8 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
+import { ApproveReleaseDto } from './dto/approve-release.dto.js';
+import { CloseRequestDto } from './dto/close-request.dto.js';
 import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
@@ -43,6 +45,7 @@ import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
 import { QaFailDto } from './dto/qa-fail.dto.js';
 import { QaPassDto } from './dto/qa-pass.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { RecordReleaseDto } from './dto/record-release.dto.js';
 import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
 import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
 import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
@@ -588,6 +591,85 @@ export class RequestsController {
     @Body() dto: UatRejectDto,
   ) {
     return this.requestsService.rejectUat(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Production Release Approval
+  // ------------------------------------------------------------
+  @Post(':id/release-approve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_APPROVE_RELEASE)
+  @ApiOperation({
+    summary:
+      'Authorize a Ready for Release request for production deployment after QA and UAT verification',
+  })
+  @ApiResponse({ status: 200, description: 'Production release authorized' })
+  @ApiResponse({
+    status: 400,
+    description: 'Request not Ready for Release, or QA/UAT verification missing',
+  })
+  approveRelease(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ApproveReleaseDto,
+  ) {
+    return this.requestsService.approveRelease(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Record Production Release
+  // ------------------------------------------------------------
+  @Post(':id/release')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'Record production release version and deployment date, move to Released, and notify requester',
+  })
+  @ApiResponse({ status: 200, description: 'Request moved to Released' })
+  @ApiResponse({
+    status: 400,
+    description: 'Request not Ready for Release or not authorized for release',
+  })
+  @ApiResponse({
+    status: 403,
+    description: 'Only authorized Technology users can record a production release',
+  })
+  recordRelease(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: RecordReleaseDto,
+  ) {
+    return this.requestsService.recordRelease(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Verify and Close Request
+  // ------------------------------------------------------------
+  @Post(':id/close')
+  @HttpCode(HttpStatus.OK)
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'Confirm production verification on a Released request and close it while preserving full history',
+  })
+  @ApiResponse({ status: 200, description: 'Request verified and closed' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'Request not Released, production verification not completed, or release info missing',
+  })
+  @ApiResponse({
+    status: 403,
+    description:
+      'Only the requester or a Technology representative can verify and close this request',
+  })
+  closeRequest(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CloseRequestDto,
+  ) {
+    return this.requestsService.closeRequest(id, user, dto);
   }
 
   // ------------------------------------------------------------
