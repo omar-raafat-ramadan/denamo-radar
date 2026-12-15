@@ -3,16 +3,27 @@ import { RequestStatus } from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
+import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { EDITABLE_STATUSES } from './requests.constants.js';
 import { RequestsRepository } from './requests.repository.js';
 
-/** Per-request view and edit rules shared by every request-scoped service. */
+/** Per-request authorization and scoping rules shared by every request service. */
 @Injectable()
 export class RequestAccessService {
   constructor(
     private readonly requestsRepository: RequestsRepository,
+    private readonly permissionsService: PermissionsService,
     private readonly i18n: I18nService,
   ) {}
+
+  async getEffectivePermissions(
+    user: AuthenticatedUser,
+  ): Promise<Permission[]> {
+    if (typeof this.permissionsService.getPermissionsForUser === 'function') {
+      return this.permissionsService.getPermissionsForUser(user.id, user.role);
+    }
+    return this.permissionsService.getPermissionsForRole(user.role);
+  }
 
   assertCanEdit(
     request: {
@@ -69,5 +80,80 @@ export class RequestAccessService {
     }
 
     throw new ForbiddenException(this.i18n.t('errors.requestAccessDenied'));
+  }
+
+  async assertCanPerformHodDecision(
+    request: {
+      departmentId: string;
+      approvingHodId: string | null;
+      department: { hodId: string | null };
+    },
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    const permissions = await this.getEffectivePermissions(user);
+    if (permissions.includes(Permission.REQUESTS_READ_ALL)) return;
+
+    const headedIds =
+      await this.requestsRepository.findHodAssignedDepartmentIds(user.id);
+    const isAuthorizedHod =
+      request.approvingHodId === user.id ||
+      request.department.hodId === user.id ||
+      headedIds.includes(request.departmentId);
+
+    if (!isAuthorizedHod) {
+      throw new ForbiddenException(this.i18n.t('errors.hodActionForbidden'));
+    }
+  }
+
+  async assertAssignedDeveloperOrManager(
+    assignedDeveloperId: string | null,
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    if (!assignedDeveloperId || assignedDeveloperId === user.id) {
+      return;
+    }
+
+    const permissions = await this.getEffectivePermissions(user);
+    if (!permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)) {
+      throw new ForbiddenException(this.i18n.t('errors.notAssignedDeveloper'));
+    }
+  }
+
+  async assertCanPerformUat(
+    request: {
+      requesterId: string;
+      departmentId: string;
+      approvingHodId: string | null;
+    },
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    if (request.requesterId === user.id) {
+      return;
+    }
+
+    const permissions = await this.getEffectivePermissions(user);
+    if (
+      permissions.includes(Permission.REQUESTS_TRIAGE_PRODUCT) ||
+      (permissions.includes(Permission.REQUESTS_UAT) &&
+        permissions.includes(Permission.REQUESTS_READ_ALL))
+    ) {
+      return;
+    }
+
+    const departmentIds = await this.resolveAccessibleDepartmentIds(user);
+    const isDepartmentMember =
+      departmentIds.includes(request.departmentId) ||
+      user.departmentId === request.departmentId ||
+      request.approvingHodId === user.id;
+
+    if (
+      isDepartmentMember &&
+      (permissions.includes(Permission.REQUESTS_UAT) ||
+        permissions.includes(Permission.REQUESTS_APPROVE_BUSINESS))
+    ) {
+      return;
+    }
+
+    throw new ForbiddenException(this.i18n.t('errors.uatActionForbidden'));
   }
 }

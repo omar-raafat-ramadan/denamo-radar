@@ -9,7 +9,6 @@ import {
 import { RequestStatus, RequestType } from '@prisma/client';
 import { I18nService } from 'nestjs-i18n';
 import type { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
-import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { RequestAccessService } from './request-access.service.js';
 import type { UploadedRequestFile } from './requests.constants.js';
 import { RequestsRepository } from './requests.repository.js';
@@ -21,7 +20,6 @@ const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads', 'requests');
 export class RequestAttachmentsService {
   constructor(
     private readonly requestsRepository: RequestsRepository,
-    private readonly permissionsService: PermissionsService,
     private readonly access: RequestAccessService,
     private readonly i18n: I18nService,
   ) {}
@@ -82,9 +80,7 @@ export class RequestAttachmentsService {
       throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
     }
 
-    const permissions = await this.permissionsService.getPermissionsForRole(
-      user.role,
-    );
+    const permissions = await this.access.getEffectivePermissions(user);
     const assignedDepartmentIds =
       await this.access.resolveAccessibleDepartmentIds(user);
     this.access.assertCanView(request, user, permissions, assignedDepartmentIds);
