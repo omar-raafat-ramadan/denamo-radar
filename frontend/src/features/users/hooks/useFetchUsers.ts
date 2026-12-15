@@ -7,13 +7,24 @@ import { departmentsQueryKey, departmentsRoutes } from '@/features/departments/r
 import { usersQueryKey, usersRoutes } from '../routes/usersRoutes';
 import type { UserListItem, UserRole } from '../types/User';
 
-type UseFetchUsersReturn = UseGetResult<AdminUser[], ErrorResponse> & {
+type PaginatedUsersResponse = {
+    items: AdminUser[];
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+};
+
+type UseFetchUsersReturn = UseGetResult<PaginatedUsersResponse, ErrorResponse> & {
     users: UserListItem[];
+    meta: PaginatedUsersResponse['meta'] | null;
     showLoader: boolean;
 };
 
 export default function useFetchUsers(): UseFetchUsersReturn {
-    const result = useGet<AdminUser[], ErrorResponse>(usersRoutes.api.base(), {
+    const result = useGet<PaginatedUsersResponse, ErrorResponse>(usersRoutes.api.base(), {
         keys: usersQueryKey,
     });
 
@@ -23,7 +34,7 @@ export default function useFetchUsers(): UseFetchUsersReturn {
 
     const departments = departmentsResult.response ?? [];
 
-    const users: UserListItem[] = (result.response ?? []).map((user) => ({
+    const users: UserListItem[] = (result.response?.items ?? []).map((user) => ({
         id: user.id,
         name: user.name || user.email,
         email: user.email,
@@ -39,6 +50,7 @@ export default function useFetchUsers(): UseFetchUsersReturn {
     return {
         ...result,
         users,
+        meta: result.response?.meta ?? null,
         showLoader: result.isLoading || result.isPending,
     };
 }

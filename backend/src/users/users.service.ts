@@ -52,16 +52,23 @@ export class UsersService {
 
     if (query.isActive !== undefined) where.isActive = query.isActive;
 
-    const users = await this.usersRepository.findMany(where);
+    const { items: users, meta } = await this.usersRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
     const permissionsByRole =
       await this.permissionsService.getPermissionsMapForRoles(
         users.map((user) => user.role),
       );
 
-    return users.map((user) => ({
-      ...user,
-      permissions: permissionsByRole.get(user.role) ?? [],
-    }));
+    return {
+      items: users.map((user) => ({
+        ...user,
+        permissions: permissionsByRole.get(user.role) ?? [],
+      })),
+      meta,
+    };
   }
 
   // ------------------------------------------------------------

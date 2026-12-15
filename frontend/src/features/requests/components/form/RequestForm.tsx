@@ -176,7 +176,7 @@ export default function RequestForm({
                 </aside>
 
                 <div className="sticky bottom-0 z-20 -mx-4 flex flex-col-reverse gap-2 border-t bg-background/85 px-4 py-3 backdrop-blur sm:-mx-6 sm:flex-row sm:items-center sm:justify-end sm:px-6 lg:-mx-8 lg:px-8 xl:col-span-2">
-                    <Button type="button" variant="ghost" onClick={handleCancel} disabled={isPending} className="sm:me-auto">
+                    <Button type="button" variant="ghost" onClick={handleCancel} disabled={isPending}>
                         {t.common.cancel}
                     </Button>
                     {onSaveDraft && (

@@ -54,19 +54,36 @@ export class NotificationsService {
     }
   }
 
-  async listForUser(userId: string, limit = 30) {
-    const [items, unreadCount] = await this.prisma.$transaction([
+  async listForUser(userId: string, page = 1, limit = 30) {
+    const safePage = Math.max(page, 1);
+    const safeLimit = Math.min(Math.max(limit, 1), 100);
+    const skip = (safePage - 1) * safeLimit;
+
+    const [items, total, unreadCount] = await this.prisma.$transaction([
       this.prisma.notification.findMany({
         where: { userId },
         orderBy: { createdAt: 'desc' },
-        take: Math.min(Math.max(limit, 1), 100),
+        skip,
+        take: safeLimit,
+      }),
+      this.prisma.notification.count({
+        where: { userId },
       }),
       this.prisma.notification.count({
         where: { userId, isRead: false },
       }),
     ]);
 
-    return { items, unreadCount };
+    return {
+      items,
+      unreadCount,
+      meta: {
+        total,
+        page: safePage,
+        limit: safeLimit,
+        totalPages: Math.ceil(total / safeLimit),
+      },
+    };
   }
 
   async getUnreadCount(userId: string) {
