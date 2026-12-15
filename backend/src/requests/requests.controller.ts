@@ -35,12 +35,14 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RequirePermission } from '../auth/permissions/permission.policy.js';
 import { Permission } from '../auth/permissions/permissions.constants.js';
+import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
 import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
+import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
 import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
 import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
@@ -141,6 +143,39 @@ export class RequestsController {
   })
   findIntakeQueue(@Query() query: QueryRequestsDto) {
     return this.requestsService.findIntakeQueue(query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Development Plan
+  // ------------------------------------------------------------
+  @Get('development-plan')
+  @RequirePermission(Permission.REQUESTS_READ_ALL)
+  @ApiOperation({
+    summary:
+      'List approved, planned, and in-progress requests scheduled for development',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated development plan',
+  })
+  findDevelopmentPlan(@Query() query: QueryRequestsDto) {
+    return this.requestsService.findDevelopmentPlan(query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: QA Queue
+  // ------------------------------------------------------------
+  @Get('qa-queue')
+  @RequirePermission(Permission.REQUESTS_TEST)
+  @ApiOperation({
+    summary: 'List requests handed over to QA for testing (In QA)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated QA testing queue',
+  })
+  findQaQueue(@Query() query: QueryRequestsDto) {
+    return this.requestsService.findQaQueue(query);
   }
 
   // ------------------------------------------------------------
@@ -365,6 +400,73 @@ export class RequestsController {
     @Body() dto: RequirementsReadinessDto,
   ) {
     return this.requestsService.finalizeRequirements(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Schedule Request for Development
+  // ------------------------------------------------------------
+  @Post(':id/schedule-development')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_ASSESS_TECHNICAL)
+  @ApiOperation({
+    summary:
+      'Schedule an approved or planned request into the backlog or sprint plan and record developer assignment',
+  })
+  @ApiResponse({ status: 200, description: 'Request scheduled for development' })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid status, missing sprint name, or invalid developer assignee',
+  })
+  scheduleDevelopment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ScheduleDevelopmentDto,
+  ) {
+    return this.requestsService.scheduleDevelopment(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Start Development
+  // ------------------------------------------------------------
+  @Post(':id/start-development')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_IMPLEMENT)
+  @ApiOperation({
+    summary:
+      'Start development on an eligible planned request and move it to In Progress',
+  })
+  @ApiResponse({ status: 200, description: 'Request moved to In Progress' })
+  @ApiResponse({ status: 400, description: 'Request is not eligible for development' })
+  @ApiResponse({ status: 403, description: 'Caller is not the assigned developer' })
+  startDevelopment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.startDevelopment(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Complete Development & Handover to QA
+  // ------------------------------------------------------------
+  @Post(':id/complete-development')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_IMPLEMENT)
+  @ApiOperation({
+    summary:
+      'Complete implementation and code review and hand over the request to the QA queue',
+  })
+  @ApiResponse({ status: 200, description: 'Request moved to In QA' })
+  @ApiResponse({
+    status: 400,
+    description: 'Request not In Progress, or implementation/code review not completed',
+  })
+  @ApiResponse({ status: 403, description: 'Caller is not the assigned developer' })
+  completeDevelopment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CompleteDevelopmentDto,
+  ) {
+    return this.requestsService.completeDevelopment(id, user, dto);
   }
 
   // ------------------------------------------------------------

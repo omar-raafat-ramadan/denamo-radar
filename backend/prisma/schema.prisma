@@ -53,6 +53,8 @@ model User {
   assessedRequests   Request[]           @relation("AssessedBy")
   prioritizedRequests Request[]          @relation("PrioritizedBy")
   plannedRequests    Request[]           @relation("PlannedBy")
+  scheduledRequests  Request[]           @relation("ScheduledBy")
+  assignedRequests   Request[]           @relation("AssignedDeveloper")
   uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
@@ -179,6 +181,11 @@ enum PrioritizationDecision {
   DECLINE
 }
 
+enum DevelopmentPlanType {
+  BACKLOG
+  SPRINT
+}
+
 enum RequestStatus {
   DRAFT
   PENDING_HOD_APPROVAL
@@ -276,6 +283,24 @@ model Request {
   plannedBy                User?                      @relation("PlannedBy", fields: [plannedById], references: [id], onDelete: SetNull)
   plannedAt                DateTime?
 
+  developmentPlanType      DevelopmentPlanType?
+  sprintName               String?
+  targetStartDate          DateTime?
+  targetCompletionDate     DateTime?
+  developmentNotes         String?
+  assignedDeveloperId      String?
+  assignedDeveloper        User?                      @relation("AssignedDeveloper", fields: [assignedDeveloperId], references: [id], onDelete: SetNull)
+  scheduledById            String?
+  scheduledBy              User?                      @relation("ScheduledBy", fields: [scheduledById], references: [id], onDelete: SetNull)
+  scheduledAt              DateTime?
+  developmentStartedAt     DateTime?
+  implementationCompleted  Boolean                    @default(false)
+  implementationNotes      String?
+  pullRequestUrl           String?
+  codeReviewCompleted      Boolean                    @default(false)
+  codeReviewNotes          String?
+  developmentCompletedAt   DateTime?
+
   hodDecisionById          String?
   hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)
   hodDecisionAt            DateTime?
@@ -303,6 +328,7 @@ model Request {
   @@index([departmentId, status])
   @@index([type, status])
   @@index([gearModuleId])
+  @@index([assignedDeveloperId, status])
   @@index([submittedAt])
   @@map("requests")
 }

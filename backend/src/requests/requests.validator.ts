@@ -283,10 +283,25 @@ export function computeAvailableActions(
   }
 
   if (
-    request.status === RequestStatus.IN_PROGRESS &&
+    (request.status === RequestStatus.APPROVED_FOR_PLANNING ||
+      request.status === RequestStatus.PLANNED) &&
+    permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)
+  ) {
+    actions.push(RequestAction.SCHEDULE_DEVELOPMENT);
+  }
+
+  if (
+    request.status === RequestStatus.PLANNED &&
     permissions.includes(Permission.REQUESTS_IMPLEMENT)
   ) {
     actions.push(RequestAction.START_IMPLEMENTATION);
+  }
+
+  if (
+    request.status === RequestStatus.IN_PROGRESS &&
+    permissions.includes(Permission.REQUESTS_IMPLEMENT)
+  ) {
+    actions.push(RequestAction.COMPLETE_DEVELOPMENT);
   }
 
   if (

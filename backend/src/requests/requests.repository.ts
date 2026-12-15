@@ -21,6 +21,9 @@ export const REQUEST_LIST_SELECT = {
   businessImpact: true,
   technicalSeverity: true,
   priority: true,
+  developmentPlanType: true,
+  sprintName: true,
+  assignedDeveloper: { select: USER_SUMMARY_SELECT },
   gearModule: {
     select: {
       id: true,
@@ -78,6 +81,22 @@ export const REQUEST_DETAIL_SELECT = {
   stakeholdersConsulted: true,
   plannedBy: { select: USER_SUMMARY_SELECT },
   plannedAt: true,
+  developmentPlanType: true,
+  sprintName: true,
+  targetStartDate: true,
+  targetCompletionDate: true,
+  developmentNotes: true,
+  assignedDeveloperId: true,
+  assignedDeveloper: { select: USER_SUMMARY_SELECT },
+  scheduledBy: { select: USER_SUMMARY_SELECT },
+  scheduledAt: true,
+  developmentStartedAt: true,
+  implementationCompleted: true,
+  implementationNotes: true,
+  pullRequestUrl: true,
+  codeReviewCompleted: true,
+  codeReviewNotes: true,
+  developmentCompletedAt: true,
   gearModuleId: true,
   gearModule: {
     select: {
@@ -192,6 +211,29 @@ export class RequestsRepository {
         where: {
           isActive: true,
           role: { in: [Role.TECH_HOD, Role.ENGINEERING_MANAGER] },
+        },
+        select: { email: true },
+      })
+      .then((users) => users.map((u) => u.email));
+  }
+
+  findActiveDeveloperById(id: string) {
+    return this.prisma.user.findFirst({
+      where: {
+        id,
+        isActive: true,
+        role: { in: [Role.DEVELOPER, Role.ENGINEERING_MANAGER, Role.ADMIN] },
+      },
+      select: USER_SUMMARY_SELECT,
+    });
+  }
+
+  findQaEngineerEmails() {
+    return this.prisma.user
+      .findMany({
+        where: {
+          isActive: true,
+          role: Role.QA_ENGINEER,
         },
         select: { email: true },
       })

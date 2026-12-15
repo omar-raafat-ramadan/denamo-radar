@@ -59,7 +59,15 @@
     "deferralReasonRequired": "A reason is required when deferring a request",
     "declineReasonRequired": "A decline reason ID is required when declining a request",
     "requestNotApprovedForPlanning": "This request must be approved for planning before finalizing requirements",
-    "definitionOfReadyRequired": "Definition of Ready must be confirmed before moving the request to Planned"
+    "definitionOfReadyRequired": "Definition of Ready must be confirmed before moving the request to Planned",
+    "requestNotEligibleForScheduling": "Only requests approved for planning or planned can be scheduled for development",
+    "sprintNameRequired": "Sprint name is required when scheduling a request into a sprint",
+    "invalidDeveloperAssignee": "Assigned developer must be an active developer account",
+    "requestNotEligibleForDevelopment": "Only planned requests can be started for development",
+    "notAssignedDeveloper": "Only the assigned developer can start or complete development on this request",
+    "requestNotInProgress": "Only requests currently In Progress can be handed over to QA",
+    "implementationNotCompleted": "Implementation must be marked as completed before QA handover",
+    "codeReviewNotCompleted": "Code review must be completed before QA handover"
   },
   "messages": {
     "registerSuccess": "Registration successful. Please check your company email to verify your account.",
@@ -86,6 +94,9 @@
     "requestAssessed": "Technical assessment saved successfully",
     "requestPrioritizedApproved": "Request prioritized and approved for planning",
     "requestDeferred": "Request deferred successfully",
-    "requestPlanned": "Requirements finalized and request moved to Planned"
+    "requestPlanned": "Requirements finalized and request moved to Planned",
+    "requestScheduledForDevelopment": "Request scheduled for development successfully",
+    "developmentStarted": "Development started and request moved to In Progress",
+    "developmentCompletedHandedToQa": "Development completed and request handed over to QA"
   }
 }
