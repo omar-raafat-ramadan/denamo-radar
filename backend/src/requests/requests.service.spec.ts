@@ -6,6 +6,7 @@ import {
 import {
   AffectedDepartmentOption,
   BusinessImpact,
+  DevelopmentPlanType,
   PrioritizationDecision,
   RequestPriority,
   RequestStatus,
@@ -26,6 +27,8 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
     findHodAssignedDepartmentIds: ReturnType<typeof vi.fn>;
     findActiveReasonByIdAndType: ReturnType<typeof vi.fn>;
     findTechReviewerEmails: ReturnType<typeof vi.fn>;
+    findActiveDeveloperById: ReturnType<typeof vi.fn>;
+    findQaEngineerEmails: ReturnType<typeof vi.fn>;
     createDraft: ReturnType<typeof vi.fn>;
     createAndSubmit: ReturnType<typeof vi.fn>;
     submitDraft: ReturnType<typeof vi.fn>;
@@ -123,6 +126,13 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
       findTechReviewerEmails: vi
         .fn()
         .mockResolvedValue(['tech.hod@yourparts.com', 'em@yourparts.com']),
+      findActiveDeveloperById: vi.fn().mockResolvedValue({
+        id: 'dev-1',
+        name: 'Dev One',
+        email: 'dev@yourparts.com',
+        role: Role.DEVELOPER,
+      }),
+      findQaEngineerEmails: vi.fn().mockResolvedValue(['qa@yourparts.com']),
       createDraft: vi.fn(),
       createAndSubmit: vi.fn(),
       submitDraft: vi.fn(),
@@ -889,6 +899,185 @@ describe('RequestsService (Epic 04 — Request Management)', () => {
         finalizedSpecification: 'Finalized spec',
         acceptanceCriteria: '- Criteria',
         definitionOfReadyConfirmed: false,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  // ------------------------------------------------------------
+  // MARK: Development Management
+  // ------------------------------------------------------------
+  it('schedules a planned request into a sprint with a developer assignment', async () => {
+    const emUser = {
+      id: 'em-1',
+      email: 'em@yourparts.com',
+      role: Role.ENGINEERING_MANAGER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-em',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PLANNED,
+      assignedDeveloperId: null,
+      currentOwnerId: null,
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.PLANNED,
+      developmentPlanType: DevelopmentPlanType.SPRINT,
+      sprintName: 'Sprint 24',
+      assignedDeveloperId: 'dev-1',
+    });
+
+    const result = await service.scheduleDevelopment('req-1', emUser, {
+      developmentPlanType: DevelopmentPlanType.SPRINT,
+      sprintName: 'Sprint 24',
+      assignedDeveloperId: 'dev-1',
+    });
+
+    expect(result.request.sprintName).toBe('Sprint 24');
+    expect(result.request.assignedDeveloperId).toBe('dev-1');
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        developmentPlanType: DevelopmentPlanType.SPRINT,
+        sprintName: 'Sprint 24',
+        assignedDeveloperId: 'dev-1',
+        currentOwnerId: 'dev-1',
+        scheduledById: 'em-1',
+      }),
+    );
+  });
+
+  it('requires sprint name when scheduling into a SPRINT', async () => {
+    const emUser = {
+      id: 'em-1',
+      email: 'em@yourparts.com',
+      role: Role.ENGINEERING_MANAGER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-em',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PLANNED,
+    });
+
+    await expect(
+      service.scheduleDevelopment('req-1', emUser, {
+        developmentPlanType: DevelopmentPlanType.SPRINT,
+      }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('starts development on a planned request and moves it to IN_PROGRESS', async () => {
+    const devUser = {
+      id: 'dev-1',
+      email: 'dev@yourparts.com',
+      role: Role.DEVELOPER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-dev',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PLANNED,
+      assignedDeveloperId: 'dev-1',
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      status: RequestStatus.IN_PROGRESS,
+      assignedDeveloperId: 'dev-1',
+    });
+
+    const result = await service.startDevelopment('req-1', devUser);
+
+    expect(result.request.status).toBe(RequestStatus.IN_PROGRESS);
+    expect(repository.update).toHaveBeenCalledWith(
+      'req-1',
+      expect.objectContaining({
+        status: RequestStatus.IN_PROGRESS,
+        assignedDeveloperId: 'dev-1',
+        currentOwnerId: 'dev-1',
+      }),
+    );
+  });
+
+  it('forbids another developer from starting a request assigned to someone else', async () => {
+    const otherDev = {
+      id: 'dev-2',
+      email: 'dev2@yourparts.com',
+      role: Role.DEVELOPER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-dev2',
+    };
+    permissionsService.getPermissionsForRole.mockResolvedValue([
+      Permission.REQUESTS_READ_ALL,
+      Permission.REQUESTS_IMPLEMENT,
+    ]);
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.PLANNED,
+      assignedDeveloperId: 'dev-1',
+    });
+
+    await expect(
+      service.startDevelopment('req-1', otherDev),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('completes development with code review confirmed, moves to IN_QA, and notifies QA', async () => {
+    const devUser = {
+      id: 'dev-1',
+      email: 'dev@yourparts.com',
+      role: Role.DEVELOPER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-dev',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.IN_PROGRESS,
+      assignedDeveloperId: 'dev-1',
+    });
+    repository.update.mockResolvedValue({
+      id: 'req-1',
+      trackingId: 'DEF-00001',
+      title: 'VAT miscalculation',
+      status: RequestStatus.IN_QA,
+      implementationCompleted: true,
+      codeReviewCompleted: true,
+    });
+
+    const result = await service.completeDevelopment('req-1', devUser, {
+      implementationCompleted: true,
+      codeReviewCompleted: true,
+      implementationNotes: 'Fixed VAT rounding',
+      pullRequestUrl: 'https://github.com/org/repo/pull/42',
+    });
+
+    expect(result.request.status).toBe(RequestStatus.IN_QA);
+    expect(mailService.sendNotificationEmail).toHaveBeenCalledWith(
+      ['qa@yourparts.com'],
+      expect.stringContaining('DEF-00001'),
+      expect.stringContaining('QA queue'),
+    );
+  });
+
+  it('blocks QA handover if code review is not completed', async () => {
+    const devUser = {
+      id: 'dev-1',
+      email: 'dev@yourparts.com',
+      role: Role.DEVELOPER,
+      departmentId: 'dept-1',
+      sessionId: 'sess-dev',
+    };
+    repository.findById.mockResolvedValue({
+      ...completeDefectDraft,
+      status: RequestStatus.IN_PROGRESS,
+      assignedDeveloperId: 'dev-1',
+    });
+
+    await expect(
+      service.completeDevelopment('req-1', devUser, {
+        implementationCompleted: true,
+        codeReviewCompleted: false,
       }),
     ).rejects.toThrow(BadRequestException);
   });

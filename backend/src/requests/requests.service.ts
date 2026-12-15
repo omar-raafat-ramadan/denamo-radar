@@ -8,6 +8,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  DevelopmentPlanType,
   PrioritizationDecision,
   Prisma,
   ReasonType,
@@ -19,12 +20,14 @@ import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js'
 import { Permission } from '../auth/permissions/permissions.constants.js';
 import { PermissionsService } from '../auth/permissions/permissions.service.js';
 import { MailService } from '../mail/mail.service.js';
+import { CompleteDevelopmentDto } from './dto/complete-development.dto.js';
 import { CreateRequestDto } from './dto/create-request.dto.js';
 import { DeclineRequestDto } from './dto/decline-request.dto.js';
 import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
 import { PrioritizeRequestDto } from './dto/prioritize-request.dto.js';
 import { QueryRequestsDto } from './dto/query-requests.dto.js';
 import { RequirementsReadinessDto } from './dto/requirements-readiness.dto.js';
+import { ScheduleDevelopmentDto } from './dto/schedule-development.dto.js';
 import { TechnicalAssessmentDto } from './dto/technical-assessment.dto.js';
 import { TriageRequestDto } from './dto/triage-request.dto.js';
 import { UpdateRequestDto } from './dto/update-request.dto.js';
@@ -1077,6 +1080,212 @@ export class RequestsService {
       message: this.i18n.t('messages.requestPlanned'),
       request: updated,
     };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Development Plan & QA Queue
+  // ------------------------------------------------------------
+  async findDevelopmentPlan(query: QueryRequestsDto) {
+    const allowedStatuses: RequestStatus[] = [
+      RequestStatus.APPROVED_FOR_PLANNING,
+      RequestStatus.PLANNED,
+      RequestStatus.IN_PROGRESS,
+    ];
+    const statusFilter =
+      query.status && allowedStatuses.includes(query.status)
+        ? query.status
+        : { in: allowedStatuses };
+
+    const where = this.buildFilterWhere(query, {});
+    where.status = statusFilter;
+
+    return this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+  }
+
+  async findQaQueue(query: QueryRequestsDto) {
+    const where = this.buildFilterWhere(query, {});
+    where.status = RequestStatus.IN_QA;
+
+    return this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Schedule Request for Development
+  // ------------------------------------------------------------
+  async scheduleDevelopment(
+    id: string,
+    user: AuthenticatedUser,
+    dto: ScheduleDevelopmentDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (
+      request.status !== RequestStatus.APPROVED_FOR_PLANNING &&
+      request.status !== RequestStatus.PLANNED
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotEligibleForScheduling'),
+      );
+    }
+
+    if (
+      dto.developmentPlanType === DevelopmentPlanType.SPRINT &&
+      !dto.sprintName?.trim()
+    ) {
+      throw new BadRequestException(this.i18n.t('errors.sprintNameRequired'));
+    }
+
+    if (dto.assignedDeveloperId) {
+      const developer = await this.requestsRepository.findActiveDeveloperById(
+        dto.assignedDeveloperId,
+      );
+      if (!developer) {
+        throw new BadRequestException(
+          this.i18n.t('errors.invalidDeveloperAssignee'),
+        );
+      }
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      developmentPlanType: dto.developmentPlanType,
+      sprintName:
+        dto.developmentPlanType === DevelopmentPlanType.SPRINT
+          ? dto.sprintName!.trim()
+          : null,
+      targetStartDate: dto.targetStartDate
+        ? new Date(dto.targetStartDate)
+        : null,
+      targetCompletionDate: dto.targetCompletionDate
+        ? new Date(dto.targetCompletionDate)
+        : null,
+      developmentNotes: dto.developmentNotes?.trim() ?? null,
+      assignedDeveloperId: dto.assignedDeveloperId ?? request.assignedDeveloperId,
+      currentOwnerId: dto.assignedDeveloperId ?? request.currentOwnerId,
+      scheduledById: user.id,
+      scheduledAt: new Date(),
+    });
+
+    return {
+      message: this.i18n.t('messages.requestScheduledForDevelopment'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Start Development
+  // ------------------------------------------------------------
+  async startDevelopment(id: string, user: AuthenticatedUser) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.PLANNED) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotEligibleForDevelopment'),
+      );
+    }
+
+    await this.assertAssignedDeveloperOrManager(request.assignedDeveloperId, user);
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.IN_PROGRESS,
+      assignedDeveloperId: request.assignedDeveloperId ?? user.id,
+      currentOwnerId: user.id,
+      developmentStartedAt: new Date(),
+    });
+
+    return {
+      message: this.i18n.t('messages.developmentStarted'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Complete Development & Handover to QA
+  // ------------------------------------------------------------
+  async completeDevelopment(
+    id: string,
+    user: AuthenticatedUser,
+    dto: CompleteDevelopmentDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (request.status !== RequestStatus.IN_PROGRESS) {
+      throw new BadRequestException(this.i18n.t('errors.requestNotInProgress'));
+    }
+
+    await this.assertAssignedDeveloperOrManager(request.assignedDeveloperId, user);
+
+    if (!dto.implementationCompleted) {
+      throw new BadRequestException(
+        this.i18n.t('errors.implementationNotCompleted'),
+      );
+    }
+
+    if (!dto.codeReviewCompleted) {
+      throw new BadRequestException(
+        this.i18n.t('errors.codeReviewNotCompleted'),
+      );
+    }
+
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.IN_QA,
+      implementationCompleted: true,
+      implementationNotes: dto.implementationNotes?.trim() ?? null,
+      pullRequestUrl: dto.pullRequestUrl?.trim() ?? null,
+      codeReviewCompleted: true,
+      codeReviewNotes: dto.codeReviewNotes?.trim() ?? null,
+      developmentCompletedAt: new Date(),
+      currentOwnerId: null,
+    });
+
+    const qaEmails = await this.requestsRepository.findQaEngineerEmails();
+    if (qaEmails.length > 0) {
+      const tracking = updated.trackingId ?? updated.id;
+      await this.mailService
+        .sendNotificationEmail(
+          qaEmails,
+          `Request ${tracking} ready for QA testing`,
+          `Development and code review are complete for "${updated.title ?? tracking}" (${tracking}). The request is now in the QA queue.`,
+        )
+        .catch(() => undefined);
+    }
+
+    return {
+      message: this.i18n.t('messages.developmentCompletedHandedToQa'),
+      request: updated,
+    };
+  }
+
+  private async assertAssignedDeveloperOrManager(
+    assignedDeveloperId: string | null,
+    user: AuthenticatedUser,
+  ) {
+    if (!assignedDeveloperId || assignedDeveloperId === user.id) {
+      return;
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    if (!permissions.includes(Permission.REQUESTS_ASSESS_TECHNICAL)) {
+      throw new ForbiddenException(this.i18n.t('errors.notAssignedDeveloper'));
+    }
   }
 
   // ------------------------------------------------------------

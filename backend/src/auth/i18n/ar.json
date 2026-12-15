@@ -59,7 +59,15 @@
     "deferralReasonRequired": "سبب التأجيل مطلوب عند تأجيل الطلب",
     "declineReasonRequired": "سبب الرفض مطلوب عند رفض الطلب",
     "requestNotApprovedForPlanning": "يجب الموافقة على الطلب للتخطيط قبل اعتماد المتطلبات",
-    "definitionOfReadyRequired": "يجب تأكيد معايير الجاهزية قبل نقل الطلب إلى حالة مخطط"
+    "definitionOfReadyRequired": "يجب تأكيد معايير الجاهزية قبل نقل الطلب إلى حالة مخطط",
+    "requestNotEligibleForScheduling": "يمكن جدولة الطلبات الموافق عليها للتخطيط أو المخططة فقط للتطوير",
+    "sprintNameRequired": "اسم الـ Sprint مطلوب عند جدولة الطلب ضمن Sprint",
+    "invalidDeveloperAssignee": "يجب أن يكون المطور المُعيَّن حساب مطور نشطاً",
+    "requestNotEligibleForDevelopment": "يمكن بدء التطوير للطلبات المخططة فقط",
+    "notAssignedDeveloper": "يمكن للمطور المُعيَّن فقط بدء التطوير أو إكماله لهذا الطلب",
+    "requestNotInProgress": "يمكن تسليم الطلبات قيد التنفيذ فقط إلى ضمان الجودة",
+    "implementationNotCompleted": "يجب تأكيد اكتمال التنفيذ قبل التسليم إلى ضمان الجودة",
+    "codeReviewNotCompleted": "يجب إتمام مراجعة الكود قبل التسليم إلى ضمان الجودة"
   },
   "messages": {
     "registerSuccess": "تم التسجيل بنجاح. يرجى مراجعة بريد الشركة الإلكتروني لتأكيد حسابك.",
@@ -86,6 +94,9 @@
     "requestAssessed": "تم حفظ التقييم الفني بنجاح",
     "requestPrioritizedApproved": "تم تحديد أولوية الطلب والموافقة عليه للتخطيط",
     "requestDeferred": "تم تأجيل الطلب بنجاح",
-    "requestPlanned": "تم اعتماد المتطلبات ونقل الطلب إلى حالة مخطط"
+    "requestPlanned": "تم اعتماد المتطلبات ونقل الطلب إلى حالة مخطط",
+    "requestScheduledForDevelopment": "تمت جدولة الطلب للتطوير بنجاح",
+    "developmentStarted": "تم بدء التطوير ونقل الطلب إلى قيد التنفيذ",
+    "developmentCompletedHandedToQa": "تم إكمال التطوير وتسليم الطلب إلى ضمان الجودة"
   }
 }
