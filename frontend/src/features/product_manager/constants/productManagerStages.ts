@@ -4,8 +4,9 @@ import { mockRequests } from '@/features/requests/constants/mockRequests';
 import { is, isNot, join, labelOf, asStrings, text } from '@/features/requests/functions/workflowStageHelpers';
 import { gearModuleSelectOptions, sprintOptions, yesNoChoices } from '@/features/requests/constants/workflowOptions';
 import type { WorkflowContext, WorkflowOption, WorkflowStage } from '@/features/requests/types/WorkflowStage';
+import { getReasonOptions } from '@/features/rejection_reasons/functions/mockReasonStore';
 
-import { assignedTeamOptions, definitionOfReadyItems, priorityOptions, triageDeclineReasons } from './productManagerOptions';
+import { assignedTeamOptions, definitionOfReadyItems, priorityOptions } from './productManagerOptions';
 
 function duplicateOptions({ request }: WorkflowContext): WorkflowOption[] {
     return mockRequests
@@ -66,7 +67,7 @@ const triage: WorkflowStage = {
             kind: 'select',
             name: 'reasonId',
             label: 'Decline reason',
-            options: triageDeclineReasons,
+            options: () => getReasonOptions('feature_decline'),
             placeholder: 'Select a reason',
             required: true,
             showWhen: is('decision', 'decline'),
@@ -92,7 +93,7 @@ const triage: WorkflowStage = {
                 action: 'rejected',
                 label: 'Decline request',
                 tone: 'danger',
-                comment: join(labelOf(triageDeclineReasons, values.reasonId), text(values, 'triageNotes')),
+                comment: join(labelOf(getReasonOptions('feature_decline', { includeInactive: true }), values.reasonId), text(values, 'triageNotes')),
             };
         }
         return null;

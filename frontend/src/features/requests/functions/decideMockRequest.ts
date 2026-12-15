@@ -1,5 +1,6 @@
 import { currentUser, requestOwners } from '../constants/mockRequests';
-import { hodRejectionReasons } from '../constants/requestOptions';
+import { getReasonOptions } from '@/features/rejection_reasons/functions/mockReasonStore';
+
 import type { RequestDecisionRequestBody } from '../types/RequestDecisionRequestBody';
 import type { RequestUpserted } from '../types/RequestUpserted';
 
@@ -13,7 +14,7 @@ export async function decideMockRequest(id: string, { payload }: { payload: Requ
     if (!existing) throw new Error('Request not found');
 
     const isApproved = payload.decision === 'approved';
-    const reason = hodRejectionReasons.find((option) => option.id === payload.reasonId);
+    const reason = getReasonOptions('hod_rejection').find((option) => option.id === payload.reasonId);
     if (!isApproved && !reason) throw new Error('Select a rejection reason.');
 
     // US-09: approve → Pending Tech Review, reject → HOD Rejection (back to the requester).

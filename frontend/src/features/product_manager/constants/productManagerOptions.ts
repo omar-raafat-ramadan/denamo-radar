@@ -8,14 +8,6 @@ export const assignedTeamOptions: WorkflowOption[] = [
     { id: 'mobile_squad', label: 'Mobile apps squad' },
 ];
 
-export const triageDeclineReasons: WorkflowOption[] = [
-    { id: 'invalid', label: 'Not a valid request' },
-    { id: 'duplicate', label: 'Duplicate of an existing request' },
-    { id: 'out_of_scope', label: 'Out of scope for Gear' },
-    { id: 'insufficient_information', label: 'Not enough information' },
-    { id: 'other', label: 'Other (see notes)' },
-];
-
 export const priorityOptions: WorkflowOption[] = [
     { id: 'p0', label: 'P0 – Critical' },
     { id: 'p1', label: 'P1 – High' },

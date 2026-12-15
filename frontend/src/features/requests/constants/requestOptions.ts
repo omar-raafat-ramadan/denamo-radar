@@ -76,14 +76,6 @@ export const requestScopeOptions: { value: RequestScope; label: string }[] = [
 /** Statuses in which the requester can still edit the request. */
 export const editableStatuses: RequestStatus[] = ['draft', 'pending_hod_approval'];
 
-export const hodRejectionReasons: { id: string; label: string }[] = [
-    { id: 'not_priority', label: 'Not a priority this quarter' },
-    { id: 'duplicate', label: 'Duplicate of an existing request' },
-    { id: 'out_of_scope', label: 'Out of scope for Gear' },
-    { id: 'needs_information', label: 'Needs more information' },
-    { id: 'other', label: 'Other (see comments)' },
-  ];
-
 export const perPageOptions = [10, 20, 50];
 
 export function toFilterOptions<T extends string>(record: Record<T, { label: string }>): FilterSelectOption<T>[] {
