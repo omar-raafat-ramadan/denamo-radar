@@ -1,10 +1,9 @@
 {
   "install": "npm install",
   "build": "npm run prisma:generate && npm run build",
-  "prisma:migrate": "npx prisma migrate deploy",
-  "prisma:seed": "npm run prisma:seed",
+  "migrate": "npx prisma migrate deploy",
+  "seed": "npm run prisma:seed",
   "start": "npm run start:prod",
-  "start:dev": "npm run start:dev",
   "env": {
     "port": "PORT",
     "frontendUrl": "FRONTEND_URL",
