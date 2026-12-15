@@ -4,6 +4,7 @@ import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
 import TextInput from '@/components/ui/TextInput';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { useUsers } from '@/features/admin/hooks/useAdmin';
 import { Permission } from '@/modules/auth/enums/Permission';
 import { UserRole } from '@/modules/auth/enums/UserRole';
@@ -31,6 +32,8 @@ export default function ScheduleDevelopmentDialog({
     action,
     onClose,
 }: ScheduleDevelopmentDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const detail = request as Partial<RequestDetails>;
     const { hasPermission } = usePermission();
     const canReadUsers = hasPermission(Permission.USERS_READ);
@@ -72,40 +75,40 @@ export default function ScheduleDevelopmentDialog({
             open
             onClose={onClose}
             size="lg"
-            title="Schedule for Development"
-            description="Place this request into a sprint or backlog and assign a developer."
+            title={d.scheduleTitle}
+            description={d.scheduleDesc}
             onSubmit={handleSubmit}
-            submitLabel="Schedule Development"
+            submitLabel={d.scheduleSubmit}
             isPending={action.isPending}
         >
-            <WorkflowField label="Plan Type *">
+            <WorkflowField label={d.planType}>
                 <select
                     value={planType}
                     onChange={(e) => setPlanType(e.target.value as DevelopmentPlanType)}
                     className={NATIVE_SELECT_CLASS}
                 >
-                    <option value="SPRINT">Sprint</option>
-                    <option value="BACKLOG">Backlog</option>
+                    <option value="SPRINT">{d.sprint}</option>
+                    <option value="BACKLOG">{d.backlog}</option>
                 </select>
             </WorkflowField>
             {planType === 'SPRINT' && (
-                <WorkflowField label="Sprint Name *">
+                <WorkflowField label={d.sprintName}>
                     <TextInput
                         value={sprintName}
                         onChange={(e) => setSprintName(e.target.value)}
-                        placeholder="e.g. Sprint 24"
+                        placeholder={d.sprintPlaceholder}
                         required
                     />
                 </WorkflowField>
             )}
             {canReadUsers && (
-                <WorkflowField label="Assigned Developer">
+                <WorkflowField label={d.assignedDeveloper}>
                     <select
                         value={assignedDeveloperId}
                         onChange={(e) => setAssignedDeveloperId(e.target.value)}
                         className={NATIVE_SELECT_CLASS}
                     >
-                        <option value="">Unassigned</option>
+                        <option value="">{d.unassigned}</option>
                         {developers.map((dev) => (
                             <option key={dev.id} value={dev.id}>
                                 {dev.name ? `${dev.name} (${dev.email})` : dev.email}
@@ -115,14 +118,14 @@ export default function ScheduleDevelopmentDialog({
                 </WorkflowField>
             )}
             <div className="grid grid-cols-2 gap-3">
-                <WorkflowField label="Target Start Date">
+                <WorkflowField label={d.targetStart}>
                     <TextInput
                         type="date"
                         value={targetStartDate}
                         onChange={(e) => setTargetStartDate(e.target.value)}
                     />
                 </WorkflowField>
-                <WorkflowField label="Target Completion Date">
+                <WorkflowField label={d.targetCompletion}>
                     <TextInput
                         type="date"
                         value={targetCompletionDate}
@@ -130,7 +133,7 @@ export default function ScheduleDevelopmentDialog({
                     />
                 </WorkflowField>
             </div>
-            <WorkflowField label="Development Notes">
+            <WorkflowField label={d.developmentNotes}>
                 <textarea
                     rows={2}
                     value={developmentNotes}

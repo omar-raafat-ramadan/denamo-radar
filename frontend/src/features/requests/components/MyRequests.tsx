@@ -146,8 +146,8 @@ export default function MyRequests(): JSX.Element {
                 <StateView
                     variant="destructive"
                     icon={<CircleAlert />}
-                    title="Couldn't load requests"
-                    description={error?.message ?? 'Something went wrong while loading requests. Please try again.'}
+                    title={t.requests.loadErrorTitle}
+                    description={error?.message ?? t.requests.loadErrorDesc}
                     action={
                         <Button variant="outline" onClick={refetch}>
                             <RotateCw /> {t.common.tryAgain}

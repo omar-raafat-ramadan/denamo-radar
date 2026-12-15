@@ -3,6 +3,8 @@
 import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
+import { useLocale } from '@/i18n/LocaleProvider';
+
 import TextInput from '@/components/ui/TextInput';
 
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
@@ -27,6 +29,8 @@ export default function FinalizeRequirementsDialog({
     action,
     onClose,
 }: FinalizeRequirementsDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const detail = request as Partial<RequestDetails>;
 
     const [finalizedSpecification, setFinalizedSpecification] = useState(detail.finalizedSpecification ?? '');
@@ -54,36 +58,36 @@ export default function FinalizeRequirementsDialog({
             open
             onClose={onClose}
             size="lg"
-            title="Finalize Requirements & Move to Planned"
-            description="Provide the finalized specification, acceptance criteria, and confirm Definition of Ready."
+            title={d.finalizeTitle}
+            description={d.finalizeDesc}
             onSubmit={handleSubmit}
-            submitLabel="Mark as Planned"
+            submitLabel={d.finalizeSubmit}
             isPending={action.isPending}
             submitDisabled={!dorConfirmed}
         >
-            <WorkflowField label="Finalized Specification *">
+            <WorkflowField label={d.finalizedSpec}>
                 <textarea
                     rows={3}
                     value={finalizedSpecification}
                     onChange={(e) => setFinalizedSpecification(e.target.value)}
                     required
                     minLength={5}
-                    placeholder="Final user story or bug fix specification…"
+                    placeholder={d.finalizedSpecPlaceholder}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Acceptance Criteria *">
+            <WorkflowField label={d.acceptanceCriteria}>
                 <textarea
                     rows={3}
                     value={acceptanceCriteria}
                     onChange={(e) => setAcceptanceCriteria(e.target.value)}
                     required
                     minLength={5}
-                    placeholder="- Given… when… then…"
+                    placeholder={d.acceptancePlaceholder}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Readiness Dependencies">
+            <WorkflowField label={d.readinessDependencies}>
                 <textarea
                     rows={2}
                     value={readinessDependencies}
@@ -91,15 +95,15 @@ export default function FinalizeRequirementsDialog({
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Stakeholders Consulted">
+            <WorkflowField label={d.stakeholders}>
                 <TextInput
                     value={stakeholdersConsulted}
                     onChange={(e) => setStakeholdersConsulted(e.target.value)}
-                    placeholder="e.g. Finance HOD, Operations Lead"
+                    placeholder={d.stakeholdersPlaceholder}
                 />
             </WorkflowField>
             <WorkflowCheckbox
-                label="Confirm Definition of Ready *"
+                label={d.confirmReady}
                 checked={dorConfirmed}
                 onChange={setDorConfirmed}
                 required

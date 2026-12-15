@@ -13,6 +13,7 @@ import Select from '@/components/forms/Select';
 import TextInput from '@/components/forms/TextInput';
 import { Button } from '@/components/ui/Button';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { reasonLabelMaxLength, reasonTypeOptions, reasonTypes } from '../constants/reasonOptions';
 import type { ReasonFormValues } from '../functions/buildReasonSchema';
@@ -33,6 +34,8 @@ const schema = buildReasonSchema();
 const typeSelectOptions = reasonTypes.map((type) => ({ id: type, name: reasonTypeOptions[type].label }));
 
 export default function ReasonForm({ reason, initialType, onCancel, onDone }: ReasonFormProps): JSX.Element {
+    const { t } = useLocale();
+    const p = t.pages;
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
@@ -61,23 +64,21 @@ export default function ReasonForm({ reason, initialType, onCancel, onDone }: Re
                 <Select
                     form={form}
                     name="type"
-                    label="Reason type"
+                    label={p.reasonType}
                     description={reasonTypeOptions[type].usedWhen}
                     options={typeSelectOptions}
                     idKey="id"
                     labelKey="name"
-                    placeholder="Select a type"
+                    placeholder={p.selectType}
                     emptyMessage="No types"
                     isRequired
                 />
-                <TextInput form={form} name="label" type="text" label="Reason" placeholder="e.g. Duplicate of an existing request" maxLength={reasonLabelMaxLength} isRequired />
+                <TextInput form={form} name="label" type="text" label={p.reasonLabel} placeholder={p.reasonPlaceholder} maxLength={reasonLabelMaxLength} isRequired />
 
                 <div className="flex items-center justify-between gap-4 rounded-lg border bg-muted/30 px-4 py-3">
                     <div className="flex flex-col gap-0.5">
-                        <span className="text-sm font-medium">Active</span>
-                        <span className="text-xs text-muted-foreground">
-                            {isActive ? 'Offered in decision forms.' : 'Hidden from decision forms. Past decisions keep their reason.'}
-                        </span>
+                        <span className="text-sm font-medium">{p.active}</span>
+                        <span className="text-xs text-muted-foreground">{isActive ? p.activeOn : p.activeOff}</span>
                     </div>
                     <FormSwitcher form={form} name="isActive" />
                 </div>
@@ -85,11 +86,11 @@ export default function ReasonForm({ reason, initialType, onCancel, onDone }: Re
 
             <div className="flex flex-col-reverse gap-2 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
-                    Cancel
+                    {t.common.cancel}
                 </Button>
                 <Button type="submit" disabled={isPending} className="sm:min-w-32">
                     {isPending && <Loader2Icon className="size-4 animate-spin" />}
-                    {reason ? 'Save changes' : 'Add reason'}
+                    {reason ? t.common.saveChanges : p.addReasonShort}
                 </Button>
             </div>
         </Form>

@@ -193,18 +193,17 @@ export default function RequestForm({
             <Dialog open={isDiscardDialogOpen} onOpenChange={setIsDiscardDialogOpen}>
                 <DialogContent className="max-w-[calc(100vw-2rem)] sm:max-w-md">
                     <DialogHeader>
-                        <DialogTitle>Discard your changes?</DialogTitle>
+                        <DialogTitle>{t.actions.discardTitle}</DialogTitle>
                         <DialogDescription>
-                            You have unsaved changes.
-                            {onSaveDraft ? ' Save a draft to keep them, or discard to leave this page.' : ' Leaving now will discard them.'}
+                            {onSaveDraft ? t.actions.discardWithDraft : t.actions.discardWithoutDraft}
                         </DialogDescription>
                     </DialogHeader>
                     <DialogFooter className="flex-col gap-2 sm:flex-row">
                         <Button variant="outline" onClick={() => setIsDiscardDialogOpen(false)}>
-                            Keep editing
+                            {t.actions.keepEditing}
                         </Button>
                         <Button variant="destructive" onClick={onCancel}>
-                            Discard
+                            {t.actions.discard}
                         </Button>
                     </DialogFooter>
                 </DialogContent>

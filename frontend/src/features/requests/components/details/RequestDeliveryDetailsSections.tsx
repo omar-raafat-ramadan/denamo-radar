@@ -24,6 +24,7 @@ export default function RequestDeliveryDetailsSections({
     request,
 }: RequestDeliveryDetailsSectionsProps): JSX.Element {
     const { t } = useLocale();
+    const d = t.details;
     const hasTriageOrAssessment = Boolean(request.triagedAt || request.assessedAt);
     const hasRequirements = Boolean(
         request.plannedAt || request.finalizedSpecification || request.acceptanceCriteria
@@ -46,85 +47,85 @@ export default function RequestDeliveryDetailsSections({
     return (
         <>
             {hasTriageOrAssessment && (
-                <RequestDetailsSection title="Triage & Technical Assessment" icon={Gauge}>
+                <RequestDetailsSection title={d.triageAssessment} icon={Gauge}>
                     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        {request.assignedTeam && <DetailItem label="Assigned Team">{request.assignedTeam}</DetailItem>}
+                        {request.assignedTeam && <DetailItem label={d.assignedTeam}>{request.assignedTeam}</DetailItem>}
                         {request.technicalSeverity && (
-                            <DetailItem label="Technical Severity">
+                            <DetailItem label={d.technicalSeverity}>
                                 <TechnicalSeverityBadge severity={request.technicalSeverity} />
                             </DetailItem>
                         )}
                         {request.estimatedEffort && (
-                            <DetailItem label="Estimated Effort">{request.estimatedEffort}</DetailItem>
+                            <DetailItem label={d.estimatedEffort}>{request.estimatedEffort}</DetailItem>
                         )}
                         {request.type === 'DEFECT' && request.isReproducible !== null && (
-                            <DetailItem label="Reproducible">{request.isReproducible ? 'Yes' : 'No'}</DetailItem>
+                            <DetailItem label={d.reproducible}>{request.isReproducible ? t.common.yes : t.common.no}</DetailItem>
                         )}
-                        {request.triageNotes && <DetailText label="Triage Notes" value={request.triageNotes} />}
+                        {request.triageNotes && <DetailText label={d.triageNotes} value={request.triageNotes} />}
                         {request.reproducibilityNotes && (
-                            <DetailText label="Reproducibility Notes" value={request.reproducibilityNotes} />
+                            <DetailText label={d.reproducibilityNotes} value={request.reproducibilityNotes} />
                         )}
                         {request.technicalImpact && (
-                            <DetailText label="Technical Impact" value={request.technicalImpact} />
+                            <DetailText label={d.technicalImpact} value={request.technicalImpact} />
                         )}
                         {request.technicalRisks && (
-                            <DetailText label="Technical Risks" value={request.technicalRisks} />
+                            <DetailText label={d.technicalRisks} value={request.technicalRisks} />
                         )}
                         {request.technicalDependencies && (
-                            <DetailText label="Technical Dependencies" value={request.technicalDependencies} />
+                            <DetailText label={d.technicalDependencies} value={request.technicalDependencies} />
                         )}
                     </dl>
                 </RequestDetailsSection>
             )}
 
             {hasRequirements && (
-                <RequestDetailsSection title="Requirements & Definition of Ready" icon={ListChecks}>
+                <RequestDetailsSection title={d.requirementsReady} icon={ListChecks}>
                     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <DetailItem label="Definition of Ready Confirmed">
-                            {request.definitionOfReadyConfirmed ? 'Yes' : 'No'}
+                        <DetailItem label={d.definitionOfReady}>
+                            {request.definitionOfReadyConfirmed ? t.common.yes : t.common.no}
                         </DetailItem>
                         {request.stakeholdersConsulted && (
-                            <DetailItem label="Stakeholders Consulted">{request.stakeholdersConsulted}</DetailItem>
+                            <DetailItem label={d.stakeholders}>{request.stakeholdersConsulted}</DetailItem>
                         )}
                         {request.finalizedSpecification && (
-                            <DetailText label="Finalized Specification" value={request.finalizedSpecification} />
+                            <DetailText label={d.finalizedSpec} value={request.finalizedSpecification} />
                         )}
                         {request.acceptanceCriteria && (
-                            <DetailText label="Acceptance Criteria" value={request.acceptanceCriteria} />
+                            <DetailText label={d.acceptanceCriteria} value={request.acceptanceCriteria} />
                         )}
                         {request.readinessDependencies && (
-                            <DetailText label="Readiness Dependencies" value={request.readinessDependencies} />
+                            <DetailText label={d.readinessDependencies} value={request.readinessDependencies} />
                         )}
                     </dl>
                 </RequestDetailsSection>
             )}
 
             {hasDelivery && (
-                <RequestDetailsSection title="Development & Delivery" icon={Code2}>
+                <RequestDetailsSection title={d.developmentDelivery} icon={Code2}>
                     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         {request.developmentPlanType && (
-                            <DetailItem label="Plan Type">
+                            <DetailItem label={d.planType}>
                                 {request.developmentPlanType}
                                 {request.sprintName ? ` — ${request.sprintName}` : ''}
                             </DetailItem>
                         )}
                         {request.assignedDeveloper && (
-                            <DetailItem label="Assigned Developer">
+                            <DetailItem label={d.assignedDeveloper}>
                                 <UserChip name={request.assignedDeveloper.name || request.assignedDeveloper.email} />
                             </DetailItem>
                         )}
                         {request.targetStartDate && (
-                            <DetailItem label="Target Start">
+                            <DetailItem label={d.targetStart}>
                                 {dayjs(request.targetStartDate).format(appConfig.formatter.date)}
                             </DetailItem>
                         )}
                         {request.targetCompletionDate && (
-                            <DetailItem label="Target Completion">
+                            <DetailItem label={d.targetCompletion}>
                                 {dayjs(request.targetCompletionDate).format(appConfig.formatter.date)}
                             </DetailItem>
                         )}
                         {request.pullRequestUrl && (
-                            <DetailItem label="Pull Request">
+                            <DetailItem label={d.pullRequest}>
                                 <a
                                     href={request.pullRequestUrl}
                                     target="_blank"
@@ -136,21 +137,21 @@ export default function RequestDeliveryDetailsSections({
                             </DetailItem>
                         )}
                         {request.releaseInfo?.version && (
-                            <DetailItem label="Release Version">{request.releaseInfo.version}</DetailItem>
+                            <DetailItem label={d.releaseVersion}>{request.releaseInfo.version}</DetailItem>
                         )}
                         {request.releaseInfo?.releasedAt && (
-                            <DetailItem label="Release Date">
+                            <DetailItem label={d.releaseDate}>
                                 {dayjs(request.releaseInfo.releasedAt).format(appConfig.formatter.dateTime)}
                             </DetailItem>
                         )}
                         {request.developmentNotes && (
-                            <DetailText label="Development Notes" value={request.developmentNotes} />
+                            <DetailText label={d.developmentNotes} value={request.developmentNotes} />
                         )}
                         {request.implementationNotes && (
-                            <DetailText label="Implementation Notes" value={request.implementationNotes} />
+                            <DetailText label={d.implementationNotes} value={request.implementationNotes} />
                         )}
                         {request.codeReviewNotes && (
-                            <DetailText label="Code Review Notes" value={request.codeReviewNotes} />
+                            <DetailText label={d.codeReviewNotes} value={request.codeReviewNotes} />
                         )}
                     </dl>
                 </RequestDetailsSection>
@@ -228,24 +229,24 @@ export default function RequestDeliveryDetailsSections({
                             </DetailItem>
                         )}
                         {request.releaseApprovedAt && (
-                            <DetailItem label="Release Authorized At">
+                            <DetailItem label={d.releaseAuthorizedAt}>
                                 {dayjs(request.releaseApprovedAt).format(appConfig.formatter.dateTime)}
                             </DetailItem>
                         )}
                         {(request.releaseInfo?.version || request.releaseVersion) && (
-                            <DetailItem label="Release Version">
+                            <DetailItem label={d.releaseVersion}>
                                 {request.releaseInfo?.version || request.releaseVersion}
                             </DetailItem>
                         )}
                         {(request.releaseInfo?.releasedAt || request.releasedAt) && (
-                            <DetailItem label="Release Date">
+                            <DetailItem label={d.releaseDate}>
                                 {dayjs(request.releaseInfo?.releasedAt || request.releasedAt).format(
                                     appConfig.formatter.dateTime
                                 )}
                             </DetailItem>
                         )}
                         {request.releasedBy && (
-                            <DetailItem label="Released By">
+                            <DetailItem label={d.releasedBy}>
                                 <UserChip name={request.releasedBy.name || request.releasedBy.email} />
                             </DetailItem>
                         )}
@@ -265,11 +266,11 @@ export default function RequestDeliveryDetailsSections({
                             </DetailItem>
                         )}
                         {request.releaseApprovalNotes && (
-                            <DetailText label="Release Approval Notes" value={request.releaseApprovalNotes} />
+                            <DetailText label={d.releaseApprovalNotes} value={request.releaseApprovalNotes} />
                         )}
                         {(request.releaseInfo?.notes || request.releaseNotes) && (
                             <DetailText
-                                label="Release Notes"
+                                label={d.releaseNotes}
                                 value={(request.releaseInfo?.notes || request.releaseNotes) as string}
                             />
                         )}

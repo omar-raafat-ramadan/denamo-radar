@@ -32,7 +32,7 @@ function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.E
             requestId={request.id}
             title={isDraft ? t.form.continueDraftTitle : t.form.editRequestTitle}
             description={isDraft ? t.form.continueDraftDesc : t.form.editRequestDesc}
-            backLink={{ href: requestsRoutes.pages.details(request.id), label: `Back to ${tracking}` }}
+            backLink={{ href: requestsRoutes.pages.details(request.id), label: t.common.backToRequests }}
             submitLabel={isDraft ? t.common.submitRequest : t.common.saveChanges}
             onSubmit={submit}
             onCancel={cancel}
@@ -61,6 +61,7 @@ function EditRequestFormContent({ request }: { request: RequestDetails }): JSX.E
 }
 
 export default function EditRequestForm({ id }: { id: string }): JSX.Element {
+    const { t } = useLocale();
     const { user } = useAuth();
     const { request, isNotFound, isForbidden, showLoader } = useFetchRequestDetails({ id });
     const restriction = request ? getEditRestriction(request, user) : null;
@@ -71,11 +72,11 @@ export default function EditRequestForm({ id }: { id: string }): JSX.Element {
         return (
             <StateView
                 icon={<FileQuestion />}
-                title={isForbidden ? 'Access denied' : 'Request not found'}
-                description={isForbidden ? 'You do not have access to this request.' : 'It may have been removed, or the link is incorrect.'}
+                title={isForbidden ? t.details.loadErrorTitle : t.details.notFoundTitle}
+                description={t.details.loadErrorDesc}
                 action={
                     <Link href={requestsRoutes.pages.list()} className={buttonVariants({ variant: 'outline' })}>
-                        Back to My Requests
+                        {t.common.backToRequests}
                     </Link>
                 }
                 className="min-h-[60vh]"
@@ -87,11 +88,11 @@ export default function EditRequestForm({ id }: { id: string }): JSX.Element {
         return (
             <StateView
                 icon={<Lock />}
-                title="This request can’t be edited"
+                title={t.pages.cannotEdit}
                 description={restriction}
                 action={
                     <Link href={requestsRoutes.pages.details(request.id)} className={buttonVariants()}>
-                        View request
+                        {t.pages.viewRequest}
                     </Link>
                 }
                 className="min-h-[60vh]"

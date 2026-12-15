@@ -32,11 +32,10 @@ import ApprovalDecisionDialog from './ApprovalDecisionDialog';
 
 dayjs.extend(relativeTime);
 
-const columns = ['Tracking ID', 'Request Title', 'Type', 'Business Impact', 'Requester', 'Department', 'Submitted'] as const;
 
 export default function ApprovalsQueue(): JSX.Element {
     const router = useRouter();
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const { requests, showLoader, isError, refetch } = useFetchApprovalQueue();
     const [target, setTarget] = useState<ApprovalDecisionTarget | null>(null);
 
@@ -52,11 +51,11 @@ export default function ApprovalsQueue(): JSX.Element {
                 <StateView
                     variant="destructive"
                     icon={<CircleAlert />}
-                    title="Couldn't load approval queue"
-                    description="Something went wrong while fetching pending approvals."
+                    title={t.approvals.loadErrorTitle}
+                    description={t.approvals.loadErrorDesc}
                     action={
                         <Button variant="outline" onClick={refetch}>
-                            <RotateCw className="size-4" /> Try again
+                            <RotateCw className="size-4" /> {t.common.tryAgain}
                         </Button>
                     }
                 />
@@ -79,12 +78,20 @@ export default function ApprovalsQueue(): JSX.Element {
                 <TableRoot className="min-w-[1100px]">
                     <TableHeader className="bg-muted/40">
                         <TableRow className="hover:bg-transparent">
-                            {columns.map((column) => (
+                            {[
+                                t.common.trackingId,
+                                t.common.requestTitle,
+                                t.requests.type,
+                                t.common.businessImpact,
+                                t.common.requester,
+                                t.form.departmentLabel,
+                                t.common.submitted,
+                            ].map((column) => (
                                 <TableHead key={column} className="h-11 py-0 text-xs font-medium tracking-wide uppercase">
                                     {column}
                                 </TableHead>
                             ))}
-                            <TableHead className="h-11 py-0 text-end text-xs font-medium tracking-wide uppercase">Actions</TableHead>
+                            <TableHead className="h-11 py-0 text-end text-xs font-medium tracking-wide uppercase">{t.common.actions}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -97,14 +104,14 @@ export default function ApprovalsQueue(): JSX.Element {
                                     router.push(requestsRoutes.pages.details(request.id));
                                 }}
                             >
-                                <TableCell className="py-3 font-mono text-xs text-muted-foreground">{request.trackingId ?? 'DRAFT'}</TableCell>
+                                <TableCell className="py-3 font-mono text-xs text-muted-foreground">{request.trackingId ?? t.common.draft}</TableCell>
                                 <TableCell className="max-w-72 py-3">
                                     <Link
                                         href={requestsRoutes.pages.details(request.id)}
                                         className="block truncate font-medium hover:underline focus-visible:underline focus-visible:outline-none"
                                         title={request.title ?? undefined}
                                     >
-                                        {request.title || 'Untitled request'}
+                                        {request.title || t.common.untitledRequest}
                                     </Link>
                                 </TableCell>
                                 <TableCell className="py-3">
@@ -118,7 +125,7 @@ export default function ApprovalsQueue(): JSX.Element {
                                 </TableCell>
                                 <TableCell className="py-3 text-muted-foreground">{request.department.name}</TableCell>
                                 <TableCell className="py-3 tabular-nums" title={dayjs(request.submittedAt ?? request.createdAt).format(appConfig.formatter.dateTime)}>
-                                    {dayjs(request.submittedAt ?? request.createdAt).fromNow()}
+                                    {dayjs(request.submittedAt ?? request.createdAt).locale(locale).fromNow()}
                                 </TableCell>
                                 <TableCell className="py-3">
                                     <div className="flex items-center justify-end gap-2">

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Boxes, MessageSquareWarning } from 'lucide-react';
 
 import { cn } from '@/components/utils';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Permission } from '@/modules/auth/enums/Permission';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
@@ -15,6 +16,7 @@ import ReasonsTab from './ReasonsTab';
 type MasterDataTab = 'gear-modules' | 'reasons';
 
 export default function MasterDataManagement(): JSX.Element {
+    const { t } = useLocale();
     const { hasPermission } = usePermission();
     const canManage = hasPermission(Permission.MASTER_DATA_MANAGE);
     const [activeTab, setActiveTab] = useState<MasterDataTab>('gear-modules');
@@ -22,10 +24,8 @@ export default function MasterDataManagement(): JSX.Element {
     return (
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <header className="flex flex-col gap-1">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Master Data</h1>
-                <p className="text-sm text-pretty text-muted-foreground">
-                    Configure Gear modules and rejection/decline reasons used across request forms and workflows.
-                </p>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.pages.masterDataTitle}</h1>
+                <p className="text-sm text-pretty text-muted-foreground">{t.pages.masterDataDesc}</p>
             </header>
 
             <div className="flex flex-col gap-4">
@@ -40,7 +40,7 @@ export default function MasterDataManagement(): JSX.Element {
                                 : 'text-muted-foreground hover:text-foreground'
                         )}
                     >
-                        <Boxes className="size-4" /> Gear Modules
+                        <Boxes className="size-4" /> {t.pages.gearModules}
                     </button>
                     <button
                         type="button"
@@ -52,7 +52,7 @@ export default function MasterDataManagement(): JSX.Element {
                                 : 'text-muted-foreground hover:text-foreground'
                         )}
                     >
-                        <MessageSquareWarning className="size-4" /> Decision Reasons
+                        <MessageSquareWarning className="size-4" /> {t.pages.decisionReasons}
                     </button>
                 </div>
 

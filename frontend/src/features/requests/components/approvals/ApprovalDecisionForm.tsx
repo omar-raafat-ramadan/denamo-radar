@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/Button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/Field';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { useReasons } from '@/features/master-data/hooks/useMasterData';
 
 import type { ApprovalDecisionFormValues } from '../../functions/buildApprovalDecisionSchema';
@@ -74,6 +75,8 @@ export default function ApprovalDecisionForm({
     onCancel,
     onDone,
 }: ApprovalDecisionFormProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const { decide, isPending } = useDecideRequest(request.id);
     const { reasons: hodRejectionReasons, isLoading: isLoadingReasons } = useReasons({ type: 'HOD_REJECTION' });
     const form = useForm<ApprovalDecisionFormValues>({
@@ -108,7 +111,7 @@ export default function ApprovalDecisionForm({
                         <Field>
                             <FieldLabel id="decision-label">
                                 <span>
-                                    Decision<span className="ml-1 text-destructive">*</span>
+                                    {d.decisionLabel}<span className="ml-1 text-destructive">*</span>
                                 </span>
                             </FieldLabel>
                             <div role="radiogroup" aria-labelledby="decision-label" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -141,8 +144,8 @@ export default function ApprovalDecisionForm({
                                                 <Icon className="size-5" />
                                             </span>
                                             <span className="flex min-w-0 flex-1 flex-col">
-                                                <span className="font-semibold">{option.label}</span>
-                                                <span className="text-xs text-muted-foreground">{option.description}</span>
+                                                <span className="font-semibold">{value === 'approved' ? d.approveOption : d.rejectOption}</span>
+                                                <span className="text-xs text-muted-foreground">{value === 'approved' ? d.approveOptionDesc : d.rejectOptionDesc}</span>
                                             </span>
                                             <span
                                                 aria-hidden
@@ -162,7 +165,7 @@ export default function ApprovalDecisionForm({
                 />
 
                 <div className="-mt-2 flex flex-wrap items-center gap-2 rounded-lg bg-muted/60 px-3 py-2.5 text-xs text-muted-foreground">
-                    <span className="font-medium">Status change</span>
+                    <span className="font-medium">{d.statusChange}</span>
                     <RequestStatusBadge status={request.status} />
                     <ArrowRight className="size-3.5 shrink-0" aria-label="becomes" />
                     <RequestStatusBadge status={selected.nextStatus} />
@@ -188,15 +191,15 @@ export default function ApprovalDecisionForm({
                                     <div className="flex flex-col gap-0.5">
                                         <FieldLabel id="reason-label">
                                             <span>
-                                                Rejection reason<span className="ml-1 text-destructive">*</span>
+                                                {d.rejectionReason}<span className="ml-1 text-destructive">*</span>
                                             </span>
                                         </FieldLabel>
-                                        <p className="text-xs text-muted-foreground">Shown to the requester on the request details.</p>
+                                        <p className="text-xs text-muted-foreground">{d.rejectionReasonHint}</p>
                                     </div>
                                 </div>
 
                                 {isLoadingReasons ? (
-                                    <p className="text-xs text-muted-foreground">Loading rejection reasons…</p>
+                                    <p className="text-xs text-muted-foreground">{d.loadingReasons}</p>
                                 ) : (
                                     <div role="radiogroup" aria-labelledby="reason-label" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                         {hodRejectionReasons.map((reason) => {
@@ -243,17 +246,17 @@ export default function ApprovalDecisionForm({
                     <TextArea
                         form={form}
                         name="comments"
-                        label="Comments"
+                        label={d.comments}
                         rows={3}
-                        placeholder="Add anything that helps the requester understand your decision."
-                        description={`Optional · ${comments.length}/${approvalCommentMaxLength} characters`}
+                        placeholder={d.commentsPlaceholder}
+                        description={d.optionalCount.replace('{count}', String(comments.length)).replace('{max}', String(approvalCommentMaxLength))}
                     />
                 )}
             </div>
 
             <div className="flex flex-col-reverse gap-2 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
-                    Cancel
+                    {t.common.cancel}
                 </Button>
                 <Button
                     type="submit"
@@ -262,7 +265,7 @@ export default function ApprovalDecisionForm({
                     className={cn('sm:min-w-44', !isRejecting && 'bg-emerald-600 text-white hover:bg-emerald-600/90 dark:bg-emerald-600')}
                 >
                     {isPending ? <Loader2Icon className="size-4 animate-spin" /> : <selected.icon className="size-4" />}
-                    {isRejecting ? 'Reject request' : 'Approve request'}
+                    {isRejecting ? d.rejectRequest : d.approveRequest}
                 </Button>
             </div>
         </Form>

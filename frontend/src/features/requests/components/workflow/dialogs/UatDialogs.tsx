@@ -3,6 +3,8 @@
 import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
+import { useLocale } from '@/i18n/LocaleProvider';
+
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
 
 import { NATIVE_TEXTAREA_CLASS, WorkflowField, WorkflowFormDialog } from './WorkflowDialogPrimitives';
@@ -13,6 +15,8 @@ type UatApproveDialogProps = {
 };
 
 export function UatApproveDialog({ action, onClose }: UatApproveDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const [feedback, setFeedback] = useState('');
 
     function handleSubmit(e: FormEvent): void {
@@ -24,19 +28,14 @@ export function UatApproveDialog({ action, onClose }: UatApproveDialogProps): JS
         <WorkflowFormDialog
             open
             onClose={onClose}
-            title="Approve Business UAT"
-            description="Sign off on UAT to move this request to Ready for Release."
+            title={d.uatApproveTitle}
+            description={d.uatApproveDesc}
             onSubmit={handleSubmit}
-            submitLabel="Approve UAT"
+            submitLabel={d.uatApproveSubmit}
             isPending={action.isPending}
         >
-            <WorkflowField label="UAT Feedback (optional)">
-                <textarea
-                    rows={3}
-                    value={feedback}
-                    onChange={(e) => setFeedback(e.target.value)}
-                    className={NATIVE_TEXTAREA_CLASS}
-                />
+            <WorkflowField label={d.uatFeedback}>
+                <textarea rows={3} value={feedback} onChange={(e) => setFeedback(e.target.value)} className={NATIVE_TEXTAREA_CLASS} />
             </WorkflowField>
         </WorkflowFormDialog>
     );
@@ -48,6 +47,8 @@ type UatRejectDialogProps = {
 };
 
 export function UatRejectDialog({ action, onClose }: UatRejectDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const [feedback, setFeedback] = useState('');
 
     function handleSubmit(e: FormEvent): void {
@@ -59,15 +60,15 @@ export function UatRejectDialog({ action, onClose }: UatRejectDialogProps): JSX.
         <WorkflowFormDialog
             open
             onClose={onClose}
-            title="Reject Business UAT"
-            description="Provide required feedback to return this request to In Progress."
+            title={d.uatRejectTitle}
+            description={d.uatRejectDesc}
             onSubmit={handleSubmit}
-            submitLabel="Reject UAT"
+            submitLabel={d.uatRejectSubmit}
             submitVariant="destructive"
             isPending={action.isPending}
             submitDisabled={!feedback.trim()}
         >
-            <WorkflowField label="Rejection Feedback *">
+            <WorkflowField label={d.uatRejectFeedback}>
                 <textarea
                     rows={3}
                     value={feedback}

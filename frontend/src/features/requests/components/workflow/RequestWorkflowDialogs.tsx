@@ -57,7 +57,7 @@ export default function RequestWorkflowDialogs({
         case 'prioritize':
             return <PrioritizeDialog request={request} action={actions.prioritize} onClose={onClose} />;
         case 'finalize-requirements':
-            return (
+    return (
                 <FinalizeRequirementsDialog
                     request={request}
                     action={actions.finalizeRequirements}

@@ -3,6 +3,9 @@
 import type { JSX, ReactNode } from 'react';
 import { createContext, useContext, useEffect, useSyncExternalStore } from 'react';
 
+import dayjs from 'dayjs';
+import 'dayjs/locale/ar';
+
 import { arMessages } from './messages/ar';
 import type { AppMessages } from './messages/en';
 import { enMessages } from './messages/en';
@@ -72,6 +75,7 @@ export function LocaleProvider({ children }: { children: ReactNode }): JSX.Eleme
         const dir = locale === 'ar' ? 'rtl' : 'ltr';
         document.documentElement.lang = locale;
         document.documentElement.dir = dir;
+        dayjs.locale(locale === 'ar' ? 'ar' : 'en');
     }, [locale]);
 
     function setLocale(next: AppLocale): void {
@@ -81,6 +85,8 @@ export function LocaleProvider({ children }: { children: ReactNode }): JSX.Eleme
     function toggleLocale(): void {
         writeStoredLocale(getStoredLocale() === 'en' ? 'ar' : 'en');
     }
+
+    dayjs.locale(locale === 'ar' ? 'ar' : 'en');
 
     const value: LocaleContextValue = {
         locale,

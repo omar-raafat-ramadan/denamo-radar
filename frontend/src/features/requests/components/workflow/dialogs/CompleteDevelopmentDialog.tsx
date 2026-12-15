@@ -4,6 +4,7 @@ import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
 import TextInput from '@/components/ui/TextInput';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
 import type { Request } from '../../../types/Request';
@@ -27,6 +28,8 @@ export default function CompleteDevelopmentDialog({
     action,
     onClose,
 }: CompleteDevelopmentDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const detail = request as Partial<RequestDetails>;
 
     const [implCompleted, setImplCompleted] = useState(true);
@@ -54,26 +57,26 @@ export default function CompleteDevelopmentDialog({
             open
             onClose={onClose}
             size="lg"
-            title="Complete Development & Handover to QA"
-            description="Confirm implementation and code review are complete to move this request to In QA."
+            title={d.completeTitle}
+            description={d.completeDesc}
             onSubmit={handleSubmit}
-            submitLabel="Handover to QA"
+            submitLabel={d.completeSubmit}
             isPending={action.isPending}
             submitDisabled={!implCompleted || !reviewCompleted}
         >
             <WorkflowCheckbox
-                label="Implementation completed *"
+                label={d.implementationCompleted}
                 checked={implCompleted}
                 onChange={setImplCompleted}
                 required
             />
             <WorkflowCheckbox
-                label="Code review completed *"
+                label={d.codeReviewCompleted}
                 checked={reviewCompleted}
                 onChange={setReviewCompleted}
                 required
             />
-            <WorkflowField label="Pull Request URL">
+            <WorkflowField label={d.pullRequestUrl}>
                 <TextInput
                     type="url"
                     value={pullRequestUrl}
@@ -81,16 +84,16 @@ export default function CompleteDevelopmentDialog({
                     placeholder="https://github.com/org/repo/pull/123"
                 />
             </WorkflowField>
-            <WorkflowField label="Implementation Notes for QA">
+            <WorkflowField label={d.implementationNotes}>
                 <textarea
                     rows={3}
                     value={implementationNotes}
                     onChange={(e) => setImplementationNotes(e.target.value)}
-                    placeholder="Summary of changes and how QA should verify…"
+                    placeholder={d.implementationNotesPlaceholder}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Code Review Notes">
+            <WorkflowField label={d.codeReviewNotes}>
                 <textarea
                     rows={2}
                     value={codeReviewNotes}

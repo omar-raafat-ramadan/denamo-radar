@@ -8,6 +8,7 @@ import { Loader2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import TextInput from '@/components/ui/TextInput';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { useCreateReason, useUpdateReason } from '../hooks/useMasterData';
 import type { ReasonItem, ReasonType, ReasonTypeMetadata } from '../types/MasterData';
@@ -31,6 +32,7 @@ export default function ReasonDialog({
     reasonTypes,
     onClose,
 }: ReasonDialogProps): JSX.Element {
+    const { t } = useLocale();
     const createReason = useCreateReason();
     const updateReason = useUpdateReason();
 
@@ -60,10 +62,8 @@ export default function ReasonDialog({
             <DialogContent className="sm:max-w-md">
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                     <DialogHeader>
-                        <DialogTitle>{editingReason ? 'Edit Decision Reason' : 'Add Decision Reason'}</DialogTitle>
-                        <DialogDescription>
-                            Specify the reason label and which decision workflow owns it.
-                        </DialogDescription>
+                        <DialogTitle>{editingReason ? t.pages.editReason : t.pages.addReason}</DialogTitle>
+                        <DialogDescription>{t.pages.reasonFormDesc}</DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-col gap-3">
                         <label className="flex flex-col gap-1.5 text-sm font-medium">

@@ -4,6 +4,7 @@ import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
 import TextInput from '@/components/ui/TextInput';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { useGearModules } from '@/features/master-data/hooks/useMasterData';
 
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
@@ -25,6 +26,8 @@ type TriageDialogProps = {
 };
 
 export default function TriageDialog({ request, action, onClose }: TriageDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const detail = request as Partial<RequestDetails>;
     const { gearModules } = useGearModules(false, true);
 
@@ -57,19 +60,19 @@ export default function TriageDialog({ request, action, onClose }: TriageDialogP
             open
             onClose={onClose}
             size="lg"
-            title="Review & Triage Request"
-            description="Confirm module, technical severity, and assign a team to move to Under Assessment."
+            title={d.triageTitle}
+            description={d.triageDesc}
             onSubmit={handleSubmit}
-            submitLabel="Move to Assessment"
+            submitLabel={d.triageSubmit}
             isPending={action.isPending}
         >
-            <WorkflowField label="Gear Module">
+            <WorkflowField label={d.gearModule}>
                 <select
                     value={triageModuleId}
                     onChange={(e) => setTriageModuleId(e.target.value)}
                     className={NATIVE_SELECT_CLASS}
                 >
-                    <option value="">Keep current</option>
+                    <option value="">{d.keepCurrent}</option>
                     {gearModules.map((m) => (
                         <option key={m.id} value={m.id}>
                             {m.name}
@@ -78,17 +81,17 @@ export default function TriageDialog({ request, action, onClose }: TriageDialogP
                 </select>
             </WorkflowField>
             {selectedTriageModule?.isOther && (
-                <WorkflowField label="Other Module Name">
+                <WorkflowField label={d.otherModuleName}>
                     <TextInput value={triageModuleOther} onChange={(e) => setTriageModuleOther(e.target.value)} required />
                 </WorkflowField>
             )}
-            <WorkflowField label="Technical Severity">
+            <WorkflowField label={d.technicalSeverity}>
                 <select
                     value={triageSeverity}
                     onChange={(e) => setTriageSeverity(e.target.value as TechnicalSeverity | '')}
                     className={NATIVE_SELECT_CLASS}
                 >
-                    <option value="">Select severity (optional)</option>
+                    <option value="">{d.selectSeverity}</option>
                     {SEVERITY_OPTIONS.map((s) => (
                         <option key={s} value={s}>
                             {s}
@@ -96,19 +99,19 @@ export default function TriageDialog({ request, action, onClose }: TriageDialogP
                     ))}
                 </select>
             </WorkflowField>
-            <WorkflowField label="Assigned Team">
+            <WorkflowField label={d.assignedTeam}>
                 <TextInput
                     value={assignedTeam}
                     onChange={(e) => setAssignedTeam(e.target.value)}
-                    placeholder="e.g. Backend Engineering"
+                    placeholder={d.assignedTeamPlaceholder}
                 />
             </WorkflowField>
-            <WorkflowField label="Triage Notes">
+            <WorkflowField label={d.triageNotes}>
                 <textarea
                     rows={3}
                     value={triageNotes}
                     onChange={(e) => setTriageNotes(e.target.value)}
-                    placeholder="Completeness check, duplicate check, routing notes…"
+                    placeholder={d.triageNotesPlaceholder}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>

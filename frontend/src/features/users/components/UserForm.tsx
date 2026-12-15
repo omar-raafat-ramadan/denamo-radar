@@ -13,6 +13,7 @@ import Select from '@/components/forms/Select';
 import TextInput from '@/components/forms/TextInput';
 import { Button } from '@/components/ui/Button';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import useFetchDepartments from '@/features/departments/hooks/useFetchDepartments';
 
 import { userNameMaxLength, userRoleOptions, userRoles } from '../constants/userOptions';
@@ -31,6 +32,8 @@ const schema = buildUserSchema();
 const roleSelectOptions = userRoles.map((role) => ({ id: role, name: userRoleOptions[role].label }));
 
 export default function UserForm({ user, onCancel, onDone }: UserFormProps): JSX.Element {
+    const { t } = useLocale();
+    const p = t.pages;
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
@@ -60,7 +63,7 @@ export default function UserForm({ user, onCancel, onDone }: UserFormProps): JSX
     return (
         <Form<UserFormValues> form={form} onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
-                <TextInput form={form} name="name" type="text" label="Name" placeholder="Full name" maxLength={userNameMaxLength} isRequired />
+                <TextInput form={form} name="name" type="text" label={p.fullName} placeholder={p.fullName} maxLength={userNameMaxLength} isRequired />
 
                 <div className="flex flex-col gap-1.5">
                     <span className="text-sm leading-none font-medium">Email</span>
@@ -68,16 +71,16 @@ export default function UserForm({ user, onCancel, onDone }: UserFormProps): JSX
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                    <Select form={form} name="role" label="Role" options={roleSelectOptions} idKey="id" labelKey="name" placeholder="Select a role" emptyMessage="No roles" isRequired />
+                    <Select form={form} name="role" label={p.role} options={roleSelectOptions} idKey="id" labelKey="name" placeholder={p.selectRole} emptyMessage={p.noRoles} isRequired />
                     <Select
                         form={form}
                         name="departmentId"
-                        label="Department"
+                        label={t.form.departmentLabel}
                         options={departmentSelectOptions}
                         idKey="id"
                         labelKey="name"
-                        placeholder="Select a department"
-                        emptyMessage="No departments"
+                        placeholder={p.selectDepartment}
+                        emptyMessage={p.noDepartmentsOption}
                         isRequired
                     />
                 </div>
@@ -86,18 +89,18 @@ export default function UserForm({ user, onCancel, onDone }: UserFormProps): JSX
                     <MultiSelect
                         form={form}
                         name="hodDepartmentIds"
-                        label="Head of department for"
+                        label={p.hodFor}
                         items={departmentItems}
-                        placeholder={user.isActive ? 'Not a HOD' : 'Inactive users can’t be a HOD'}
-                        emptyMessage="No departments"
+                        placeholder={user.isActive ? p.notAHod : p.inactiveHod}
+                        emptyMessage={p.noDepartmentsOption}
                         disabled={!user.isActive}
                     />
-                    <p className="text-xs text-muted-foreground">Requests from these departments are sent to {user.name} for approval. Select none to make them a regular user.</p>
+                    <p className="text-xs text-muted-foreground">{p.hodHint.replace('{name}', user.name)}</p>
                     {takeovers.length > 0 && (
                         <div role="status" className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-300">
                             <Info className="mt-0.5 size-3.5 shrink-0" />
                             <span>
-                                {takeovers.map((department) => `${department.hod?.name} will no longer be HOD of ${department.name}`).join('. ')}.
+                                {takeovers.map((department) => p.takeover.replace('{hod}', department.hod?.name ?? '').replace('{department}', department.name)).join('. ')}.
                             </span>
                         </div>
                     )}
@@ -106,11 +109,11 @@ export default function UserForm({ user, onCancel, onDone }: UserFormProps): JSX
 
             <div className="flex flex-col-reverse gap-2 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
-                    Cancel
+                    {t.common.cancel}
                 </Button>
                 <Button type="submit" disabled={isPending} className="sm:min-w-32">
                     {isPending && <Loader2Icon className="size-4 animate-spin" />}
-                    Save changes
+                    {t.common.saveChanges}
                 </Button>
             </div>
         </Form>

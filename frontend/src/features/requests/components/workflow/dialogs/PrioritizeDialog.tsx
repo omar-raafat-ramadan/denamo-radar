@@ -4,6 +4,7 @@ import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
 import { useReasons } from '@/features/master-data/hooks/useMasterData';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
 import type { PrioritizationDecision, Request, RequestPriority } from '../../../types/Request';
@@ -24,6 +25,8 @@ type PrioritizeDialogProps = {
 };
 
 export default function PrioritizeDialog({ request, action, onClose }: PrioritizeDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const detail = request as Partial<RequestDetails>;
     const declineReasonType = request.type === 'FEATURE' ? 'FEATURE_DECLINE' : 'DEFECT_DECLINE';
     const { reasons: declineReasons } = useReasons({ type: declineReasonType }, true);
@@ -53,26 +56,26 @@ export default function PrioritizeDialog({ request, action, onClose }: Prioritiz
             open
             onClose={onClose}
             size="lg"
-            title="Prioritize Request"
-            description="Approve for planning, defer to a later cycle, or decline with a reason."
+            title={d.prioritizeTitle}
+            description={d.prioritizeDesc}
             onSubmit={handleSubmit}
-            submitLabel="Save Decision"
+            submitLabel={d.prioritizeSubmit}
             submitVariant={prioritizeDecision === 'DECLINE' ? 'destructive' : 'default'}
             isPending={action.isPending}
         >
-            <WorkflowField label="Decision *">
+            <WorkflowField label={d.decision}>
                 <select
                     value={prioritizeDecision}
                     onChange={(e) => setPrioritizeDecision(e.target.value as PrioritizationDecision)}
                     className={NATIVE_SELECT_CLASS}
                 >
-                    <option value="APPROVE">Approve for Planning</option>
-                    <option value="DEFER">Defer</option>
-                    <option value="DECLINE">Decline</option>
+                    <option value="APPROVE">{d.approveForPlanning}</option>
+                    <option value="DEFER">{d.defer}</option>
+                    <option value="DECLINE">{d.declineDecision}</option>
                 </select>
             </WorkflowField>
             {prioritizeDecision !== 'DECLINE' && (
-                <WorkflowField label={`Priority ${prioritizeDecision === 'APPROVE' ? '*' : '(optional)'}`}>
+                <WorkflowField label={prioritizeDecision === 'APPROVE' ? d.priorityRequired : d.priorityOptional}>
                     <select
                         value={priority}
                         onChange={(e) => setPriority(e.target.value as RequestPriority)}
@@ -80,33 +83,33 @@ export default function PrioritizeDialog({ request, action, onClose }: Prioritiz
                     >
                         {PRIORITY_OPTIONS.map((p) => (
                             <option key={p} value={p}>
-                                {p}
+                                {t.impactsShort[p]}
                             </option>
                         ))}
                     </select>
                 </WorkflowField>
             )}
             {prioritizeDecision === 'DEFER' && (
-                <WorkflowField label="Deferral Reason *">
+                <WorkflowField label={d.deferralReason}>
                     <textarea
                         rows={3}
                         value={deferralReason}
                         onChange={(e) => setDeferralReason(e.target.value)}
                         required
-                        placeholder="Explain why this request is deferred…"
+                        placeholder={d.deferralPlaceholder}
                         className={NATIVE_TEXTAREA_CLASS}
                     />
                 </WorkflowField>
             )}
             {prioritizeDecision === 'DECLINE' && (
-                <WorkflowField label="Decline Reason *">
+                <WorkflowField label={d.declineReason}>
                     <select
                         value={prioritizeReasonId}
                         onChange={(e) => setPrioritizeReasonId(e.target.value)}
                         required
                         className={NATIVE_SELECT_CLASS}
                     >
-                        <option value="">Select reason…</option>
+                        <option value="">{d.selectReason}</option>
                         {declineReasons.map((r) => (
                             <option key={r.id} value={r.id}>
                                 {r.label}
@@ -115,7 +118,7 @@ export default function PrioritizeDialog({ request, action, onClose }: Prioritiz
                     </select>
                 </WorkflowField>
             )}
-            <WorkflowField label="Comments (optional)">
+            <WorkflowField label={d.commentOptional}>
                 <textarea
                     rows={2}
                     value={prioritizeComment}

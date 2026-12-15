@@ -22,6 +22,7 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import UserChip from '@/components/ui/UserChip';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Permission } from '@/modules/auth/enums/Permission';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
@@ -37,6 +38,7 @@ export default function DepartmentsList(): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
+    const { t } = useLocale();
     const { hasPermission } = usePermission();
     const canManage = hasPermission(Permission.DEPARTMENTS_MANAGE);
     const { departments, showLoader, isError, refetch } = useFetchDepartments();
@@ -59,7 +61,7 @@ export default function DepartmentsList(): JSX.Element {
                 <StateView
                     variant="destructive"
                     icon={<TriangleAlert />}
-                    title="Couldn’t load departments"
+                    title={t.pages.couldntLoadDepartments}
                     description="Something went wrong. Please try again."
                     action={
                         <Button variant="outline" onClick={() => void refetch()}>
@@ -74,7 +76,7 @@ export default function DepartmentsList(): JSX.Element {
             return (
                 <StateView
                     icon={<Building2 />}
-                    title="No departments yet"
+                    title={t.pages.noDepartments}
                     description="Add the first department so requests can be routed to its HOD."
                     action={
                         canManage ? (
@@ -91,7 +93,7 @@ export default function DepartmentsList(): JSX.Element {
             return (
                 <StateView
                     icon={<SearchX />}
-                    title="No matching departments"
+                    title={t.pages.noMatchingDepartments}
                     description="Try a different name."
                     action={
                         <Button variant="outline" onClick={() => setSearch('')}>
@@ -166,7 +168,7 @@ export default function DepartmentsList(): JSX.Element {
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <PageHeader
                 icon={Building2}
-                title="Departments"
+                title={t.pages.departmentsTitle}
                 description="Departments decide whose requests a HOD approves. Every department should have a HOD."
                 action={
                     canManage ? (

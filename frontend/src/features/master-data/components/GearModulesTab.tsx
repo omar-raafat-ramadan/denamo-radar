@@ -15,6 +15,7 @@ import TableHeader from '@/components/ui/Table/components/TableHeader';
 import TableRoot from '@/components/ui/Table/components/TableRoot';
 import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { useGearModules, useUpdateGearModule } from '../hooks/useMasterData';
 import type { GearModuleItem } from '../types/MasterData';
@@ -26,6 +27,7 @@ type GearModulesTabProps = {
 };
 
 export default function GearModulesTab({ canManage }: GearModulesTabProps): JSX.Element {
+    const { t } = useLocale();
     const { gearModules, isLoading, isError, refetch } = useGearModules(true);
     const updateModule = useUpdateGearModule();
     const [dialogState, setDialogState] = useState<{ open: boolean; editing: GearModuleItem | null }>({
@@ -38,10 +40,8 @@ export default function GearModulesTab({ canManage }: GearModulesTabProps): JSX.
             <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                     <div>
-                        <h2 className="text-sm font-bold">Gear Modules</h2>
-                        <p className="text-xs text-muted-foreground">
-                            Modules selectable when submitting defect or feature requests.
-                        </p>
+                        <h2 className="text-sm font-bold">{t.pages.gearModules}</h2>
+                        <p className="text-xs text-muted-foreground">{t.pages.modulesHint}</p>
                     </div>
                     {canManage && (
                         <Button size="sm" onClick={() => setDialogState({ open: true, editing: null })}>
@@ -56,7 +56,7 @@ export default function GearModulesTab({ canManage }: GearModulesTabProps): JSX.
                     <StateView
                         variant="destructive"
                         icon={<CircleAlert />}
-                        title="Couldn't load Gear modules"
+                        title={t.pages.couldntLoadModules}
                         description="Please try again."
                         action={
                             <Button variant="outline" onClick={refetch}>
@@ -67,7 +67,7 @@ export default function GearModulesTab({ canManage }: GearModulesTabProps): JSX.
                 ) : gearModules.length === 0 ? (
                     <StateView
                         icon={<Boxes />}
-                        title="No Gear modules"
+                        title={t.pages.noModules}
                         description="Add your first Gear module to get started."
                     />
                 ) : (

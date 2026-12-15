@@ -8,6 +8,7 @@ import { Loader2Icon } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import TextInput from '@/components/ui/TextInput';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { useCreateGearModule, useUpdateGearModule } from '../hooks/useMasterData';
 import type { GearModuleItem } from '../types/MasterData';
@@ -23,6 +24,7 @@ export default function GearModuleDialog({
     defaultSortOrder,
     onClose,
 }: GearModuleDialogProps): JSX.Element {
+    const { t } = useLocale();
     const createModule = useCreateGearModule();
     const updateModule = useUpdateGearModule();
 
@@ -55,12 +57,12 @@ export default function GearModuleDialog({
             <DialogContent className="sm:max-w-md">
                 <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                     <DialogHeader>
-                        <DialogTitle>{editingModule ? 'Edit Gear Module' : 'Add Gear Module'}</DialogTitle>
-                        <DialogDescription>Configure how this module appears in request forms.</DialogDescription>
+                        <DialogTitle>{editingModule ? t.pages.editModule : t.pages.addModule}</DialogTitle>
+                        <DialogDescription>{t.pages.moduleFormDesc}</DialogDescription>
                     </DialogHeader>
                     <div className="flex flex-col gap-3">
                         <label className="flex flex-col gap-1.5 text-sm font-medium">
-                            Module Name
+                            {t.pages.moduleName}
                             <TextInput
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}

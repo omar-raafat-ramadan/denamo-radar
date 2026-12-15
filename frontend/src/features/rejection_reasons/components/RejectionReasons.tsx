@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/Button';
 import Skeleton from '@/components/ui/Skeleton';
 import StateView from '@/components/ui/StateView';
 import { cn } from '@/components/utils';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Permission } from '@/modules/auth/enums/Permission';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
@@ -25,6 +26,7 @@ export default function RejectionReasons(): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
+    const { t } = useLocale();
     const { hasPermission } = usePermission();
     const canManage = hasPermission(Permission.MASTER_DATA_MANAGE);
     const { reasons, showLoader, isError, refetch } = useFetchReasons();
@@ -40,7 +42,7 @@ export default function RejectionReasons(): JSX.Element {
                     <StateView
                         variant="destructive"
                         icon={<TriangleAlert />}
-                        title="Couldn’t load reasons"
+                        title={t.pages.couldntLoadReasons}
                         description="Something went wrong. Please try again."
                         action={
                             <Button variant="outline" onClick={() => void refetch()}>
@@ -86,7 +88,7 @@ export default function RejectionReasons(): JSX.Element {
                                     ))}
                                 </div>
                             ) : items.length === 0 ? (
-                                <StateView icon={<MessageSquareX />} title="No reasons yet" description="Add one so this decision has options to choose from." className="py-10" />
+                                <StateView icon={<MessageSquareX />} title={t.pages.noReasons} description={t.pages.reasonsHint} className="py-10" />
                             ) : (
                                 <>
                                     <ul className="divide-y">
@@ -110,7 +112,7 @@ export default function RejectionReasons(): JSX.Element {
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <PageHeader
                 icon={MessageSquareX}
-                title="Rejection Reasons"
+                title={t.pages.decisionReasons}
                 description="The reasons offered when a request is rejected or declined. Inactive reasons are hidden from forms but stay on past decisions."
                 action={
                     canManage ? (

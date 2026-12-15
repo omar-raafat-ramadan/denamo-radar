@@ -3,6 +3,8 @@
 import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
+import { useLocale } from '@/i18n/LocaleProvider';
+
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
 
 import {
@@ -18,6 +20,8 @@ type QaPassDialogProps = {
 };
 
 export function QaPassDialog({ action, onClose }: QaPassDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const [acceptanceVerified, setAcceptanceVerified] = useState(true);
     const [regressionDone, setRegressionDone] = useState(true);
     const [notes, setNotes] = useState('');
@@ -38,32 +42,17 @@ export function QaPassDialog({ action, onClose }: QaPassDialogProps): JSX.Elemen
         <WorkflowFormDialog
             open
             onClose={onClose}
-            title="Pass QA Verification"
-            description="Confirm acceptance criteria and regression testing to move this request to Pending UAT."
+            title={d.qaPassTitle}
+            description={d.qaPassDesc}
             onSubmit={handleSubmit}
-            submitLabel="Pass QA"
+            submitLabel={d.qaPassSubmit}
             isPending={action.isPending}
             submitDisabled={!acceptanceVerified || !regressionDone}
         >
-            <WorkflowCheckbox
-                label="Acceptance criteria verified *"
-                checked={acceptanceVerified}
-                onChange={setAcceptanceVerified}
-                required
-            />
-            <WorkflowCheckbox
-                label="Regression testing completed *"
-                checked={regressionDone}
-                onChange={setRegressionDone}
-                required
-            />
-            <WorkflowField label="QA Notes (optional)">
-                <textarea
-                    rows={3}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className={NATIVE_TEXTAREA_CLASS}
-                />
+            <WorkflowCheckbox label={d.acceptanceVerified} checked={acceptanceVerified} onChange={setAcceptanceVerified} required />
+            <WorkflowCheckbox label={d.regressionCompleted} checked={regressionDone} onChange={setRegressionDone} required />
+            <WorkflowField label={d.qaNotes}>
+                <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className={NATIVE_TEXTAREA_CLASS} />
             </WorkflowField>
         </WorkflowFormDialog>
     );
@@ -75,6 +64,8 @@ type QaFailDialogProps = {
 };
 
 export function QaFailDialog({ action, onClose }: QaFailDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const [failureDetails, setFailureDetails] = useState('');
     const [notes, setNotes] = useState('');
 
@@ -93,15 +84,15 @@ export function QaFailDialog({ action, onClose }: QaFailDialogProps): JSX.Elemen
         <WorkflowFormDialog
             open
             onClose={onClose}
-            title="Fail QA Verification"
-            description="Describe the failure details to return this request to In Progress for engineering rework."
+            title={d.qaFailTitle}
+            description={d.qaFailDesc}
             onSubmit={handleSubmit}
-            submitLabel="Fail QA & Return"
+            submitLabel={d.qaFailSubmit}
             submitVariant="destructive"
             isPending={action.isPending}
             submitDisabled={!failureDetails.trim()}
         >
-            <WorkflowField label="Failure Details *">
+            <WorkflowField label={d.failureDetails}>
                 <textarea
                     rows={3}
                     value={failureDetails}
@@ -110,13 +101,8 @@ export function QaFailDialog({ action, onClose }: QaFailDialogProps): JSX.Elemen
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Environment / Additional Notes (optional)">
-                <textarea
-                    rows={2}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    className={NATIVE_TEXTAREA_CLASS}
-                />
+            <WorkflowField label={d.qaFailNotes}>
+                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={NATIVE_TEXTAREA_CLASS} />
             </WorkflowField>
         </WorkflowFormDialog>
     );

@@ -23,6 +23,7 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { queryClient } from '@/core/http/config';
 import useAxios from '@/core/http/hooks/useAxios';
 import { getApiErrorMessage } from '@/core/http/utils/getApiErrorMessage';
@@ -85,6 +86,7 @@ export default function BackendQueueView({
     initialTabId,
 }: BackendQueueViewProps): JSX.Element {
     const router = useRouter();
+    const { t, locale } = useLocale();
     const { axiosInstance } = useAxios();
     const { hasAnyPermission } = usePermission();
     const visibleTabs = tabs.filter(
@@ -184,11 +186,11 @@ export default function BackendQueueView({
                     <StateView
                         variant="destructive"
                         icon={<CircleAlert />}
-                        title="Couldn't load queue"
-                        description="You may not have permission for this queue or the server returned an error."
+                        title={t.queues.loadErrorTitle}
+                        description={t.queues.loadErrorDesc}
                         action={
                             <Button variant="outline" onClick={refetch}>
-                                <RotateCw className="size-4" /> Try again
+                                <RotateCw className="size-4" /> {t.common.tryAgain}
                             </Button>
                         }
                     />
@@ -205,14 +207,14 @@ export default function BackendQueueView({
                             <TableRoot className="min-w-[1100px]">
                                 <TableHeader className="bg-muted/40">
                                     <TableRow className="hover:bg-transparent">
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Tracking ID</TableHead>
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Title</TableHead>
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Type</TableHead>
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Status</TableHead>
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Impact / Priority</TableHead>
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Department</TableHead>
-                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">Updated</TableHead>
-                                        <TableHead className="h-11 py-0 text-end text-xs font-medium tracking-wide uppercase">Actions</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.common.trackingId}</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.common.requestTitle}</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.requests.type}</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.requests.status}</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.common.impactPriority}</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.form.departmentLabel}</TableHead>
+                                        <TableHead className="h-11 py-0 text-xs font-medium tracking-wide uppercase">{t.common.updated}</TableHead>
+                                        <TableHead className="h-11 py-0 text-end text-xs font-medium tracking-wide uppercase">{t.common.actions}</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -236,7 +238,7 @@ export default function BackendQueueView({
                                                 }}
                                             >
                                                 <TableCell className="py-3 font-mono text-xs text-muted-foreground">
-                                                    {request.trackingId ?? 'DRAFT'}
+                                                    {request.trackingId ?? t.common.draft}
                                                 </TableCell>
                                                 <TableCell className="max-w-72 py-3">
                                                     <Link
@@ -244,7 +246,7 @@ export default function BackendQueueView({
                                                         className="block truncate font-medium hover:underline"
                                                         title={request.title ?? undefined}
                                                     >
-                                                        {request.title || 'Untitled request'}
+                                                        {request.title || t.common.untitledRequest}
                                                     </Link>
                                                     {request.sprintName && (
                                                         <span className="text-xs text-muted-foreground">
@@ -272,7 +274,7 @@ export default function BackendQueueView({
                                                     className="py-3 tabular-nums"
                                                     title={dayjs(request.updatedAt).format(appConfig.formatter.dateTime)}
                                                 >
-                                                    {dayjs(request.updatedAt).fromNow()}
+                                                    {dayjs(request.updatedAt).locale(locale).fromNow()}
                                                 </TableCell>
                                                 <TableCell className="py-3">
                                                     <div className="flex items-center justify-end gap-1.5">
@@ -300,7 +302,7 @@ export default function BackendQueueView({
                                                             href={requestsRoutes.pages.details(request.id)}
                                                             className={buttonVariants({ variant: 'ghost', size: 'sm' })}
                                                         >
-                                                            <ExternalLink className="size-3.5" /> Details
+                                                            <ExternalLink className="size-3.5" /> {t.common.details}
                                                         </Link>
                                                     </div>
                                                 </TableCell>
@@ -314,7 +316,10 @@ export default function BackendQueueView({
                         {meta && meta.totalPages > 1 && (
                             <div className="flex items-center justify-between border-t px-4 py-3 text-xs text-muted-foreground">
                                 <span>
-                                    Page {meta.page} of {meta.totalPages} ({meta.total} total)
+                                    {t.common.pageSummary
+                                        .replace('{page}', String(meta.page))
+                                        .replace('{pages}', String(meta.totalPages))
+                                        .replace('{total}', String(meta.total))}
                                 </span>
                                 <div className="flex items-center gap-2">
                                     <Button
@@ -323,7 +328,7 @@ export default function BackendQueueView({
                                         disabled={meta.page <= 1}
                                         onClick={() => setPage((p) => Math.max(1, p - 1))}
                                     >
-                                        Previous
+                                        {t.common.previous}
                                     </Button>
                                     <Button
                                         size="sm"
@@ -331,7 +336,7 @@ export default function BackendQueueView({
                                         disabled={meta.page >= meta.totalPages}
                                         onClick={() => setPage((p) => Math.min(meta.totalPages, p + 1))}
                                     >
-                                        Next
+                                        {t.common.next}
                                     </Button>
                                 </div>
                             </div>

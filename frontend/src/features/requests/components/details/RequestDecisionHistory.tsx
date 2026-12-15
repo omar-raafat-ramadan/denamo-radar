@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import { ArrowRight, History } from 'lucide-react';
 
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import useFetchRequestHistory from '../../hooks/useFetchRequestHistory';
 import type { RequestDetails } from '../../types/RequestDetails';
@@ -14,15 +15,16 @@ import { RequestStatusBadge } from '../RequestBadges';
 import RequestDetailsSection from './RequestDetailsSection';
 
 export default function RequestDecisionHistory({ request }: { request: RequestDetails }): JSX.Element | null {
+    const { t } = useLocale();
     const { history, isLoading } = useFetchRequestHistory(request.id);
 
     return (
-        <RequestDetailsSection title="Activity & Status History" icon={History}>
+        <RequestDetailsSection title={t.details.activityHistory} icon={History}>
 
             {isLoading ? (
-                <p className="text-xs text-muted-foreground">Loading history…</p>
+                <p className="text-xs text-muted-foreground">{t.details.loadingHistory}</p>
             ) : history.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No status transitions recorded yet.</p>
+                <p className="text-xs text-muted-foreground">{t.details.noHistory}</p>
             ) : (
                 <ol className="flex flex-col gap-3">
                     {history.map((entry) => (

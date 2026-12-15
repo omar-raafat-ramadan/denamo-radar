@@ -12,6 +12,7 @@ import Select from '@/components/forms/Select';
 import TextInput from '@/components/forms/TextInput';
 import { Button } from '@/components/ui/Button';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { userRoleOptions } from '@/features/users/constants/userOptions';
 import useFetchUsers from '@/features/users/hooks/useFetchUsers';
 
@@ -31,6 +32,8 @@ type DepartmentFormProps = {
 const schema = buildDepartmentSchema();
 
 export default function DepartmentForm({ department, onCancel, onDone }: DepartmentFormProps): JSX.Element {
+    const { t } = useLocale();
+    const p = t.pages;
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
@@ -42,7 +45,7 @@ export default function DepartmentForm({ department, onCancel, onDone }: Departm
         defaultValues: { name: department?.name ?? '', hodId: department?.hodId ?? noHodValue },
     });
     const hodOptions = [
-        { id: noHodValue, name: 'No HOD assigned' },
+        { id: noHodValue, name: p.notAHod },
         ...users.filter((user) => user.isActive).map((user) => ({ id: user.id, name: `${user.name} · ${userRoleOptions[user.role].label}` })),
     ];
 
@@ -59,27 +62,27 @@ export default function DepartmentForm({ department, onCancel, onDone }: Departm
     return (
         <Form<DepartmentFormValues> form={form} onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
             <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 py-5">
-                <TextInput form={form} name="name" type="text" label="Department name" placeholder="e.g. Operations - Fulfilment" maxLength={departmentNameMaxLength} isRequired />
+                <TextInput form={form} name="name" type="text" label={p.departmentName} placeholder={p.departmentNamePlaceholder} maxLength={departmentNameMaxLength} isRequired />
                 <Select
                     form={form}
                     name="hodId"
-                    label="Head of department (HOD)"
+                    label={p.hodField}
                     description="The HOD approves requests raised by this department’s members."
                     options={hodOptions}
                     idKey="id"
                     labelKey="name"
-                    placeholder="Select a user"
-                    emptyMessage="No active users"
+                    placeholder={p.selectUser}
+                    emptyMessage={p.noActiveUsers}
                 />
             </div>
 
             <div className="flex flex-col-reverse gap-2 border-t bg-muted/40 px-6 py-4 sm:flex-row sm:justify-end">
                 <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
-                    Cancel
+                    {t.common.cancel}
                 </Button>
                 <Button type="submit" disabled={isPending} className="sm:min-w-36">
                     {isPending && <Loader2Icon className="size-4 animate-spin" />}
-                    {department ? 'Save changes' : 'Create department'}
+                    {department ? t.common.saveChanges : p.createDepartment}
                 </Button>
             </div>
         </Form>

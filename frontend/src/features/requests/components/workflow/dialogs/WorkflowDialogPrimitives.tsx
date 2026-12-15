@@ -5,6 +5,7 @@ import type { FormEvent, JSX, ReactNode } from 'react';
 import { Loader2Icon } from 'lucide-react';
 
 import { Button } from '@/components/ui/Button';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/Dialog';
 import { cn } from '@/components/utils';
 
@@ -43,6 +44,7 @@ export function WorkflowFormDialog({
     size = 'md',
     children,
 }: WorkflowFormDialogProps): JSX.Element {
+    const { t } = useLocale();
     return (
         <Dialog open={open} onOpenChange={(isOpen) => !isOpen && onClose()}>
             <DialogContent
@@ -56,7 +58,7 @@ export function WorkflowFormDialog({
                     <div className="flex flex-col gap-3 text-sm">{children}</div>
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose}>
-                            Cancel
+                            {t.common.cancel}
                         </Button>
                         <Button type="submit" variant={submitVariant} disabled={isPending || submitDisabled}>
                             {isPending && <Loader2Icon className="size-4 animate-spin" />}

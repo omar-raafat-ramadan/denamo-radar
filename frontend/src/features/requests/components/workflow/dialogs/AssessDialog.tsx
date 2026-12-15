@@ -4,6 +4,7 @@ import type { FormEvent, JSX } from 'react';
 import { useState } from 'react';
 
 import TextInput from '@/components/ui/TextInput';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import type { useRequestWorkflowActions } from '../../../hooks/useRequestWorkflowActions';
 import type { Request, TechnicalSeverity } from '../../../types/Request';
@@ -25,6 +26,8 @@ type AssessDialogProps = {
 };
 
 export default function AssessDialog({ request, action, onClose }: AssessDialogProps): JSX.Element {
+    const { t } = useLocale();
+    const d = t.dialogs;
     const detail = request as Partial<RequestDetails>;
 
     const [isReproducible, setIsReproducible] = useState<boolean>(detail.isReproducible ?? true);
@@ -56,31 +59,31 @@ export default function AssessDialog({ request, action, onClose }: AssessDialogP
             open
             onClose={onClose}
             size="lg"
-            title="Technical Assessment"
-            description="Record technical impact, risks, dependencies, effort estimate, and confirmed severity."
+            title={d.assessTitle}
+            description={d.assessDesc}
             onSubmit={handleSubmit}
-            submitLabel="Save Assessment"
+            submitLabel={d.assessSubmit}
             isPending={action.isPending}
         >
             {request.type === 'DEFECT' && (
                 <>
                     <WorkflowCheckbox
-                        label="Defect is reproducible"
+                        label={d.reproducible}
                         checked={isReproducible}
                         onChange={setIsReproducible}
                     />
-                    <WorkflowField label="Reproducibility Notes">
+                    <WorkflowField label={d.reproducibilityNotes}>
                         <textarea
                             rows={2}
                             value={reproducibilityNotes}
                             onChange={(e) => setReproducibilityNotes(e.target.value)}
-                            placeholder="Environment, data conditions, reproduction details…"
+                            placeholder={d.reproducibilityPlaceholder}
                             className={NATIVE_TEXTAREA_CLASS}
                         />
                     </WorkflowField>
                 </>
             )}
-            <WorkflowField label="Confirmed Technical Severity *">
+            <WorkflowField label={d.confirmedSeverity}>
                 <select
                     value={assessSeverity}
                     onChange={(e) => setAssessSeverity(e.target.value as TechnicalSeverity)}
@@ -89,45 +92,45 @@ export default function AssessDialog({ request, action, onClose }: AssessDialogP
                 >
                     {SEVERITY_OPTIONS.map((s) => (
                         <option key={s} value={s}>
-                            {s}
+                            {t.impactsShort[s]}
                         </option>
                     ))}
                 </select>
             </WorkflowField>
-            <WorkflowField label="Estimated Effort *">
+            <WorkflowField label={d.estimatedEffort}>
                 <TextInput
                     value={estimatedEffort}
                     onChange={(e) => setEstimatedEffort(e.target.value)}
-                    placeholder="e.g. 3 days / 5 story points"
+                    placeholder={d.estimatedEffortPlaceholder}
                     required
                 />
             </WorkflowField>
-            <WorkflowField label="Technical Impact *">
+            <WorkflowField label={d.technicalImpact}>
                 <textarea
                     rows={3}
                     value={technicalImpact}
                     onChange={(e) => setTechnicalImpact(e.target.value)}
-                    placeholder="Modules, APIs, schemas, or services affected…"
+                    placeholder={d.technicalImpactPlaceholder}
                     required
                     minLength={3}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Technical Risks">
+            <WorkflowField label={d.technicalRisks}>
                 <textarea
                     rows={2}
                     value={technicalRisks}
                     onChange={(e) => setTechnicalRisks(e.target.value)}
-                    placeholder="Regression risks, data migration concerns…"
+                    placeholder={d.technicalRisksPlaceholder}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>
-            <WorkflowField label="Technical Dependencies">
+            <WorkflowField label={d.technicalDependencies}>
                 <textarea
                     rows={2}
                     value={technicalDependencies}
                     onChange={(e) => setTechnicalDependencies(e.target.value)}
-                    placeholder="External APIs, other services, or prerequisite work…"
+                    placeholder={d.technicalDependenciesPlaceholder}
                     className={NATIVE_TEXTAREA_CLASS}
                 />
             </WorkflowField>

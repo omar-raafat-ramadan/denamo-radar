@@ -16,6 +16,7 @@ import TableHeader from '@/components/ui/Table/components/TableHeader';
 import TableRoot from '@/components/ui/Table/components/TableRoot';
 import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { useReasons, useReasonTypes, useUpdateReason } from '../hooks/useMasterData';
 import type { ReasonItem, ReasonType } from '../types/MasterData';
@@ -27,6 +28,7 @@ type ReasonsTabProps = {
 };
 
 export default function ReasonsTab({ canManage }: ReasonsTabProps): JSX.Element {
+    const { t } = useLocale();
     const [reasonTypeFilter, setReasonTypeFilter] = useState<ReasonType | null>(null);
     const { reasons, isLoading, isError, refetch } = useReasons({
         type: reasonTypeFilter ?? undefined,
@@ -49,10 +51,8 @@ export default function ReasonsTab({ canManage }: ReasonsTabProps): JSX.Element 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
                     <div className="flex flex-wrap items-center gap-3">
                         <div>
-                            <h2 className="text-sm font-bold">Decision Reasons</h2>
-                            <p className="text-xs text-muted-foreground">
-                                Standardized reasons for HOD rejections and triage declines.
-                            </p>
+                            <h2 className="text-sm font-bold">{t.pages.decisionReasons}</h2>
+                            <p className="text-xs text-muted-foreground">{t.pages.reasonsHint}</p>
                         </div>
                         <div className="w-56">
                             <FilterSelect
@@ -77,7 +77,7 @@ export default function ReasonsTab({ canManage }: ReasonsTabProps): JSX.Element 
                     <StateView
                         variant="destructive"
                         icon={<CircleAlert />}
-                        title="Couldn't load reasons"
+                        title={t.pages.couldntLoadReasons}
                         description="Please try again."
                         action={
                             <Button variant="outline" onClick={refetch}>
@@ -88,7 +88,7 @@ export default function ReasonsTab({ canManage }: ReasonsTabProps): JSX.Element 
                 ) : reasons.length === 0 ? (
                     <StateView
                         icon={<MessageSquareWarning />}
-                        title="No reasons found"
+                        title={t.pages.noReasons}
                         description="No decision reasons match your filter."
                     />
                 ) : (

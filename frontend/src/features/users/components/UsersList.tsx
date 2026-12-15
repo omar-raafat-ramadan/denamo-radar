@@ -20,6 +20,7 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import UserChip from '@/components/ui/UserChip';
 import useFetchDepartments from '@/features/departments/hooks/useFetchDepartments';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import type { UserStatusFilter } from '../constants/userOptions';
 import { userRoleOptions, userRoles, userStatusOptions } from '../constants/userOptions';
@@ -36,6 +37,7 @@ export default function UsersList(): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: States & Constants
     // ----------------------------------------------------------------------------------------------------
+    const { t } = useLocale();
     const { users, showLoader, isError, refetch } = useFetchUsers();
     const { departments } = useFetchDepartments();
     const [search, setSearch] = useState('');
@@ -75,7 +77,7 @@ export default function UsersList(): JSX.Element {
                 <StateView
                     variant="destructive"
                     icon={<TriangleAlert />}
-                    title="Couldn’t load users"
+                    title={t.pages.couldntLoadUsers}
                     description="Something went wrong. Please try again."
                     action={
                         <Button variant="outline" onClick={() => void refetch()}>
@@ -167,7 +169,7 @@ export default function UsersList(): JSX.Element {
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <PageHeader
                 icon={Users}
-                title="Users & HOD Assignment"
+                title={t.pages.usersTitle}
                 description="Manage roles and departments, and choose which users are the head of each department."
             />
 

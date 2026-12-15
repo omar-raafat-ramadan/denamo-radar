@@ -1,10 +1,14 @@
+'use client';
+
 import type { JSX } from 'react';
 
 import { Route } from 'lucide-react';
 
 import VerticalStepper from '@/components/ui/VerticalStepper';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import type { BusinessImpact, RequestType } from '../../types/Request';
+import type { AppMessages } from '@/i18n/messages/en';
 
 type RequestRoutingCardProps = {
     requestType: RequestType | undefined;
@@ -19,24 +23,25 @@ function getSteps(
     requestType: RequestType,
     businessImpact: BusinessImpact | undefined,
     requesterName: string,
-    approvingHodName: string
+    approvingHodName: string,
+    form: AppMessages['form']
 ): Step[] {
-    const submitted = { title: 'Submitted', description: `By ${requesterName}` };
+    const submitted = { title: form.stepSubmitted, description: requesterName };
 
     if (requestType === 'DEFECT' && businessImpact === 'CRITICAL') {
         return [
             submitted,
-            { title: 'Technology review', description: `Skips HOD approval · ${approvingHodName} is notified` },
-            { title: 'Assessment & fix', description: 'Technology confirms severity, fixes and verifies' },
+            { title: form.stepExpeditedTriage, description: approvingHodName },
+            { title: form.stepFixVerification, description: form.stepTechDelivery },
         ];
     }
 
     return [
         submitted,
-        { title: 'HOD approval', description: approvingHodName },
+        { title: form.stepHodApproval, description: approvingHodName },
         requestType === 'DEFECT'
-            ? { title: 'Technology triage', description: 'Severity and priority are confirmed' }
-            : { title: 'Product triage & assessment', description: 'Business value and effort are evaluated' },
+            ? { title: form.stepTechDelivery, description: form.stepFixVerification }
+            : { title: form.stepTechDelivery, description: form.whatHappensNext },
     ];
 }
 
@@ -46,17 +51,18 @@ export default function RequestRoutingCard({
     requesterName,
     approvingHodName,
 }: RequestRoutingCardProps): JSX.Element {
+    const { t } = useLocale();
     return (
         <section className="rounded-xl border bg-card p-5 shadow-xs">
             <div className="flex items-center gap-2">
                 <Route className="size-4 text-muted-foreground" />
-                <h2 className="text-sm font-bold">How this request is routed</h2>
+                <h2 className="text-sm font-bold">{t.form.routingTitle}</h2>
             </div>
 
             {requestType ? (
                 <VerticalStepper
                     className="mt-4"
-                    steps={getSteps(requestType, businessImpact, requesterName, approvingHodName).map((step, index) => ({
+                    steps={getSteps(requestType, businessImpact, requesterName, approvingHodName, t.form).map((step, index) => ({
                         id: step.title,
                         title: step.title,
                         description: step.description,
@@ -64,7 +70,7 @@ export default function RequestRoutingCard({
                     }))}
                 />
             ) : (
-                <p className="mt-3 text-sm text-muted-foreground">Choose a request type to see who reviews it next.</p>
+                <p className="mt-3 text-sm text-muted-foreground">{t.form.chooseTypeHint}</p>
             )}
         </section>
     );

@@ -43,11 +43,11 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
             <div className="w-full p-4 sm:p-6 lg:p-8">
                 <StateView
                     icon={<FileQuestion />}
-                    title="Request not found"
-                    description="It may have been removed, or you may not have permission to view it."
+                    title={t.details.notFoundTitle}
+                    description={t.details.loadErrorDesc}
                     action={
                         <Link href={requestsRoutes.pages.list()} className={buttonVariants({ variant: 'outline' })}>
-                            <ArrowLeft className="size-4" /> Back to requests
+                            <ArrowLeft className="size-4" /> {t.common.backToRequests}
                         </Link>
                     }
                     className="rounded-xl border bg-card py-20"
@@ -62,11 +62,11 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                 <StateView
                     variant="destructive"
                     icon={<CircleAlert />}
-                    title="Couldn't load request"
-                    description="Something went wrong while fetching this request."
+                    title={t.details.loadErrorTitle}
+                    description={t.details.loadErrorDesc}
                     action={
                         <Button variant="outline" onClick={refetch}>
-                            <RotateCw className="size-4" /> Try again
+                            <RotateCw className="size-4" /> {t.common.tryAgain}
                         </Button>
                     }
                     className="rounded-xl border bg-card py-20"
@@ -187,7 +187,7 @@ export default function RequestDetailsView({ id }: { id: string }): JSX.Element 
                 </div>
 
                 <aside className="flex flex-col gap-6 xl:sticky xl:top-6 xl:self-start">
-                    <RequestDetailsSection title="Workflow Progress" icon={GitBranch}>
+                    <RequestDetailsSection title={t.details.workflowProgress} icon={GitBranch}>
                         <VerticalStepper steps={steps} />
                     </RequestDetailsSection>
                 </aside>

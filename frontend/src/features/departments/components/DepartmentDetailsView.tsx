@@ -34,6 +34,7 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import TableSkeleton from '@/components/ui/TableSkeleton';
 import UserChip from '@/components/ui/UserChip';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import { Permission } from '@/modules/auth/enums/Permission';
 import usePermission from '@/modules/auth/hooks/usePermission';
 
@@ -54,6 +55,7 @@ function formatRole(role: string): string {
 }
 
 export default function DepartmentDetailsView({ id }: { id: string }): JSX.Element {
+    const { t } = useLocale();
     const { hasPermission } = usePermission();
     const canManage = hasPermission(Permission.DEPARTMENTS_MANAGE);
     const { department, showLoader, isNotFound, isError, refetch } = useFetchDepartmentDetails(id);
@@ -81,7 +83,7 @@ export default function DepartmentDetailsView({ id }: { id: string }): JSX.Eleme
             <div className="mx-auto max-w-5xl p-4 sm:p-6 lg:p-8">
                 <StateView
                     icon={<FileQuestion />}
-                    title="Department not found"
+                    title={t.pages.departmentNotFound}
                     description="It may have been removed, or you may not have permission to view it."
                     action={
                         <Link href={departmentsRoutes.pages.list()} className={buttonVariants({ variant: 'outline' })}>
@@ -100,7 +102,7 @@ export default function DepartmentDetailsView({ id }: { id: string }): JSX.Eleme
                 <StateView
                     variant="destructive"
                     icon={<CircleAlert />}
-                    title="Couldn’t load department"
+                    title={t.pages.couldntLoadDepartment}
                     description="Something went wrong while fetching this department."
                     action={
                         <Button variant="outline" onClick={() => void refetch()}>
@@ -127,7 +129,7 @@ export default function DepartmentDetailsView({ id }: { id: string }): JSX.Eleme
             return (
                 <StateView
                     icon={<Users />}
-                    title="No members yet"
+                    title={t.pages.noMembers}
                     description="Users assigned to this department will appear here."
                 />
             );
@@ -137,7 +139,7 @@ export default function DepartmentDetailsView({ id }: { id: string }): JSX.Eleme
             return (
                 <StateView
                     icon={<SearchX />}
-                    title="No matching members"
+                    title={t.pages.noMatchingMembers}
                     description="Try searching by a different name, email, or role."
                     action={
                         <Button variant="outline" onClick={() => setSearch('')}>

@@ -12,11 +12,13 @@ import TableSkeleton from '@/components/ui/TableSkeleton';
 import { Permission } from '@/modules/auth/enums/Permission';
 import { UserRole } from '@/modules/auth/enums/UserRole';
 import usePermission from '@/modules/auth/hooks/usePermission';
+import { useLocale } from '@/i18n/LocaleProvider';
 
 import { usePermissionCatalog, useRoles, useUpdateRolePermissions } from '../hooks/useAdmin';
 import type { RoleWithPermissions } from '../types/Admin';
 
 export default function RolesManagement(): JSX.Element {
+    const { t } = useLocale();
     const { hasPermission } = usePermission();
     const canManage = hasPermission(Permission.ROLES_MANAGE);
 
@@ -66,7 +68,7 @@ export default function RolesManagement(): JSX.Element {
     return (
         <div className="mx-auto flex w-full max-w-[1600px] min-w-0 flex-col gap-6 p-4 sm:p-6 lg:p-8">
             <header className="flex flex-col gap-1">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Roles &amp; Permissions</h1>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t.pages.rolesTitle}</h1>
                 <p className="text-sm text-pretty text-muted-foreground">
                     View role responsibilities and manage runtime permission grants. Admin permissions are locked to prevent lockout.
                 </p>
@@ -78,7 +80,7 @@ export default function RolesManagement(): JSX.Element {
                 <StateView
                     variant="destructive"
                     icon={<CircleAlert />}
-                    title="Couldn't load roles"
+                    title={t.pages.couldntLoadRoles}
                     description="Please try again."
                     action={
                         <Button variant="outline" onClick={refetchRoles}>

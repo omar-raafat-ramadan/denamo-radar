@@ -15,6 +15,7 @@ import TableRow from '@/components/ui/Table/components/TableRow';
 import UserChip from '@/components/ui/UserChip';
 import { cn } from '@/components/utils';
 import { appConfig } from '@/config/appConfig';
+import { useLocale } from '@/i18n/LocaleProvider';
 import useAuth from '@/modules/auth/hooks/useAuth';
 
 import { requestsRoutes } from '../routes/requestsRoutes';
@@ -25,25 +26,25 @@ import { BusinessImpactBadge, RequestStatusBadge, RequestTypeLabel } from './Req
 
 dayjs.extend(relativeTime);
 
-const columns = [
-    'Tracking ID',
-    'Request Title',
-    'Type',
-    'Gear Module',
-    'Business Impact',
-    'Department',
-    'Status',
-    'Current Owner',
-    'Created At',
-    'Updated At',
-] as const;
-
 const stickyActionClasses =
     'sticky end-0 bg-card shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.25)] group-hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]';
 
 export default function RequestsTable({ requests }: { requests: Request[] }): JSX.Element {
     const router = useRouter();
+    const { t, locale } = useLocale();
     const { user } = useAuth();
+    const columns = [
+        t.common.trackingId,
+        t.common.requestTitle,
+        t.requests.type,
+        t.details.gearModule,
+        t.common.businessImpact,
+        t.form.departmentLabel,
+        t.requests.status,
+        t.actions.currentOwner,
+        t.actions.createdAt,
+        t.actions.updatedAt,
+    ];
 
     return (
         <TableRoot className="min-w-[1280px]">
@@ -61,7 +62,7 @@ export default function RequestsTable({ requests }: { requests: Request[] }): JS
                             'bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]'
                         )}
                     >
-                        Actions
+                        {t.common.actions}
                     </TableHead>
                 </TableRow>
             </TableHeader>
@@ -115,7 +116,7 @@ export default function RequestsTable({ requests }: { requests: Request[] }): JS
                                 {dayjs(request.createdAt).format(appConfig.formatter.date)}
                             </TableCell>
                             <TableCell className="py-3 tabular-nums" title={dayjs(request.updatedAt).format(appConfig.formatter.dateTime)}>
-                                {dayjs(request.updatedAt).fromNow()}
+                                {dayjs(request.updatedAt).locale(locale).fromNow()}
                             </TableCell>
                             <TableCell className={cn('py-3', stickyActionClasses)}>
                                 <RequestActions request={request} />
