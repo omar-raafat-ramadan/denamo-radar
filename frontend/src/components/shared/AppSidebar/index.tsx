@@ -143,7 +143,7 @@ export default function AppSidebar(): JSX.Element {
     const { user } = useAuth();
     const { hasAnyPermission } = usePermission();
     const { logout, isLoggingOut, t: authT } = useLogout();
-    const { t, isRtl } = useLocale();
+    const { t } = useLocale();
 
     const canSee = (item: NavItem): boolean => {
         if (!item.requiredPermissions || item.requiredPermissions.length === 0) return true;
@@ -155,7 +155,7 @@ export default function AppSidebar(): JSX.Element {
     const visibleMasterData = masterDataNav.filter(canSee);
 
     return (
-        <Sidebar collapsible="icon" side={isRtl ? 'right' : 'left'}>
+        <Sidebar collapsible="icon">
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>

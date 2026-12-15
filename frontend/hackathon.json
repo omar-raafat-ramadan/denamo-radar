@@ -1,7 +1,8 @@
 {
   "install": "bun install",
   "build": "bun run build",
-  "start": "bun run start -- -H 0.0.0.0",
+  "start": "bun run start",
+  "dev": "bun run dev",
   "env": {
     "port": "PORT",
     "backendUrl": "NEXT_PUBLIC_API_BASE_URL"
