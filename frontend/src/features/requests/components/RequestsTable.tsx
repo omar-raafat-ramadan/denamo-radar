@@ -1,0 +1,112 @@
+'use client';
+
+import type { JSX } from 'react';
+
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import { useRouter } from 'next/navigation';
+
+import TableBody from '@/components/ui/Table/components/TableBody';
+import TableCell from '@/components/ui/Table/components/TableCell';
+import TableHead from '@/components/ui/Table/components/TableHead';
+import TableHeader from '@/components/ui/Table/components/TableHeader';
+import TableRoot from '@/components/ui/Table/components/TableRoot';
+import TableRow from '@/components/ui/Table/components/TableRow';
+import UserChip from '@/components/ui/UserChip';
+import { cn } from '@/components/utils';
+import { appConfig } from '@/config/appConfig';
+
+import { currentUser } from '../constants/mockRequests';
+import { gearModuleOptions } from '../constants/requestOptions';
+import { requestsRoutes } from '../routes/requestsRoutes';
+import type { Request } from '../types/Request';
+
+import RequestActions from './RequestActions';
+import { BusinessImpactBadge, RequestStatusBadge, RequestTypeLabel } from './RequestBadges';
+
+dayjs.extend(relativeTime);
+
+const columns = [
+    'Tracking ID',
+    'Request Title',
+    'Type',
+    'Gear Module',
+    'Business Impact',
+    'Department',
+    'Status',
+    'Current Owner',
+    'Created At',
+    'Updated At',
+] as const;
+
+const stickyActionClasses =
+    'sticky end-0 bg-card shadow-[-8px_0_12px_-10px_rgb(0_0_0/0.25)] group-hover:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]';
+
+export default function RequestsTable({ requests }: { requests: Request[] }): JSX.Element {
+    const router = useRouter();
+
+    return (
+        <TableRoot className="min-w-[1280px]">
+            <TableHeader className="bg-muted/40">
+                <TableRow className="hover:bg-transparent">
+                    {columns.map((column) => (
+                        <TableHead key={column} className="h-11 py-0 text-xs font-medium tracking-wide uppercase">
+                            {column}
+                        </TableHead>
+                    ))}
+                    <TableHead
+                        className={cn(
+                            'h-11 py-0 text-end text-xs font-medium tracking-wide uppercase',
+                            stickyActionClasses,
+                            'bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))]'
+                        )}
+                    >
+                        Actions
+                    </TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {requests.map((request) => (
+                    <TableRow
+                        key={request.id}
+                        className="cursor-pointer"
+                        onClick={(event) => {
+                            if ((event.target as HTMLElement).closest('a, button')) return;
+                            router.push(requestsRoutes.pages.details(request.id));
+                        }}
+                    >
+                        <TableCell className="py-3 font-mono text-xs text-muted-foreground">{request.trackingId}</TableCell>
+                        <TableCell className="max-w-72 py-3">
+                            <span className="block truncate font-medium" title={request.title}>
+                                {request.title}
+                            </span>
+                        </TableCell>
+                        <TableCell className="py-3">
+                            <RequestTypeLabel type={request.type} />
+                        </TableCell>
+                        <TableCell className="py-3">{gearModuleOptions[request.gearModule].label}</TableCell>
+                        <TableCell className="py-3">
+                            <BusinessImpactBadge impact={request.businessImpact} />
+                        </TableCell>
+                        <TableCell className="py-3 text-muted-foreground">{request.department}</TableCell>
+                        <TableCell className="py-3">
+                            <RequestStatusBadge status={request.status} />
+                        </TableCell>
+                        <TableCell className="py-3">
+                            <UserChip name={request.currentOwner.name} suffix={request.currentOwner.id === currentUser.id ? '(you)' : undefined} />
+                        </TableCell>
+                        <TableCell className="py-3 text-muted-foreground tabular-nums">
+                            {dayjs(request.createdAt).format(appConfig.formatter.date)}
+                        </TableCell>
+                        <TableCell className="py-3 tabular-nums" title={dayjs(request.updatedAt).format(appConfig.formatter.dateTime)}>
+                            {dayjs(request.updatedAt).fromNow()}
+                        </TableCell>
+                        <TableCell className={cn('py-3', stickyActionClasses)}>
+                            <RequestActions request={request} />
+                        </TableCell>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </TableRoot>
+    );
+}

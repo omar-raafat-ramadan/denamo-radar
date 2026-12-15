@@ -4,69 +4,71 @@ import {
   ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from './auth.service.js';
-import { hashPassword } from './utils/password.util.js';
+import { PasswordService } from './services/password.service.js';
 
 describe('AuthService (Epic 01 — Authentication)', () => {
   let service: AuthService;
-  let prisma: {
-    user: {
-      findUnique: ReturnType<typeof vi.fn>;
-      create: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    department: {
-      findUnique: ReturnType<typeof vi.fn>;
-      findMany: ReturnType<typeof vi.fn>;
-    };
-    verificationToken: {
-      findUnique: ReturnType<typeof vi.fn>;
-      update: ReturnType<typeof vi.fn>;
-    };
-    session: {
-      create: ReturnType<typeof vi.fn>;
-      updateMany: ReturnType<typeof vi.fn>;
-    };
-    $transaction: ReturnType<typeof vi.fn>;
+  let authRepository: {
+    findDepartments: ReturnType<typeof vi.fn>;
+    findDepartmentByIdWithHod: ReturnType<typeof vi.fn>;
+    findUserByEmail: ReturnType<typeof vi.fn>;
+    findUserByEmailWithDepartment: ReturnType<typeof vi.fn>;
+    findUserProfileById: ReturnType<typeof vi.fn>;
+    createUserWithVerificationToken: ReturnType<typeof vi.fn>;
+    markUserVerified: ReturnType<typeof vi.fn>;
+    findVerificationTokenWithUser: ReturnType<typeof vi.fn>;
+    setPasswordAndMarkTokenUsed: ReturnType<typeof vi.fn>;
+    createSession: ReturnType<typeof vi.fn>;
+    revokeSession: ReturnType<typeof vi.fn>;
   };
-  let jwtService: { signAsync: ReturnType<typeof vi.fn> };
+  let tokenService: {
+    generateVerificationToken: ReturnType<typeof vi.fn>;
+    getSessionExpiresAt: ReturnType<typeof vi.fn>;
+    signAccessToken: ReturnType<typeof vi.fn>;
+    verifyAccessToken: ReturnType<typeof vi.fn>;
+  };
+  let passwordService: PasswordService;
   let mailService: { sendVerificationEmail: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
-    prisma = {
-      user: {
-        findUnique: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-      },
-      department: {
-        findUnique: vi.fn(),
-        findMany: vi.fn(),
-      },
-      verificationToken: {
-        findUnique: vi.fn(),
-        update: vi.fn(),
-      },
-      session: {
-        create: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      $transaction: vi.fn(async (ops: Promise<unknown>[]) => Promise.all(ops)),
+    authRepository = {
+      findDepartments: vi.fn(),
+      findDepartmentByIdWithHod: vi.fn(),
+      findUserByEmail: vi.fn(),
+      findUserByEmailWithDepartment: vi.fn(),
+      findUserProfileById: vi.fn(),
+      createUserWithVerificationToken: vi.fn(),
+      markUserVerified: vi.fn(),
+      findVerificationTokenWithUser: vi.fn(),
+      setPasswordAndMarkTokenUsed: vi.fn(),
+      createSession: vi.fn(),
+      revokeSession: vi.fn(),
     };
-    jwtService = {
-      signAsync: vi.fn().mockResolvedValue('signed-jwt-token'),
+    tokenService = {
+      generateVerificationToken: vi.fn().mockReturnValue({
+        token: 'generated-verification-token',
+        expiresAt: new Date(Date.now() + 60_000),
+      }),
+      getSessionExpiresAt: vi
+        .fn()
+        .mockReturnValue(new Date(Date.now() + 60_000)),
+      signAccessToken: vi.fn().mockResolvedValue('signed-jwt-token'),
+      verifyAccessToken: vi.fn(),
     };
+    passwordService = new PasswordService();
     mailService = {
       sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new AuthService(
-      prisma as never,
-      jwtService as unknown as JwtService,
+      authRepository as never,
+      tokenService as never,
+      passwordService,
       mailService as never,
       { t: vi.fn((key: string) => key) } as never,
+      { getPermissionsForRole: vi.fn().mockResolvedValue([]) } as never,
     );
   });
 
@@ -74,6 +76,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
     it('rejects non-@yourparts.com email addresses', async () => {
       await expect(
         service.register({
+          name: 'Test User',
           email: 'user@gmail.com',
           departmentId: '123e4567-e89b-12d3-a456-426614174000',
         }),
@@ -81,49 +84,48 @@ describe('AuthService (Epic 01 — Authentication)', () => {
     });
 
     it('prevents duplicate email registration', async () => {
-      prisma.user.findUnique.mockResolvedValue({ id: 'u1' });
+      authRepository.findUserByEmail.mockResolvedValue({ id: 'u1' });
 
       await expect(
         service.register({
+          name: 'Test User',
           email: 'employee@yourparts.com',
           departmentId: '123e4567-e89b-12d3-a456-426614174000',
         }),
       ).rejects.toThrow(ConflictException);
     });
 
-    it('registers user, sends verification email, and returns approving HOD', async () => {
-      prisma.user.findUnique.mockResolvedValue(null);
-      prisma.department.findUnique.mockResolvedValue({
+    it('registers user and sends verification email', async () => {
+      authRepository.findUserByEmail.mockResolvedValue(null);
+      authRepository.findDepartmentByIdWithHod.mockResolvedValue({
         id: 'dept-1',
         name: 'Engineering',
         hod: { id: 'hod-1', email: 'hod@yourparts.com' },
       });
-      prisma.user.create.mockResolvedValue({
+      authRepository.createUserWithVerificationToken.mockResolvedValue({
         id: 'user-1',
         email: 'employee@yourparts.com',
-        role: 'EMPLOYEE',
+        role: 'REQUESTER',
         isVerified: false,
         departmentId: 'dept-1',
         createdAt: new Date(),
       });
 
       const result = await service.register({
+        name: 'Employee',
         email: 'Employee@YourParts.com',
         departmentId: 'dept-1',
       });
 
       expect(result.user.email).toBe('employee@yourparts.com');
-      expect(result.approvingHod).toEqual({
-        id: 'hod-1',
-        email: 'hod@yourparts.com',
-      });
+      expect(tokenService.generateVerificationToken).toHaveBeenCalledOnce();
       expect(mailService.sendVerificationEmail).toHaveBeenCalledOnce();
     });
   });
 
   describe('US-002: verifyEmail', () => {
     it('rejects expired verification tokens', async () => {
-      prisma.verificationToken.findUnique.mockResolvedValue({
+      authRepository.findVerificationTokenWithUser.mockResolvedValue({
         id: 'vt-1',
         token: 'expired-token',
         userId: 'user-1',
@@ -138,7 +140,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
     });
 
     it('marks user verified and returns create-password redirectUrl', async () => {
-      prisma.verificationToken.findUnique.mockResolvedValue({
+      authRepository.findVerificationTokenWithUser.mockResolvedValue({
         id: 'vt-1',
         token: 'valid-token',
         userId: 'user-1',
@@ -146,13 +148,12 @@ describe('AuthService (Epic 01 — Authentication)', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', isVerified: false },
       });
-      prisma.user.update.mockResolvedValue({});
+      authRepository.markUserVerified.mockResolvedValue({});
 
       const result = await service.verifyEmail('valid-token');
 
-      expect(prisma.user.update).toHaveBeenCalledOnce();
+      expect(authRepository.markUserVerified).toHaveBeenCalledWith('user-1');
       expect(result.verified).toBe(true);
-      expect(result.redirectUrl).toContain('/create-password?token=valid-token');
     });
   });
 
@@ -168,7 +169,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
     });
 
     it('stores hashed password and marks token used', async () => {
-      prisma.verificationToken.findUnique.mockResolvedValue({
+      authRepository.findVerificationTokenWithUser.mockResolvedValue({
         id: 'vt-1',
         token: 'valid-token',
         userId: 'user-1',
@@ -176,28 +177,27 @@ describe('AuthService (Epic 01 — Authentication)', () => {
         expiresAt: new Date(Date.now() + 60_000),
         user: { id: 'user-1', emailVerifiedAt: new Date() },
       });
-      prisma.user.update.mockResolvedValue({});
-      prisma.verificationToken.update.mockResolvedValue({});
+      authRepository.setPasswordAndMarkTokenUsed.mockResolvedValue([]);
 
-      const result = await service.createPassword({
+      await service.createPassword({
         token: 'valid-token',
         password: 'StrongP@ss1',
         confirmPassword: 'StrongP@ss1',
       });
 
-      expect(prisma.$transaction).toHaveBeenCalledOnce();
-      expect(result.redirectUrl).toContain('/login');
+      expect(authRepository.setPasswordAndMarkTokenUsed).toHaveBeenCalledOnce();
     });
   });
 
   describe('US-004: login', () => {
     it('blocks unverified users from logging in', async () => {
-      prisma.user.findUnique.mockResolvedValue({
+      authRepository.findUserByEmailWithDepartment.mockResolvedValue({
         id: 'user-1',
         email: 'employee@yourparts.com',
-        password: await hashPassword('StrongP@ss1'),
-        role: 'EMPLOYEE',
+        password: await passwordService.hash('StrongP@ss1'),
+        role: 'REQUESTER',
         isVerified: false,
+        isActive: true,
         department: { id: 'dept-1', name: 'Engineering', hod: null },
       });
 
@@ -210,10 +210,10 @@ describe('AuthService (Epic 01 — Authentication)', () => {
     });
 
     it('rejects invalid password', async () => {
-      prisma.user.findUnique.mockResolvedValue({
+      authRepository.findUserByEmailWithDepartment.mockResolvedValue({
         id: 'user-1',
         email: 'employee@yourparts.com',
-        password: await hashPassword('StrongP@ss1'),
+        password: await passwordService.hash('StrongP@ss1'),
         role: 'REQUESTER',
         isVerified: true,
         isActive: true,
@@ -229,10 +229,10 @@ describe('AuthService (Epic 01 — Authentication)', () => {
     });
 
     it('creates session and returns accessToken for valid credentials', async () => {
-      prisma.user.findUnique.mockResolvedValue({
+      authRepository.findUserByEmailWithDepartment.mockResolvedValue({
         id: 'user-1',
         email: 'employee@yourparts.com',
-        password: await hashPassword('StrongP@ss1'),
+        password: await passwordService.hash('StrongP@ss1'),
         role: 'REQUESTER',
         isVerified: true,
         isActive: true,
@@ -242,7 +242,7 @@ describe('AuthService (Epic 01 — Authentication)', () => {
           hod: { id: 'hod-1', email: 'hod@yourparts.com' },
         },
       });
-      prisma.session.create.mockResolvedValue({ id: 'session-1' });
+      authRepository.createSession.mockResolvedValue({ id: 'session-1' });
 
       const result = await service.login({
         email: 'employee@yourparts.com',
@@ -250,22 +250,19 @@ describe('AuthService (Epic 01 — Authentication)', () => {
       });
 
       expect(result.accessToken).toBe('signed-jwt-token');
-      expect(result.user.email).toBe('employee@yourparts.com');
-      expect(prisma.session.create).toHaveBeenCalledOnce();
+      expect(result.email).toBe('employee@yourparts.com');
+      expect(authRepository.createSession).toHaveBeenCalledOnce();
     });
   });
 
   describe('US-005: logout', () => {
     it('revokes the active session', async () => {
-      prisma.session.updateMany.mockResolvedValue({ count: 1 });
+      authRepository.revokeSession.mockResolvedValue({ count: 1 });
 
       const result = await service.logout('session-1');
 
-      expect(prisma.session.updateMany).toHaveBeenCalledWith({
-        where: { id: 'session-1', revokedAt: null },
-        data: { revokedAt: expect.any(Date) },
-      });
-      expect(result.redirectUrl).toContain('/login');
+      expect(authRepository.revokeSession).toHaveBeenCalledWith('session-1');
+      expect(result.message).toBe('messages.logoutSuccess');
     });
   });
 });

@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
@@ -9,29 +9,31 @@ import SelectRoot from '@/components/ui/Select/components/SelectRoot';
 import SelectTrigger from '@/components/ui/Select/components/SelectTrigger';
 import SelectValue from '@/components/ui/Select/components/SelectValue';
 
-import { Field, FieldError, FieldLabel } from '../../ui/Field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../ui/Field';
 
-type SelectProps<T extends FieldValues> = {
+type SelectProps<T extends FieldValues, O extends object> = {
     form: UseFormReturn<T>;
-    options: T[];
+    options: readonly O[];
     name: Path<T>;
-    idKey: keyof T;
-    labelKey: keyof T;
+    idKey: keyof O;
+    labelKey: keyof O;
     placeholder: string;
     emptyMessage: string;
     label?: string;
+    description?: ReactNode;
     className?: string;
     loading?: boolean;
     disabled?: boolean;
     isRequired?: boolean;
-    afterSelect?: (value: T[keyof T] | null) => void;
+    afterSelect?: (value: O[keyof O] | null) => void;
 };
 
-export default function Select<T extends FieldValues>({
+export default function Select<T extends FieldValues, O extends object>({
     form,
     options,
     name,
     label,
+    description,
     idKey,
     labelKey,
     placeholder,
@@ -41,7 +43,7 @@ export default function Select<T extends FieldValues>({
     disabled,
     isRequired,
     afterSelect,
-}: SelectProps<T>): JSX.Element {
+}: SelectProps<T, O>): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: Main Component UI
     // ----------------------------------------------------------------------------------------------------
@@ -62,7 +64,7 @@ export default function Select<T extends FieldValues>({
                     )}
                     <SelectRoot
                         name={field.name}
-                        value={field.value != null && field.value !== 0 ? String(field.value) : undefined}
+                        value={field.value != null && field.value !== 0 ? String(field.value) : ''}
                         disabled={disabled ?? loading}
                         onValueChange={(value) => {
                             // Convert string back to number if the idKey value is a number
@@ -76,7 +78,7 @@ export default function Select<T extends FieldValues>({
                             }
                         }}
                     >
-                        <SelectTrigger id={name} aria-invalid={fieldState.invalid} className="min-w-[120px]">
+                        <SelectTrigger id={name} aria-invalid={fieldState.invalid} className="w-full min-w-[120px]" onBlur={field.onBlur}>
                             <SelectValue placeholder={placeholder} />
                         </SelectTrigger>
                         <SelectContent>
@@ -93,6 +95,7 @@ export default function Select<T extends FieldValues>({
                             )}
                         </SelectContent>
                     </SelectRoot>
+                    {description && !fieldState.invalid && <FieldDescription>{description}</FieldDescription>}
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
             )}

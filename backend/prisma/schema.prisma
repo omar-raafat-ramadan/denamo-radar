@@ -19,13 +19,14 @@ enum Role {
 }
 
 model Department {
-  id        String   @id @default(uuid())
-  name      String   @unique
+  id        String    @id @default(uuid())
+  name      String    @unique
   hodId     String?
-  hod       User?    @relation("DepartmentHod", fields: [hodId], references: [id], onDelete: SetNull)
-  users     User[]   @relation("DepartmentUsers")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  hod       User?     @relation("DepartmentHod", fields: [hodId], references: [id], onDelete: SetNull)
+  users     User[]    @relation("DepartmentUsers")
+  requests  Request[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
 
   @@map("departments")
 }
@@ -44,6 +45,11 @@ model User {
   headedDepartments  Department[]        @relation("DepartmentHod")
   verificationTokens VerificationToken[]
   sessions           Session[]
+  submittedRequests  Request[]           @relation("RequestedBy")
+  approvingRequests  Request[]           @relation("ApprovingHod")
+  ownedRequests      Request[]           @relation("CurrentOwner")
+  hodDecisions       Request[]           @relation("HodDecisionBy")
+  uploadedAttachments RequestAttachment[]
   createdAt          DateTime            @default(now())
   updatedAt          DateTime            @updatedAt
 
@@ -71,4 +77,201 @@ model Session {
   createdAt DateTime  @default(now())
 
   @@map("sessions")
+}
+
+// Permission catalog: one row per permission key defined in code.
+model Permission {
+  id              String           @id @default(uuid())
+  key             String           @unique
+  description     String?
+  createdAt       DateTime         @default(now())
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+// Which permissions each role holds. Managed by admins at runtime.
+model RolePermission {
+  id           String     @id @default(uuid())
+  role         Role
+  permissionId String
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt    DateTime   @default(now())
+
+  @@unique([role, permissionId])
+  @@index([role])
+  @@map("role_permissions")
+}
+
+enum ReasonType {
+  HOD_REJECTION
+  FEATURE_DECLINE
+  DEFECT_DECLINE
+}
+
+enum BusinessImpact {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TechnicalSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum AffectedDepartmentOption {
+  OPERATIONS
+  COMMERCIAL
+  LOGISTICS
+  FINANCE
+  OTHER
+}
+
+model GearModule {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  isOther   Boolean   @default(false)
+  isActive  Boolean   @default(true)
+  sortOrder Int       @default(0)
+  requests  Request[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@map("gear_modules")
+}
+
+model Reason {
+  id        String     @id @default(uuid())
+  label     String
+  type      ReasonType
+  isActive  Boolean    @default(true)
+  requests  Request[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([type, label])
+  @@map("reasons")
+}
+
+enum RequestType {
+  DEFECT
+  FEATURE
+}
+
+enum RequestStatus {
+  DRAFT
+  PENDING_HOD_APPROVAL
+  PENDING_TECH_REVIEW
+  HOD_REJECTED
+  PENDING_PRODUCT_TRIAGE
+  FEATURE_DECLINED
+  DEFECT_DECLINED
+  DEFERRED
+  IN_PROGRESS
+  IN_QA
+  PENDING_UAT
+  PENDING_RELEASE_APPROVAL
+  RELEASED
+  CLOSED
+}
+
+model RequestCounter {
+  type       RequestType @id
+  lastNumber Int         @default(0)
+
+  @@map("request_counters")
+}
+
+model Request {
+  id                       String                     @id @default(uuid())
+  trackingId               String?                    @unique
+  type                     RequestType
+  status                   RequestStatus              @default(DRAFT)
+
+  // Ownership & routing (auto-populated from requester on creation)
+  requesterId              String
+  requester                User                       @relation("RequestedBy", fields: [requesterId], references: [id])
+  departmentId             String
+  department               Department                 @relation(fields: [departmentId], references: [id])
+  approvingHodId           String?
+  approvingHod             User?                      @relation("ApprovingHod", fields: [approvingHodId], references: [id], onDelete: SetNull)
+  currentOwnerId           String?
+  currentOwner             User?                      @relation("CurrentOwner", fields: [currentOwnerId], references: [id], onDelete: SetNull)
+
+  // Common fields
+  gearModuleId             String?
+  gearModule               GearModule?                @relation(fields: [gearModuleId], references: [id], onDelete: SetNull)
+  gearModuleOther          String?
+  title                    String?
+  businessImpact           BusinessImpact?
+  technicalSeverity        TechnicalSeverity?
+  relatedRecordId          String?
+  additionalNotes          String?
+
+  // Defect-specific fields (US-016)
+  affectedScreen           String?
+  stepsToReproduce         String?
+  actualResult             String?
+  expectedResult           String?
+  issueFrequency           String?
+  whoIsAffected            String?
+  deviceBrowser            String?
+  workaroundAvailable      Boolean?
+  workaroundDescription    String?
+
+  // Feature-specific fields (US-017)
+  currentProcessPainPoint  String?
+  requestedFunctionality   String?
+  expectedBusinessOutcome  String?
+  affectedDepartments      AffectedDepartmentOption[]
+  affectedDepartmentsOther String?
+  preferredDeliveryDate    DateTime?
+  businessDeadlineReason   String?
+
+  // Decision / Release metadata (US-022, US-024, US-025)
+  hodDecisionById          String?
+  hodDecisionBy            User?                      @relation("HodDecisionBy", fields: [hodDecisionById], references: [id], onDelete: SetNull)
+  hodDecisionAt            DateTime?
+  decisionReasonId         String?
+  decisionReason           Reason?                    @relation(fields: [decisionReasonId], references: [id], onDelete: SetNull)
+  decisionComment          String?
+  releaseVersion           String?
+  releaseNotes             String?
+  releasedAt               DateTime?
+
+  // Timestamps
+  submittedAt              DateTime?
+  hodApprovedAt            DateTime?
+  createdAt                DateTime                   @default(now())
+  updatedAt                DateTime                   @updatedAt
+
+  attachments              RequestAttachment[]
+
+  @@index([requesterId, status])
+  @@index([departmentId, status])
+  @@index([type, status])
+  @@index([gearModuleId])
+  @@index([submittedAt])
+  @@map("requests")
+}
+
+model RequestAttachment {
+  id           String   @id @default(uuid())
+  requestId    String
+  request      Request  @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  uploadedById String
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  originalName String
+  storedName   String
+  mimeType     String
+  size         Int
+  storagePath  String
+  createdAt    DateTime @default(now())
+
+  @@index([requestId])
+  @@map("request_attachments")
 }

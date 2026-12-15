@@ -40,7 +40,7 @@ import { appConfig } from '@/config/appConfig';
 function Section({ title, children }: { title: string; children: React.ReactNode }): JSX.Element {
     return (
         <section className="flex min-w-0 flex-col gap-4 border-b border-border py-8 last:border-b-0">
-            <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+            <h2 className="text-lg font-bold tracking-tight">{title}</h2>
             <div className="min-w-0">{children}</div>
         </section>
     );
@@ -53,7 +53,7 @@ export default function UiShowcaseClient(): JSX.Element {
         <main className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 lg:px-8">
             <div className="mb-8 flex flex-col gap-2">
                 <p className="text-sm font-medium text-primary">Development only</p>
-                <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{appConfig.appInfo.name} UI Showcase</h1>
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{appConfig.appInfo.name} UI Showcase</h1>
                 <Text color="muted-foreground" className="max-w-2xl text-pretty">
                     Preview shared components and states without backend APIs. Resize the viewport to validate responsive
                     behavior (320 / 375 / 768 / 1024 / 1440 / 1920).

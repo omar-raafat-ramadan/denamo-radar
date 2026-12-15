@@ -1,9 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsNotEmpty, IsString, Matches } from 'class-validator';
-import {
-  PASSWORD_POLICY_MESSAGE,
-  PASSWORD_POLICY_REGEX,
-} from '../utils/password.util.js';
 
 export class CreatePasswordDto {
   @ApiProperty({
@@ -16,10 +12,10 @@ export class CreatePasswordDto {
 
   @ApiProperty({
     example: 'StrongP@ss1',
-    description: PASSWORD_POLICY_MESSAGE,
+    description: 'Password must be at least 8 characters long and include uppercase, lowercase, a number, and a special character',
   })
   @IsString()
-  @Matches(PASSWORD_POLICY_REGEX, { message: PASSWORD_POLICY_MESSAGE })
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/, { message: 'Password must be at least 8 characters long and include uppercase, lowercase, a number, and a special character' })
   password: string;
 
   @ApiProperty({

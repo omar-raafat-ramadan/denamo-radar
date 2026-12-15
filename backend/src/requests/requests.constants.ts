@@ -1,0 +1,86 @@
+import { RequestStatus } from '@prisma/client';
+
+// ------------------------------------------------------------
+// MARK: Attachment Limits & Allowed Formats (US-020)
+// ------------------------------------------------------------
+export const MAX_ATTACHMENT_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+export const MAX_DEFECT_ATTACHMENTS = 5;
+
+export const DEFECT_ALLOWED_EXTENSIONS = new Set([
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.webp',
+  '.mp4',
+  '.mov',
+]);
+
+export const DEFECT_ALLOWED_MIME_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'video/mp4',
+  'video/quicktime',
+]);
+
+export const FEATURE_ALLOWED_EXTENSIONS = new Set([
+  ...DEFECT_ALLOWED_EXTENSIONS,
+  '.pdf',
+  '.doc',
+  '.docx',
+  '.xls',
+  '.xlsx',
+  '.ppt',
+  '.pptx',
+  '.csv',
+  '.txt',
+]);
+
+export const FEATURE_ALLOWED_MIME_TYPES = new Set([
+  ...DEFECT_ALLOWED_MIME_TYPES,
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/csv',
+  'text/plain',
+]);
+
+// ------------------------------------------------------------
+// MARK: Editable Request Statuses (US-019)
+// ------------------------------------------------------------
+export const EDITABLE_STATUSES = new Set<RequestStatus>([
+  RequestStatus.DRAFT,
+  RequestStatus.PENDING_HOD_APPROVAL,
+]);
+
+// ------------------------------------------------------------
+// MARK: Available Request Actions (US-022)
+// ------------------------------------------------------------
+export enum RequestAction {
+  EDIT = 'EDIT',
+  SUBMIT = 'SUBMIT',
+  DELETE_DRAFT = 'DELETE_DRAFT',
+  UPLOAD_ATTACHMENT = 'UPLOAD_ATTACHMENT',
+  HOD_APPROVE = 'HOD_APPROVE',
+  HOD_REJECT = 'HOD_REJECT',
+  PRODUCT_TRIAGE = 'PRODUCT_TRIAGE',
+  TECH_ASSESS = 'TECH_ASSESS',
+  START_IMPLEMENTATION = 'START_IMPLEMENTATION',
+  QA_TEST = 'QA_TEST',
+  UAT_VERIFY = 'UAT_VERIFY',
+  APPROVE_RELEASE = 'APPROVE_RELEASE',
+}
+
+// ------------------------------------------------------------
+// MARK: Uploaded File Interface
+// ------------------------------------------------------------
+export interface UploadedRequestFile {
+  originalname: string;
+  mimetype: string;
+  size: number;
+  buffer: Buffer;
+}

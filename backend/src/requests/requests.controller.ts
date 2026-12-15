@@ -1,0 +1,343 @@
+import { createReadStream } from 'node:fs';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { AuthorizationGuard, Can } from '@nestjs/authorization';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Response } from 'express';
+import {
+  type AuthenticatedUser,
+  CurrentUser,
+} from '../auth/decorators/current-user.decorator.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { RequirePermission } from '../auth/permissions/permission.policy.js';
+import { Permission } from '../auth/permissions/permissions.constants.js';
+import { CreateRequestDto } from './dto/create-request.dto.js';
+import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
+import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { UpdateRequestDto } from './dto/update-request.dto.js';
+import {
+  MAX_ATTACHMENT_SIZE_BYTES,
+  type UploadedRequestFile,
+} from './requests.constants.js';
+import { RequestsService } from './requests.service.js';
+
+@ApiTags('Requests')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, AuthorizationGuard)
+@Controller('requests')
+export class RequestsController {
+  constructor(private readonly requestsService: RequestsService) {}
+
+  // ------------------------------------------------------------
+  // MARK: New Request Form Context (US-015)
+  // ------------------------------------------------------------
+  @Get('form-context')
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @ApiOperation({
+    summary:
+      'Get auto-populated requester, department, and approving HOD for the New Request form',
+  })
+  @ApiResponse({ status: 200, description: 'Auto-populated form context' })
+  getFormContext(@CurrentUser() user: AuthenticatedUser) {
+    return this.requestsService.getFormContext(user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Create Request / Save Draft (US-015, US-016, US-017, US-018)
+  // ------------------------------------------------------------
+  @Post()
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @ApiOperation({
+    summary:
+      'Create a new request draft (default) or submit directly when submit=true',
+  })
+  @ApiResponse({ status: 201, description: 'Draft saved or request submitted' })
+  @ApiResponse({ status: 400, description: 'Validation error' })
+  create(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: CreateRequestDto,
+  ) {
+    return this.requestsService.create(user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View My Requests (US-021)
+  // ------------------------------------------------------------
+  @Get('mine')
+  @RequirePermission(Permission.REQUESTS_READ_OWN)
+  @ApiOperation({
+    summary:
+      'List only the current user’s requests with optional status, type, and module filters',
+  })
+  @ApiResponse({ status: 200, description: 'Paginated list of own requests' })
+  findMine(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryRequestsDto,
+  ) {
+    return this.requestsService.findMine(user, query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Department Requests (US-023)
+  // ------------------------------------------------------------
+  @Get('department')
+  @RequirePermission(Permission.REQUESTS_READ_DEPARTMENT)
+  @ApiOperation({
+    summary:
+      'List requests submitted in all departments assigned to the current HOD',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Paginated list of department requests',
+  })
+  findDepartmentRequests(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryRequestsDto,
+  ) {
+    return this.requestsService.findDepartmentRequests(user, query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: List Requests (RBAC Scoped)
+  // ------------------------------------------------------------
+  @Get()
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'List requests visible to the current user according to role permissions',
+  })
+  @ApiResponse({ status: 200, description: 'Paginated list of requests' })
+  findAll(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query() query: QueryRequestsDto,
+  ) {
+    return this.requestsService.findAll(user, query);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Request Details (US-022)
+  // ------------------------------------------------------------
+  @Get(':id')
+  @Can.Anyone()
+  @ApiOperation({
+    summary:
+      'View full request details, attachments, status, owner, reasons, release info, and available actions',
+  })
+  @ApiResponse({ status: 200, description: 'Request details' })
+  @ApiResponse({ status: 403, description: 'Access denied' })
+  @ApiResponse({ status: 404, description: 'Request not found' })
+  findOne(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.findOne(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Edit Request (US-019)
+  // ------------------------------------------------------------
+  @Patch(':id')
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @ApiOperation({
+    summary:
+      'Edit a draft or submitted request before HOD approval (owner only)',
+  })
+  @ApiResponse({ status: 200, description: 'Request updated' })
+  @ApiResponse({ status: 403, description: 'Editing not allowed' })
+  @ApiResponse({ status: 404, description: 'Request not found' })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UpdateRequestDto,
+  ) {
+    return this.requestsService.update(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Submit Draft (US-015, US-016, US-017, US-018)
+  // ------------------------------------------------------------
+  @Post(':id/submit')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @ApiOperation({
+    summary:
+      'Validate and submit a draft request, generate tracking ID, and route to workflow',
+  })
+  @ApiResponse({ status: 200, description: 'Request submitted' })
+  @ApiResponse({ status: 400, description: 'Missing required fields or evidence' })
+  @ApiResponse({ status: 403, description: 'Only request owner can submit' })
+  submit(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.submit(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Approve Request (US-024)
+  // ------------------------------------------------------------
+  @Post(':id/hod-approve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_APPROVE_BUSINESS)
+  @ApiOperation({
+    summary:
+      'Approve a Pending HOD Approval request and route it to Technology review',
+  })
+  @ApiResponse({ status: 200, description: 'Request approved by HOD' })
+  @ApiResponse({ status: 400, description: 'Request is not pending HOD approval' })
+  @ApiResponse({ status: 403, description: 'Only the authorized HOD can approve' })
+  hodApprove(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.hodApprove(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Reject Request (US-025)
+  // ------------------------------------------------------------
+  @Post(':id/hod-reject')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission(Permission.REQUESTS_APPROVE_BUSINESS)
+  @ApiOperation({
+    summary: 'Reject a Pending HOD Approval request with a required reason',
+  })
+  @ApiResponse({ status: 200, description: 'Request rejected by HOD' })
+  @ApiResponse({
+    status: 400,
+    description: 'Request not pending approval or invalid rejection reason',
+  })
+  @ApiResponse({ status: 403, description: 'Only the authorized HOD can reject' })
+  hodReject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: HodRejectRequestDto,
+  ) {
+    return this.requestsService.hodReject(id, user, dto);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Delete Draft (US-018)
+  // ------------------------------------------------------------
+  @Delete(':id')
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @ApiOperation({ summary: 'Delete a draft request (owner only)' })
+  @ApiResponse({ status: 200, description: 'Draft deleted' })
+  @ApiResponse({ status: 400, description: 'Only draft requests can be deleted' })
+  @ApiResponse({ status: 403, description: 'Only request owner can delete' })
+  deleteDraft(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.deleteDraft(id, user);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Upload Attachment (US-020)
+  // ------------------------------------------------------------
+  @Post(':id/attachments')
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @UseInterceptors(
+    FileInterceptor('file', {
+      limits: { fileSize: MAX_ATTACHMENT_SIZE_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: { type: 'string', format: 'binary' },
+      },
+      required: ['file'],
+    },
+  })
+  @ApiOperation({
+    summary:
+      'Upload evidence (defects: PNG/JPG/JPEG/WEBP/MP4/MOV, max 5 files, 100 MB) or supporting material (features)',
+  })
+  @ApiResponse({ status: 201, description: 'Attachment uploaded' })
+  @ApiResponse({ status: 400, description: 'Unsupported format, size, or count limit' })
+  uploadAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile() file: UploadedRequestFile | undefined,
+  ) {
+    return this.requestsService.uploadAttachment(id, user, file);
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Download Attachment (US-020)
+  // ------------------------------------------------------------
+  @Get(':id/attachments/:attachmentId')
+  @Can.Anyone()
+  @ApiOperation({
+    summary: 'Download a request attachment (authorized users only)',
+  })
+  @ApiResponse({ status: 200, description: 'Attachment file stream' })
+  @ApiResponse({ status: 403, description: 'Access denied' })
+  @ApiResponse({ status: 404, description: 'Attachment not found' })
+  async downloadAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const attachment = await this.requestsService.getAttachmentForDownload(
+      id,
+      attachmentId,
+      user,
+    );
+
+    const safeFilename = attachment.originalName.replace(/["\r\n]/g, '_');
+    res.set({
+      'Content-Type': attachment.mimeType,
+      'Content-Disposition': `inline; filename="${safeFilename}"`,
+    });
+
+    return new StreamableFile(createReadStream(attachment.storagePath));
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Delete Attachment (US-020)
+  // ------------------------------------------------------------
+  @Delete(':id/attachments/:attachmentId')
+  @RequirePermission(Permission.REQUESTS_CREATE)
+  @ApiOperation({
+    summary: 'Remove an attachment from an editable request (owner only)',
+  })
+  @ApiResponse({ status: 200, description: 'Attachment deleted' })
+  @ApiResponse({ status: 400, description: 'Cannot remove last evidence of a submitted defect' })
+  @ApiResponse({ status: 403, description: 'Editing not allowed' })
+  deleteAttachment(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return this.requestsService.deleteAttachment(id, attachmentId, user);
+  }
+}

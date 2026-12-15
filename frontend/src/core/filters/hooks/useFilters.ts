@@ -128,13 +128,13 @@ export default function useFilters<S extends FilterSchema>({
 
             const defaultValue = entry.defaultValue != null ? String(entry.defaultValue) : null;
             if (v == null || v === '' || (clearOnDefault && v === defaultValue)) {
-                delete next[namespacedKey];
+                next[namespacedKey] = '';
             } else {
                 next[namespacedKey] = v;
             }
 
             if (autoResetPage && pageKey && namespacedKey !== pageKey) {
-                delete next[pageKey];
+                next[pageKey] = '';
             }
 
             updateQueryParams(next);
@@ -153,7 +153,7 @@ export default function useFilters<S extends FilterSchema>({
     const resetAll = useCallback(() => {
         const next: Record<string, string> = Object.fromEntries(searchParams.entries());
         Object.values(ui).forEach((entry) => {
-            delete next[entry.key];
+            next[entry.key] = '';
         });
         updateQueryParams(next);
     }, [searchParams, ui, updateQueryParams]);
@@ -161,7 +161,7 @@ export default function useFilters<S extends FilterSchema>({
     const resetPage = useCallback(() => {
         if (!pageKey) return;
         const next: Record<string, string> = Object.fromEntries(searchParams.entries());
-        delete next[pageKey];
+        next[pageKey] = '';
         updateQueryParams(next);
     }, [pageKey, searchParams, updateQueryParams]);
 

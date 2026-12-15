@@ -1,11 +1,11 @@
-import type { JSX } from 'react';
+import type { JSX, ReactNode } from 'react';
 
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form';
 import { Controller } from 'react-hook-form';
 
 import TextAreaComponent from '@/components/ui/TextArea';
 
-import { Field, FieldError, FieldLabel } from '../../ui/Field';
+import { Field, FieldDescription, FieldError, FieldLabel } from '../../ui/Field';
 
 type TextInputProps<T extends FieldValues> = {
     form: UseFormReturn<T>;
@@ -17,6 +17,7 @@ type TextInputProps<T extends FieldValues> = {
     autoComplete?: string;
     rows?: number;
     isRequired?: boolean;
+    description?: ReactNode;
 };
 
 export default function TextInput<T extends FieldValues>({
@@ -29,6 +30,7 @@ export default function TextInput<T extends FieldValues>({
     autoComplete,
     rows,
     isRequired,
+    description,
 }: TextInputProps<T>): JSX.Element {
     // ----------------------------------------------------------------------------------------------------
     // MARK: Main Component UI
@@ -60,6 +62,7 @@ export default function TextInput<T extends FieldValues>({
                         rows={rows}
                         className="w-full"
                     />
+                    {description && !fieldState.invalid && <FieldDescription>{description}</FieldDescription>}
                     {/* <div className="min-h-[20px]"> */}
                     {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                     {/* </div> */}

@@ -27,19 +27,6 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
-
-  // ------------------------------------------------------------
-  // MARK: Get Departments
-  // ------------------------------------------------------------
-  @Get('departments')
-  @ApiOperation({
-    summary: 'List departments and their approving HOD for registration',
-  })
-  @ApiResponse({ status: 200, description: 'List of departments' })
-  getDepartments() {
-    return this.authService.getDepartments();
-  }
-
   // ------------------------------------------------------------
   // MARK: Register
   // ------------------------------------------------------------
@@ -49,7 +36,8 @@ export class AuthController {
   })
   @ApiResponse({
     status: 201,
-    description: 'User registered and verification email sent',
+    description:
+      'User registered and verification email sent',
   })
   @ApiResponse({
     status: 400,
@@ -59,8 +47,8 @@ export class AuthController {
     status: 409,
     description: 'Email is already registered',
   })
-  register(@Body() RegisterDto: RegisterDto) {
-    return this.authService.register(RegisterDto);
+  register(@Body() dto: RegisterDto) {
+    return this.authService.register(dto);
   }
 
   // ------------------------------------------------------------
@@ -95,8 +83,8 @@ export class AuthController {
     status: 400,
     description: 'Password policy violation, mismatch, or invalid token',
   })
-  createPassword(@Body() CreatePasswordDto: CreatePasswordDto) {
-    return this.authService.createPassword(CreatePasswordDto);
+  createPassword(@Body() dto: CreatePasswordDto) {
+    return this.authService.createPassword(dto);
   }
 
   // ------------------------------------------------------------
@@ -108,8 +96,8 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'Login successful; returns JWT' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
   @ApiResponse({ status: 403, description: 'Account is not verified' })
-  login(@Body() LoginDto: LoginDto) {
-    return this.authService.login(LoginDto);
+  login(@Body() dto: LoginDto) {
+    return this.authService.login(dto);
   }
 
   // ------------------------------------------------------------

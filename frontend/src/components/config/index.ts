@@ -211,7 +211,7 @@ export const componentsConfig: ComponentsConfig = {
         title: {
             fontColor: 'primary',
             fontSize: 'lg',
-            fontWeight: 'medium',
+            fontWeight: 'bold',
         },
         description: {
             fontColor: 'secondary',

@@ -1,0 +1,908 @@
+import { randomUUID } from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma, ReasonType, RequestStatus, RequestType } from '@prisma/client';
+import { I18nService } from 'nestjs-i18n';
+import { AuthenticatedUser } from '../auth/decorators/current-user.decorator.js';
+import { Permission } from '../auth/permissions/permissions.constants.js';
+import { PermissionsService } from '../auth/permissions/permissions.service.js';
+import { MailService } from '../mail/mail.service.js';
+import { CreateRequestDto } from './dto/create-request.dto.js';
+import { HodRejectRequestDto } from './dto/hod-reject-request.dto.js';
+import { QueryRequestsDto } from './dto/query-requests.dto.js';
+import { UpdateRequestDto } from './dto/update-request.dto.js';
+import {
+  EDITABLE_STATUSES,
+  UploadedRequestFile,
+} from './requests.constants.js';
+import { RequestsRepository } from './requests.repository.js';
+import {
+  computeAvailableActions,
+  resolveInitialSubmissionRoute,
+  validateAttachmentUpload,
+  validateRequestForSubmission,
+} from './requests.validator.js';
+
+const UPLOADS_ROOT = path.resolve(process.cwd(), 'uploads', 'requests');
+
+@Injectable()
+export class RequestsService {
+  constructor(
+    private readonly requestsRepository: RequestsRepository,
+    private readonly permissionsService: PermissionsService,
+    private readonly mailService: MailService,
+    private readonly i18n: I18nService,
+  ) {}
+
+  // ------------------------------------------------------------
+  // MARK: Form Context (US-015 Auto-Population)
+  // ------------------------------------------------------------
+  async getFormContext(user: AuthenticatedUser) {
+    const context = await this.requestsRepository.findRequesterContext(user.id);
+    if (!context) {
+      throw new NotFoundException(this.i18n.t('errors.userNotFound'));
+    }
+
+    return {
+      requester: {
+        id: context.id,
+        name: context.name,
+        email: context.email,
+      },
+      department: {
+        id: context.department.id,
+        name: context.department.name,
+      },
+      approvingHod: context.department.hod,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Create Request / Draft (US-015, US-016, US-017, US-018)
+  // ------------------------------------------------------------
+  async create(user: AuthenticatedUser, dto: CreateRequestDto) {
+    const context = await this.requestsRepository.findRequesterContext(user.id);
+    if (!context) {
+      throw new NotFoundException(this.i18n.t('errors.userNotFound'));
+    }
+
+    const gearModule = dto.gearModuleId
+      ? await this.requestsRepository.findGearModuleById(dto.gearModuleId)
+      : null;
+
+    if (dto.gearModuleId && (!gearModule || !gearModule.isActive)) {
+      throw new BadRequestException(this.i18n.t('errors.gearModuleInactive'));
+    }
+
+    const baseData: Omit<
+      Prisma.RequestUncheckedCreateInput,
+      'status' | 'trackingId' | 'submittedAt' | 'currentOwnerId'
+    > = {
+      type: dto.type,
+      requesterId: context.id,
+      departmentId: context.departmentId,
+      approvingHodId: context.department.hodId,
+      gearModuleId: dto.gearModuleId ?? null,
+      gearModuleOther: dto.gearModuleOther?.trim() ?? null,
+      title: dto.title?.trim() ?? null,
+      businessImpact: dto.businessImpact ?? null,
+      relatedRecordId: dto.relatedRecordId?.trim() ?? null,
+      additionalNotes: dto.additionalNotes?.trim() ?? null,
+      affectedScreen: dto.affectedScreen?.trim() ?? null,
+      stepsToReproduce: dto.stepsToReproduce?.trim() ?? null,
+      actualResult: dto.actualResult?.trim() ?? null,
+      expectedResult: dto.expectedResult?.trim() ?? null,
+      issueFrequency: dto.issueFrequency?.trim() ?? null,
+      whoIsAffected: dto.whoIsAffected?.trim() ?? null,
+      deviceBrowser: dto.deviceBrowser?.trim() ?? null,
+      workaroundAvailable: dto.workaroundAvailable ?? null,
+      workaroundDescription: dto.workaroundDescription?.trim() ?? null,
+      currentProcessPainPoint: dto.currentProcessPainPoint?.trim() ?? null,
+      requestedFunctionality: dto.requestedFunctionality?.trim() ?? null,
+      expectedBusinessOutcome: dto.expectedBusinessOutcome?.trim() ?? null,
+      affectedDepartments: dto.affectedDepartments ?? [],
+      affectedDepartmentsOther: dto.affectedDepartmentsOther?.trim() ?? null,
+      preferredDeliveryDate: dto.preferredDeliveryDate
+        ? new Date(dto.preferredDeliveryDate)
+        : null,
+      businessDeadlineReason: dto.businessDeadlineReason?.trim() ?? null,
+    };
+
+    if (!dto.submit) {
+      const draft = await this.requestsRepository.createDraft({
+        ...baseData,
+        status: RequestStatus.DRAFT,
+        currentOwnerId: context.id,
+      });
+
+      return {
+        message: this.i18n.t('messages.requestDraftSaved'),
+        request: draft,
+      };
+    }
+
+    validateRequestForSubmission(
+      {
+        type: dto.type,
+        gearModuleId: baseData.gearModuleId ?? null,
+        gearModuleOther: baseData.gearModuleOther ?? null,
+        title: baseData.title ?? null,
+        businessImpact: dto.businessImpact ?? null,
+        affectedScreen: baseData.affectedScreen ?? null,
+        stepsToReproduce: baseData.stepsToReproduce ?? null,
+        actualResult: baseData.actualResult ?? null,
+        expectedResult: baseData.expectedResult ?? null,
+        issueFrequency: baseData.issueFrequency ?? null,
+        whoIsAffected: baseData.whoIsAffected ?? null,
+        deviceBrowser: baseData.deviceBrowser ?? null,
+        workaroundAvailable: dto.workaroundAvailable ?? null,
+        workaroundDescription: baseData.workaroundDescription ?? null,
+        currentProcessPainPoint: baseData.currentProcessPainPoint ?? null,
+        requestedFunctionality: baseData.requestedFunctionality ?? null,
+        expectedBusinessOutcome: baseData.expectedBusinessOutcome ?? null,
+        affectedDepartments: dto.affectedDepartments ?? [],
+      },
+      gearModule,
+      0,
+      this.i18n,
+    );
+
+    const route = resolveInitialSubmissionRoute(
+      dto.type,
+      dto.businessImpact!,
+      context.department.hodId,
+    );
+
+    const submitted = await this.requestsRepository.createAndSubmit(dto.type, {
+      ...baseData,
+      status: route.status,
+      currentOwnerId: route.currentOwnerId,
+    });
+
+    return {
+      message: this.i18n.t('messages.requestSubmitted'),
+      request: submitted,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Submit Draft (US-015, US-016, US-017, US-018)
+  // ------------------------------------------------------------
+  async submit(id: string, user: AuthenticatedUser) {
+    const existing = await this.requestsRepository.findRawWithAttachments(id);
+    if (!existing) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (existing.requesterId !== user.id) {
+      throw new ForbiddenException(this.i18n.t('errors.requestEditForbidden'));
+    }
+
+    if (existing.status !== RequestStatus.DRAFT) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestAlreadySubmitted'),
+      );
+    }
+
+    validateRequestForSubmission(
+      existing,
+      existing.gearModule,
+      existing.attachments.length,
+      this.i18n,
+    );
+
+    const route = resolveInitialSubmissionRoute(
+      existing.type,
+      existing.businessImpact!,
+      existing.approvingHodId,
+    );
+
+    const submitted = await this.requestsRepository.submitDraft(
+      existing.id,
+      existing.type,
+      route.status,
+      route.currentOwnerId,
+    );
+
+    return {
+      message: this.i18n.t('messages.requestSubmitted'),
+      request: submitted,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Edit Request (US-019)
+  // ------------------------------------------------------------
+  async update(id: string, user: AuthenticatedUser, dto: UpdateRequestDto) {
+    const existing = await this.requestsRepository.findRawWithAttachments(id);
+    if (!existing) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    this.assertCanEdit(existing, user);
+
+    let nextGearModule = existing.gearModule;
+    if (dto.gearModuleId !== undefined) {
+      if (dto.gearModuleId === null) {
+        nextGearModule = null;
+      } else {
+        const found = await this.requestsRepository.findGearModuleById(
+          dto.gearModuleId,
+        );
+        if (!found || !found.isActive) {
+          throw new BadRequestException(
+            this.i18n.t('errors.gearModuleInactive'),
+          );
+        }
+        nextGearModule = found;
+      }
+    }
+
+    const merged = {
+      type: existing.type,
+      gearModuleId:
+        dto.gearModuleId !== undefined ? dto.gearModuleId : existing.gearModuleId,
+      gearModuleOther:
+        dto.gearModuleOther !== undefined
+          ? (dto.gearModuleOther?.trim() ?? null)
+          : existing.gearModuleOther,
+      title:
+        dto.title !== undefined ? (dto.title?.trim() ?? null) : existing.title,
+      businessImpact:
+        dto.businessImpact !== undefined
+          ? dto.businessImpact
+          : existing.businessImpact,
+      affectedScreen:
+        dto.affectedScreen !== undefined
+          ? (dto.affectedScreen?.trim() ?? null)
+          : existing.affectedScreen,
+      stepsToReproduce:
+        dto.stepsToReproduce !== undefined
+          ? (dto.stepsToReproduce?.trim() ?? null)
+          : existing.stepsToReproduce,
+      actualResult:
+        dto.actualResult !== undefined
+          ? (dto.actualResult?.trim() ?? null)
+          : existing.actualResult,
+      expectedResult:
+        dto.expectedResult !== undefined
+          ? (dto.expectedResult?.trim() ?? null)
+          : existing.expectedResult,
+      issueFrequency:
+        dto.issueFrequency !== undefined
+          ? (dto.issueFrequency?.trim() ?? null)
+          : existing.issueFrequency,
+      whoIsAffected:
+        dto.whoIsAffected !== undefined
+          ? (dto.whoIsAffected?.trim() ?? null)
+          : existing.whoIsAffected,
+      deviceBrowser:
+        dto.deviceBrowser !== undefined
+          ? (dto.deviceBrowser?.trim() ?? null)
+          : existing.deviceBrowser,
+      workaroundAvailable:
+        dto.workaroundAvailable !== undefined
+          ? dto.workaroundAvailable
+          : existing.workaroundAvailable,
+      workaroundDescription:
+        dto.workaroundDescription !== undefined
+          ? (dto.workaroundDescription?.trim() ?? null)
+          : existing.workaroundDescription,
+      currentProcessPainPoint:
+        dto.currentProcessPainPoint !== undefined
+          ? (dto.currentProcessPainPoint?.trim() ?? null)
+          : existing.currentProcessPainPoint,
+      requestedFunctionality:
+        dto.requestedFunctionality !== undefined
+          ? (dto.requestedFunctionality?.trim() ?? null)
+          : existing.requestedFunctionality,
+      expectedBusinessOutcome:
+        dto.expectedBusinessOutcome !== undefined
+          ? (dto.expectedBusinessOutcome?.trim() ?? null)
+          : existing.expectedBusinessOutcome,
+      affectedDepartments:
+        dto.affectedDepartments !== undefined
+          ? dto.affectedDepartments
+          : existing.affectedDepartments,
+    };
+
+    // Submitted requests must continue to satisfy full submission validation
+    if (existing.status !== RequestStatus.DRAFT) {
+      validateRequestForSubmission(
+        merged,
+        nextGearModule,
+        existing.attachments.length,
+        this.i18n,
+      );
+    }
+
+    const updateData: Prisma.RequestUncheckedUpdateInput = {
+      ...(dto.gearModuleId !== undefined
+        ? { gearModuleId: dto.gearModuleId }
+        : {}),
+      ...(dto.gearModuleOther !== undefined
+        ? { gearModuleOther: dto.gearModuleOther?.trim() ?? null }
+        : {}),
+      ...(dto.title !== undefined ? { title: dto.title?.trim() ?? null } : {}),
+      ...(dto.businessImpact !== undefined
+        ? { businessImpact: dto.businessImpact }
+        : {}),
+      ...(dto.relatedRecordId !== undefined
+        ? { relatedRecordId: dto.relatedRecordId?.trim() ?? null }
+        : {}),
+      ...(dto.additionalNotes !== undefined
+        ? { additionalNotes: dto.additionalNotes?.trim() ?? null }
+        : {}),
+      ...(dto.affectedScreen !== undefined
+        ? { affectedScreen: dto.affectedScreen?.trim() ?? null }
+        : {}),
+      ...(dto.stepsToReproduce !== undefined
+        ? { stepsToReproduce: dto.stepsToReproduce?.trim() ?? null }
+        : {}),
+      ...(dto.actualResult !== undefined
+        ? { actualResult: dto.actualResult?.trim() ?? null }
+        : {}),
+      ...(dto.expectedResult !== undefined
+        ? { expectedResult: dto.expectedResult?.trim() ?? null }
+        : {}),
+      ...(dto.issueFrequency !== undefined
+        ? { issueFrequency: dto.issueFrequency?.trim() ?? null }
+        : {}),
+      ...(dto.whoIsAffected !== undefined
+        ? { whoIsAffected: dto.whoIsAffected?.trim() ?? null }
+        : {}),
+      ...(dto.deviceBrowser !== undefined
+        ? { deviceBrowser: dto.deviceBrowser?.trim() ?? null }
+        : {}),
+      ...(dto.workaroundAvailable !== undefined
+        ? { workaroundAvailable: dto.workaroundAvailable }
+        : {}),
+      ...(dto.workaroundDescription !== undefined
+        ? { workaroundDescription: dto.workaroundDescription?.trim() ?? null }
+        : {}),
+      ...(dto.currentProcessPainPoint !== undefined
+        ? {
+            currentProcessPainPoint:
+              dto.currentProcessPainPoint?.trim() ?? null,
+          }
+        : {}),
+      ...(dto.requestedFunctionality !== undefined
+        ? { requestedFunctionality: dto.requestedFunctionality?.trim() ?? null }
+        : {}),
+      ...(dto.expectedBusinessOutcome !== undefined
+        ? {
+            expectedBusinessOutcome:
+              dto.expectedBusinessOutcome?.trim() ?? null,
+          }
+        : {}),
+      ...(dto.affectedDepartments !== undefined
+        ? { affectedDepartments: dto.affectedDepartments }
+        : {}),
+      ...(dto.affectedDepartmentsOther !== undefined
+        ? {
+            affectedDepartmentsOther:
+              dto.affectedDepartmentsOther?.trim() ?? null,
+          }
+        : {}),
+      ...(dto.preferredDeliveryDate !== undefined
+        ? {
+            preferredDeliveryDate: dto.preferredDeliveryDate
+              ? new Date(dto.preferredDeliveryDate)
+              : null,
+          }
+        : {}),
+      ...(dto.businessDeadlineReason !== undefined
+        ? { businessDeadlineReason: dto.businessDeadlineReason?.trim() ?? null }
+        : {}),
+    };
+
+    // If a submitted normal defect is escalated to CRITICAL before HOD approval,
+    // route it directly to Pending Tech Review per US-016.
+    if (
+      existing.status === RequestStatus.PENDING_HOD_APPROVAL &&
+      existing.type === RequestType.DEFECT &&
+      merged.businessImpact === 'CRITICAL'
+    ) {
+      updateData.status = RequestStatus.PENDING_TECH_REVIEW;
+      updateData.currentOwnerId = null;
+    }
+
+    const updated = await this.requestsRepository.update(id, updateData);
+
+    return {
+      message: this.i18n.t('messages.requestUpdated'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Delete Draft (US-018)
+  // ------------------------------------------------------------
+  async deleteDraft(id: string, user: AuthenticatedUser) {
+    const existing = await this.requestsRepository.findRawWithAttachments(id);
+    if (!existing) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    if (existing.requesterId !== user.id) {
+      throw new ForbiddenException(this.i18n.t('errors.requestEditForbidden'));
+    }
+
+    if (existing.status !== RequestStatus.DRAFT) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestDeleteOnlyDraft'),
+      );
+    }
+
+    await this.requestsRepository.delete(id);
+
+    // Best-effort cleanup of stored files on disk
+    await Promise.allSettled(
+      existing.attachments.map((att) => fs.unlink(att.storagePath)),
+    );
+
+    return { message: this.i18n.t('messages.requestDraftDeleted') };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View My Requests (US-021)
+  // ------------------------------------------------------------
+  async findMine(user: AuthenticatedUser, query: QueryRequestsDto) {
+    const where = this.buildFilterWhere(query, { requesterId: user.id });
+    return this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+  }
+
+  // ------------------------------------------------------------
+  // MARK: List Requests (RBAC Scoped)
+  // ------------------------------------------------------------
+  async findAll(user: AuthenticatedUser, query: QueryRequestsDto) {
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+
+    let scopeWhere: Prisma.RequestWhereInput;
+    if (permissions.includes(Permission.REQUESTS_READ_ALL)) {
+      scopeWhere = {
+        OR: [{ status: { not: RequestStatus.DRAFT } }, { requesterId: user.id }],
+      };
+    } else if (permissions.includes(Permission.REQUESTS_READ_DEPARTMENT)) {
+      const assignedDepartmentIds =
+        await this.resolveAccessibleDepartmentIds(user);
+      scopeWhere = {
+        OR: [
+          {
+            departmentId: { in: assignedDepartmentIds },
+            status: { not: RequestStatus.DRAFT },
+          },
+          { requesterId: user.id },
+        ],
+      };
+    } else {
+      scopeWhere = { requesterId: user.id };
+    }
+
+    const where = this.buildFilterWhere(query, scopeWhere);
+    return this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Department Requests (US-023)
+  // ------------------------------------------------------------
+  async findDepartmentRequests(
+    user: AuthenticatedUser,
+    query: QueryRequestsDto,
+  ) {
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+
+    const scopeWhere: Prisma.RequestWhereInput = {
+      departmentId: { in: assignedDepartmentIds },
+      status: { not: RequestStatus.DRAFT },
+    };
+
+    const where = this.buildFilterWhere(query, scopeWhere);
+    const result = await this.requestsRepository.findManyPaginated(
+      where,
+      query.page ?? 1,
+      query.limit ?? 20,
+    );
+
+    return {
+      ...result,
+      items: result.items.map((item) => ({
+        ...item,
+        isPendingApproval: item.status === RequestStatus.PENDING_HOD_APPROVAL,
+      })),
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Approve Request (US-024)
+  // ------------------------------------------------------------
+  async hodApprove(id: string, user: AuthenticatedUser) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    await this.assertCanPerformHodDecision(request, user);
+
+    if (request.status !== RequestStatus.PENDING_HOD_APPROVAL) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotPendingHodApproval'),
+      );
+    }
+
+    const now = new Date();
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.PENDING_TECH_REVIEW,
+      hodApprovedAt: now,
+      hodDecisionById: user.id,
+      hodDecisionAt: now,
+      currentOwnerId: null,
+    });
+
+    // Notify requester and Technology reviewers
+    const techEmails = await this.requestsRepository.findTechReviewerEmails();
+    const tracking = updated.trackingId ?? updated.id;
+    await Promise.allSettled([
+      this.mailService.sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} approved by HOD`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) has been approved by your department HOD and routed to Technology review.`,
+      ),
+      this.mailService.sendNotificationEmail(
+        techEmails,
+        `New request ${tracking} pending Technology review`,
+        `Request "${updated.title ?? tracking}" (${tracking}) from ${request.department.name} has been approved by HOD and is ready for Technology review.`,
+      ),
+    ]);
+
+    return {
+      message: this.i18n.t('messages.requestHodApproved'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: HOD Reject Request (US-025)
+  // ------------------------------------------------------------
+  async hodReject(
+    id: string,
+    user: AuthenticatedUser,
+    dto: HodRejectRequestDto,
+  ) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    await this.assertCanPerformHodDecision(request, user);
+
+    if (request.status !== RequestStatus.PENDING_HOD_APPROVAL) {
+      throw new BadRequestException(
+        this.i18n.t('errors.requestNotPendingHodApproval'),
+      );
+    }
+
+    const reason = await this.requestsRepository.findActiveReasonByIdAndType(
+      dto.reasonId,
+      ReasonType.HOD_REJECTION,
+    );
+    if (!reason) {
+      throw new BadRequestException(
+        this.i18n.t('errors.invalidHodRejectionReason'),
+      );
+    }
+
+    const now = new Date();
+    const comment = dto.comment?.trim() ?? null;
+    const updated = await this.requestsRepository.update(id, {
+      status: RequestStatus.HOD_REJECTED,
+      decisionReasonId: reason.id,
+      decisionComment: comment,
+      hodDecisionById: user.id,
+      hodDecisionAt: now,
+      currentOwnerId: request.requesterId,
+    });
+
+    const tracking = updated.trackingId ?? updated.id;
+    const reasonText = comment ? `${reason.label} — ${comment}` : reason.label;
+    await this.mailService
+      .sendNotificationEmail(
+        request.requester.email,
+        `Request ${tracking} rejected by HOD`,
+        `Your request "${updated.title ?? tracking}" (${tracking}) was rejected by your department HOD. Reason: ${reasonText}`,
+      )
+      .catch(() => undefined);
+
+    return {
+      message: this.i18n.t('messages.requestHodRejected'),
+      request: updated,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: View Request Details (US-022)
+  // ------------------------------------------------------------
+  async findOne(id: string, user: AuthenticatedUser) {
+    const request = await this.requestsRepository.findById(id);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+
+    const availableActions = computeAvailableActions(
+      request,
+      user,
+      permissions,
+      assignedDepartmentIds,
+    );
+
+    return {
+      ...request,
+      releaseInfo:
+        request.releaseVersion || request.releaseNotes || request.releasedAt
+          ? {
+              version: request.releaseVersion,
+              notes: request.releaseNotes,
+              releasedAt: request.releasedAt,
+            }
+          : null,
+      attachments: request.attachments.map((att) => ({
+        ...att,
+        downloadUrl: `/requests/${request.id}/attachments/${att.id}`,
+      })),
+      availableActions,
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Upload Attachment (US-020)
+  // ------------------------------------------------------------
+  async uploadAttachment(
+    requestId: string,
+    user: AuthenticatedUser,
+    file: UploadedRequestFile | undefined,
+  ) {
+    const existing =
+      await this.requestsRepository.findRawWithAttachments(requestId);
+    if (!existing) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    this.assertCanEdit(existing, user);
+
+    const ext = validateAttachmentUpload(
+      existing.type,
+      file,
+      existing.attachments.length,
+      this.i18n,
+    );
+
+    const storedName = `${randomUUID()}${ext}`;
+    const requestDir = path.join(UPLOADS_ROOT, requestId);
+    const storagePath = path.join(requestDir, storedName);
+
+    await fs.mkdir(requestDir, { recursive: true });
+    await fs.writeFile(storagePath, file!.buffer);
+
+    const attachment = await this.requestsRepository.addAttachment({
+      requestId,
+      uploadedById: user.id,
+      originalName: file!.originalname,
+      storedName,
+      mimeType: file!.mimetype,
+      size: file!.size,
+      storagePath,
+    });
+
+    return {
+      message: this.i18n.t('messages.attachmentUploaded'),
+      attachment: {
+        ...attachment,
+        downloadUrl: `/requests/${requestId}/attachments/${attachment.id}`,
+      },
+    };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Download Attachment (US-020)
+  // ------------------------------------------------------------
+  async getAttachmentForDownload(
+    requestId: string,
+    attachmentId: string,
+    user: AuthenticatedUser,
+  ) {
+    const request = await this.requestsRepository.findById(requestId);
+    if (!request) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    const assignedDepartmentIds =
+      await this.resolveAccessibleDepartmentIds(user);
+    this.assertCanView(request, user, permissions, assignedDepartmentIds);
+
+    const attachment = await this.requestsRepository.findAttachmentById(
+      requestId,
+      attachmentId,
+    );
+    if (!attachment) {
+      throw new NotFoundException(this.i18n.t('errors.attachmentNotFound'));
+    }
+
+    return attachment;
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Delete Attachment (US-020)
+  // ------------------------------------------------------------
+  async deleteAttachment(
+    requestId: string,
+    attachmentId: string,
+    user: AuthenticatedUser,
+  ) {
+    const existing =
+      await this.requestsRepository.findRawWithAttachments(requestId);
+    if (!existing) {
+      throw new NotFoundException(this.i18n.t('errors.requestNotFound'));
+    }
+
+    this.assertCanEdit(existing, user);
+
+    const attachment = await this.requestsRepository.findAttachmentById(
+      requestId,
+      attachmentId,
+    );
+    if (!attachment) {
+      throw new NotFoundException(this.i18n.t('errors.attachmentNotFound'));
+    }
+
+    if (
+      existing.status !== RequestStatus.DRAFT &&
+      existing.type === RequestType.DEFECT &&
+      existing.attachments.length <= 1
+    ) {
+      throw new BadRequestException(
+        this.i18n.t('errors.defectEvidenceRequired'),
+      );
+    }
+
+    await this.requestsRepository.deleteAttachment(attachment.id);
+    await fs.unlink(attachment.storagePath).catch(() => undefined);
+
+    return { message: this.i18n.t('messages.attachmentDeleted') };
+  }
+
+  // ------------------------------------------------------------
+  // MARK: Helpers (Authorization & Query Building)
+  // ------------------------------------------------------------
+  private assertCanEdit(
+    request: {
+      requesterId: string;
+      status: RequestStatus;
+      hodApprovedAt: Date | null;
+    },
+    user: AuthenticatedUser,
+  ): void {
+    if (request.requesterId !== user.id) {
+      throw new ForbiddenException(this.i18n.t('errors.requestEditForbidden'));
+    }
+
+    if (!EDITABLE_STATUSES.has(request.status) || request.hodApprovedAt) {
+      throw new ForbiddenException(
+        this.i18n.t('errors.requestEditNotAllowedAfterApproval'),
+      );
+    }
+  }
+
+  private async resolveAccessibleDepartmentIds(
+    user: AuthenticatedUser,
+  ): Promise<string[]> {
+    const headedIds =
+      await this.requestsRepository.findHodAssignedDepartmentIds(user.id);
+    if (headedIds.length > 0) return headedIds;
+    return [user.departmentId];
+  }
+
+  private async assertCanPerformHodDecision(
+    request: {
+      departmentId: string;
+      approvingHodId: string | null;
+      department: { hodId: string | null };
+    },
+    user: AuthenticatedUser,
+  ): Promise<void> {
+    const permissions = await this.permissionsService.getPermissionsForRole(
+      user.role,
+    );
+    if (permissions.includes(Permission.REQUESTS_READ_ALL)) return;
+
+    const headedIds =
+      await this.requestsRepository.findHodAssignedDepartmentIds(user.id);
+    const isAuthorizedHod =
+      request.approvingHodId === user.id ||
+      request.department.hodId === user.id ||
+      headedIds.includes(request.departmentId);
+
+    if (!isAuthorizedHod) {
+      throw new ForbiddenException(this.i18n.t('errors.hodActionForbidden'));
+    }
+  }
+
+  private assertCanView(
+    request: {
+      requesterId: string;
+      departmentId: string;
+      status: RequestStatus;
+    },
+    user: AuthenticatedUser,
+    permissions: Permission[],
+    assignedDepartmentIds: string[],
+  ): void {
+    if (request.requesterId === user.id) return;
+
+    // Drafts are strictly private to the requester
+    if (request.status === RequestStatus.DRAFT) {
+      throw new ForbiddenException(this.i18n.t('errors.requestAccessDenied'));
+    }
+
+    if (permissions.includes(Permission.REQUESTS_READ_ALL)) return;
+
+    if (
+      permissions.includes(Permission.REQUESTS_READ_DEPARTMENT) &&
+      assignedDepartmentIds.includes(request.departmentId)
+    ) {
+      return;
+    }
+
+    throw new ForbiddenException(this.i18n.t('errors.requestAccessDenied'));
+  }
+
+  private buildFilterWhere(
+    query: QueryRequestsDto,
+    scopeWhere: Prisma.RequestWhereInput,
+  ): Prisma.RequestWhereInput {
+    const andConditions: Prisma.RequestWhereInput[] = [scopeWhere];
+
+    if (query.status) andConditions.push({ status: query.status });
+    if (query.type) andConditions.push({ type: query.type });
+    if (query.gearModuleId) {
+      andConditions.push({ gearModuleId: query.gearModuleId });
+    }
+    if (query.search?.trim()) {
+      const term = query.search.trim();
+      andConditions.push({
+        OR: [
+          { title: { contains: term, mode: 'insensitive' } },
+          { trackingId: { contains: term, mode: 'insensitive' } },
+        ],
+      });
+    }
+
+    return { AND: andConditions };
+  }
+}
